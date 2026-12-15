@@ -1,0 +1,14 @@
+[package]
+name = "rotp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "HOTP and TOTP one-time passwords shaped like the rotp gem: Base32 secrets, RFC 4226/6238 codes, drift windows and otpauth provisioning URIs."
+
+[dependencies]
+hmac.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "chronic-duration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Human duration parsing and formatting shaped like the chronic_duration gem."
+
+[dependencies]
+thiserror.workspace = true

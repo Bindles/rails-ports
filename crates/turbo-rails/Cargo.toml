@@ -1,0 +1,21 @@
+[package]
+name = "turbo-rails"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Server-side Turbo helpers shaped like the turbo-rails gem: turbo-stream tags, turbo-frame tags, request detection and optional axum responses."
+
+[dependencies]
+http.workspace = true
+axum = { workspace = true, optional = true }
+
+[features]
+default = []
+axum = ["dep:axum"]
+
+[dev-dependencies]
+tokio.workspace = true
+tower.workspace = true
+http-body-util.workspace = true

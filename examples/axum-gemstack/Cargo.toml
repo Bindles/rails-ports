@@ -1,0 +1,32 @@
+[package]
+name = "axum-gemstack"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Example axum app that composes the rails-ports crates."
+publish = false
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+pagy = { path = "../../crates/pagy", features = ["axum"] }
+secure-headers = { path = "../../crates/secure-headers", features = ["axum"] }
+turbo-rails = { path = "../../crates/turbo-rails", features = ["axum"] }
+request-store = { path = "../../crates/request-store", features = ["axum"] }
+blueprinter = { path = "../../crates/blueprinter" }
+ransack = { path = "../../crates/ransack" }
+accept-language = { path = "../../crates/accept-language" }
+money = { path = "../../crates/money" }
+inflector = { path = "../../crates/inflector" }
+email-address = { path = "../../crates/email-address" }
+data-uri = { path = "../../crates/data-uri" }
+hashid = { path = "../../crates/hashid" }
+cancan = { path = "../../crates/cancan" }
+
+[dev-dependencies]
+tower.workspace = true
+http-body-util.workspace = true

@@ -1,0 +1,375 @@
+# rails-ports — task board
+
+Rails ecosystem gems rebuilt as small Rust crates for the Axum, Iron and
+Laravel Rust side of the world. Every crate is framework-agnostic; web-facing
+crates expose an optional `axum` feature and can be wrapped by Iron/Laravel Rust
+adapters the same way the existing `toggles-axum` / `toggles-iron` ports work.
+
+This file is the workload. It has two layers:
+
+1. **The board** — 25 cards: 24 cards across 4 delivery waves (125h) plus one
+   4h integration card, estimated at **~129 hours** of normal engineering work,
+   all executed here with the `parallel-delivery` skill (disjoint file
+   ownership, flat waves, integration pass between waves, claims verified on
+   the combined tree).
+2. **The backlog** — 70+ more Rails gems with target crate names and size
+   estimates (roughly 200+ more hours) for the next boards.
+
+## Delivery log
+
+- **W0** — workspace, frozen manifests, lockfile, contracts, stubs. Stub
+  workspace check passed.
+- **W1** — all 6 cards delivered (147 tests). Integration pass on the combined
+  tree: delta check clean (no files outside owned crate folders), `cargo fmt
+  --all -- --check` exit 0, workspace clippy exit 0, workspace tests exit 0.
+- **W2** — all 6 cards / 7 crates delivered (239 tests). Integration pass:
+  delta check clean, fmt exit 0, workspace clippy exit 0, workspace tests exit 0.
+- **W3** — all 6 cards / 9 crates delivered (186 tests). Integration pass:
+  delta check clean, fmt exit 0, workspace clippy exit 0, workspace tests exit 0.
+- **W4** — all 6 cards / 8 crates delivered (197 tests passed, plus 1 ignored
+  doctest: `request-store`'s axum doc snippet is marked `rust,ignore`; the same
+  middleware usage compiles as an example on the feature-gated function and is
+  covered by the axum integration tests). Integration pass: delta check clean,
+  fmt exit 0, workspace clippy exit 0, workspace tests exit 0.
+- **W5** — `examples/axum-gemstack` composes 13 crates (cancan, hashid,
+  ransack, pagy, blueprinter, turbo-rails, secure-headers, request-store,
+  accept-language, money, inflector, email-address, data-uri); 9 integration
+  tests pass; server run manually on 127.0.0.1:3000 and smoke checked with curl
+  (`/health`, `/posts`, `/profile`). Removed the unused `chrono-tz` dependency
+  from `fugit` and refreshed the lockfile offline.
+- **Audit fix pass** — fixed quoted-charset roundtrip in `data-uri::to_uri`
+  with a regression test, replaced the example's dead-end edit form with a real
+  `POST /posts/{id}` update handler + test, and corrected board/README counts
+  and crate README attribution lines.
+- **Final gate** — `cargo fmt --all -- --check` exit 0, workspace clippy exit 0
+  (no warnings), workspace tests exit 0: **779 passed, 0 failed, 1 ignored**
+  (780 test results) across 30 crates plus the example app.
+- **Polish + README pass** — fixed the `interactor` rustdoc clash between the
+  `Error` struct and the `thiserror::Error` derive macro (cargo doc with
+  `-D warnings` now passes for the whole workspace). Every crate README, the
+  root README and the example README now share the same shape: `**Ports:**`
+  line, `Install` path snippet, `Quick start`, `API`, behaviour/limits notes,
+  `Tests` command (`--all-features --locked --offline`) and MIT `License`;
+  stale card/frozen wording and wrong relative paths were removed. All 36
+  Rust snippets in the crate READMEs were compiled and run in a clean temporary
+  crate, and every TOML install block and relative link was checked.
+
+
+The API contract for every crate on the board is in
+[`docs/CONTRACTS.md`](docs/CONTRACTS.md). Card rules are in
+[`AGENTS.md`](AGENTS.md).
+
+## How delivery runs
+
+- **W0 (integrator)**: workspace, frozen manifests, lockfile, contracts, stubs,
+  board. One actor for all hot files (`Cargo.toml`, `Cargo.lock`, root docs).
+- **W1..W4**: up to 6 cards per wave, each card owns disjoint directories,
+  works in its own target dir, runs its own narrow checks with
+  `--all-features --locked --offline`.
+- **After each wave (integrator)**: file-delta check against card reports,
+  resolve seams, run `cargo fmt --all -- --check`, workspace clippy and
+  workspace tests once on the combined tree, fix failures, update the board.
+- **W5 (integrator)**: example Axum app composing the web-facing crates and a
+  final full gate.
+- **Final**: independent audit, fixes, final check on the combined tree. No git
+  push; nothing is published.
+
+Commands used for card checks:
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+CARGO_TARGET_DIR=/tmp/rp-target/<card> cargo test -p <crate> --all-features --locked --offline
+CARGO_TARGET_DIR=/tmp/rp-target/<card> cargo clippy -p <crate> --all-targets --all-features --locked --offline -- -D warnings
+cargo fmt -p <crate>
+```
+
+Combined-tree gate:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+cargo test --workspace --all-features --locked --offline
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked --offline
+```
+
+## Status board
+
+| Wave | Card | Ports (gem) | Crate(s) | Est. | Status |
+|---|---|---|---|---|---|
+| W1 | W1-A · inflector | ActiveSupport::Inflector | `inflector` | 4h | DONE |
+| W1 | W1-B · hashid | hashids / hashid-rails | `hashid` | 3h | DONE |
+| W1 | W1-C · money | money + monetize | `money` | 6h | DONE |
+| W1 | W1-D · rotp | rotp | `rotp` | 4h | DONE |
+| W1 | W1-E · email-address | email_address | `email-address` | 4h | DONE |
+| W1 | W1-F · public-suffix | public_suffix | `public-suffix` | 4h | DONE |
+| W2 | W2-A · fugit | fugit | `fugit` | 6h | DONE |
+| W2 | W2-B · ice-cube | ice_cube | `ice-cube` | 8h | DONE |
+| W2 | W2-C · media | fastimage + marcel | `fastimage`, `marcel` | 6h | DONE |
+| W2 | W2-D · secure-headers | secure_headers | `secure-headers` | 5h | DONE |
+| W2 | W2-E · turbo-rails | turbo-rails | `turbo-rails` | 4h | DONE |
+| W2 | W2-F · pagy | pagy | `pagy` | 5h | DONE |
+| W3 | W3-A · flow | aasm + interactor | `state-machine`, `interactor` | 8h | DONE |
+| W3 | W3-B · blueprinter | blueprinter | `blueprinter` | 5h | DONE |
+| W3 | W3-C · ransack | ransack | `ransack` | 6h | DONE |
+| W3 | W3-D · lockbox | lockbox | `lockbox` | 4h | DONE |
+| W3 | W3-E · calendar | icalendar + vcard | `icalendar`, `vcard` | 8h | DONE |
+| W3 | W3-F · timekit | working_hours + chronic_duration | `working-hours`, `chronic-duration` | 6h | DONE |
+| W4 | W4-A · cancan | cancancan | `cancan` | 5h | DONE |
+| W4 | W4-B · friendly-id | friendly_id | `friendly-id` | 4h | DONE |
+| W4 | W4-C · mail | mail | `mail` | 8h | DONE |
+| W4 | W4-D · experiments | scientist + wisper | `scientist`, `wisper` | 5h | DONE |
+| W4 | W4-E · request-store | request_store | `request-store` | 3h | DONE |
+| W4 | W4-F · http-text | http_accept_language + data_uri | `accept-language`, `data-uri` | 4h | DONE |
+| W5 | W5-A · gemstack | integration example | `examples/axum-gemstack` | 4h | DONE |
+
+Total board: **25 cards (24 wave cards + W5 integration), 30 crates, ~129
+estimated hours (125h + 4h)**. Backlog below adds 70+ gems.
+
+## Cards
+
+Each card: owns only these paths; reads `AGENTS.md`, `TASKS.md`,
+`docs/CONTRACTS.md` and the frozen root Cargo files; never edits root files,
+`Cargo.toml`/`Cargo.lock`, sibling crates or other docs. Every card's
+acceptance is its contract test suite (including crate README and runnable
+doctest) plus clippy `-D warnings` and `cargo fmt -p <crates>`.
+
+### Wave 1 — core data, text and security primitives
+
+- **W1-A · inflector** — owns `crates/inflector/**`; ports ActiveSupport::Inflector
+  (pluralize, singularize, camelize, underscore, humanize, titleize, tableize,
+  classify, dasherize, demodulize, deconstantize, foreign_key, parameterize,
+  ordinalize). Contract: `docs/CONTRACTS.md` § W1-A. Est. 4h. Deps: none beyond
+  `deunicode`.
+- **W1-B · hashid** — owns `crates/hashid/**`; faithful Hashids codec with salt,
+  min length, custom alphabet and official reference vectors. Contract § W1-B.
+  Est. 3h. Deps: none.
+- **W1-C · money** — owns `crates/money/**`; ISO 4217 currency table, Money
+  arithmetic/allocation/format/parse, exchange rates, serde. Contract § W1-C.
+  Est. 6h. Deps: serde, thiserror.
+- **W1-D · rotp** — owns `crates/rotp/**`; Base32, HOTP/TOTP RFC 4226/6238
+  vectors, drift window, otpauth URI. Contract § W1-D. Est. 4h. Deps: hmac,
+  sha1, sha2, thiserror.
+- **W1-E · email-address** — owns `crates/email-address/**`; strict parse,
+  mailbox/tag/domain, provider detection, canonical, redact. Contract § W1-E.
+  Est. 4h. Deps: thiserror.
+- **W1-F · public-suffix** — owns `crates/public-suffix/**`; vendored real PSL
+  file, Domain parsing with wildcard/exception/private rules, IDN. Contract
+  § W1-F. Est. 4h. Deps: idna, thiserror. Needs network once to download the
+  PSL data file into the crate.
+
+### Wave 2 — scheduling, media sniffing, web plumbing
+
+- **W2-A · fugit** — owns `crates/fugit/**`; cron parse/eval (5/6 fields,
+  names, L, nL, #, macros), Fugit::Duration, EtOrbi subset. Contract § W2-A.
+  Est. 6h. Deps: chrono, thiserror (the unused `chrono-tz` dependency was
+  removed in W5).
+- **W2-B · ice-cube** — owns `crates/ice-cube/**`; recurrence rules, schedules,
+  exceptions, RRULE parse/serialize. Contract § W2-B. Est. 8h. Deps: chrono,
+  thiserror.
+- **W2-C · media** — owns `crates/fastimage/**` and `crates/marcel/**`; image
+  dimension/format/animation sniffing and MIME detection by magic/extension.
+  Contract § W2-C. Est. 6h.
+- **W2-D · secure-headers** — owns `crates/secure-headers/**`; security header
+  policy builders, CSP, HSTS, permissions policy, optional axum middleware.
+  Contract § W2-D. Est. 5h. Deps: http, optional axum.
+- **W2-E · turbo-rails** — owns `crates/turbo-rails/**`; turbo-stream builder and
+  helpers, turbo-frame tags, request detection, optional axum responses.
+  Contract § W2-E. Est. 4h. Deps: http, optional axum.
+- **W2-F · pagy** — owns `crates/pagy/**`; pagination math, overflow modes,
+  series with gaps, metadata, Link header, optional axum extractor. Contract
+  § W2-F. Est. 5h. Deps: serde, serde_json, form_urlencoded, thiserror, optional
+  axum.
+
+### Wave 3 — flows, serializers, queries, crypto, formats
+
+- **W3-A · flow** — owns `crates/state-machine/**` and `crates/interactor/**`;
+  aasm-shaped state machine (states/events/guards/callbacks/history) and
+  interactor-shaped service objects with organizer + reverse rollback.
+  Contract § W3-A. Est. 8h. Deps: serde_json, thiserror.
+- **W3-B · blueprinter** — owns `crates/blueprinter/**`; JSON presenters with
+  fields, identifier, views, associations, roots, render-many. Contract § W3-B.
+  Est. 5h. Deps: serde_json, thiserror.
+- **W3-C · ransack** — owns `crates/ransack/**`; `q[...]` query parsing,
+  predicate evaluation over JSON records, OR groups, multi-key sorting.
+  Contract § W3-C. Est. 6h. Deps: serde_json, form_urlencoded, thiserror.
+- **W3-D · lockbox** — owns `crates/lockbox/**`; AES-256-GCM encryption with
+  context AAD, base64 keys, HMAC blind indexes, redacted Debug. Contract § W3-D.
+  Est. 4h. Deps: aes-gcm, hmac, sha2, base64, getrandom, thiserror.
+- **W3-E · calendar** — owns `crates/icalendar/**` and `crates/vcard/**`;
+  RFC 5545 calendar/event/todo/alarm parse + generate with folding; vCard 3.0 /
+  4.0 parse + generate. Contract § W3-E. Est. 8h. Deps: chrono, chrono-tz,
+  thiserror.
+- **W3-F · timekit** — owns `crates/working-hours/**` and
+  `crates/chronic-duration/**`; working-hours arithmetic with ranges/holidays,
+  human duration parse/format (short/long/clock). Contract § W3-F. Est. 6h.
+  Deps: chrono, thiserror.
+
+### Wave 4 — authorization, slugs, email, experiments, request plumbing
+
+- **W4-A · cancan** — owns `crates/cancan/**`; allow/deny rules with conditions,
+  wildcards, last-rule-wins, `can` / `can_record` / `authorize` /
+  `accessible_by`. Contract § W4-A. Est. 5h. Deps: serde_json, thiserror.
+- **W4-B · friendly-id** — owns `crates/friendly-id/**`; Slugger (parameterize,
+  truncation, reserved words, uniqueness) and SlugHistory (history + finder).
+  Depends on W1-A `inflector` contract. Contract § W4-B. Est. 4h. Deps:
+  inflector (path), thiserror.
+- **W4-C · mail** — owns `crates/mail/**`; RFC 5322 + MIME parsing: headers,
+  RFC 2047, addresses, dates, multipart (nested), base64/QP, charsets,
+  attachments, text/html bodies. Contract § W4-C. Est. 8h. Deps: chrono,
+  base64, thiserror.
+- **W4-D · experiments** — owns `crates/scientist/**` and `crates/wisper/**`;
+  scientist experiment runner with comparator/ignore/raise modes and typed
+  pub/sub EventBus. Contract § W4-D. Est. 5h. Deps: thiserror.
+- **W4-E · request-store** — owns `crates/request-store/**`; tokio task-local
+  key-value store with scope and optional axum middleware. Contract § W4-E.
+  Est. 3h. Deps: tokio, serde_json, optional axum.
+- **W4-F · http-text** — owns `crates/accept-language/**` and
+  `crates/data-uri/**`; Accept-Language parsing + negotiation and data URI
+  parse/build. Contract § W4-F. Est. 4h. Deps: base64, thiserror.
+
+### Wave 5 — integration (integrator)
+
+- **W5-A · gemstack** — owns `examples/axum-gemstack/**` and the root
+  `README.md`/`TASKS.md` status updates. Builds a small Axum JSON/HTML app that
+  composes `pagy`, `secure-headers`, `turbo-rails`, `request-store`,
+  `blueprinter`, `ransack`, `accept-language`, `money`, `inflector`,
+  `email-address`, `data-uri`, `hashid`, `cancan`. Acceptance: `cargo test -p
+  axum-gemstack` and `cargo run -p axum-gemstack` starts and answers a request.
+  Est. 4h.
+
+## Backlog — next boards (not on this board yet)
+
+Sizes: S ≈ 1–3h, M ≈ 4–8h, L ≈ 9–20h. Target names are crate-name proposals.
+Gems already ported elsewhere in the Bindles set (`active-job`, `toggles`,
+`fictory`, `rack-attack`, `inbound-email`, `ironauth`, and the `iron-*`
+crates) are not repeated here.
+
+### ActiveRecord, persistence and data shapes
+
+| Gem | Target crate | Size | Notes |
+|---|---|---|---|
+| paper_trail | `paper-trail` | M | Version snapshots, diffs, restore, in-memory + trait store |
+| paranoia / discard | `soft-delete` | S | Soft-delete scope + restore helpers over records |
+| acts-as-taggable-on | `tagging` | M | Tag list parse/normalize (quoted tags), tag counts, related tags |
+| acts_as_list | `position` | S | Position move/higher/lower/insert at, gap handling |
+| ancestry | `ancestry` | M | Materialized-path tree, ancestors/descendants/siblings |
+| closure_tree | `closure-tree` | M | Closure-table tree structure and rebuild helpers |
+| awesome_nested_set | `nested-set` | M | Nested-set left/right/level operations |
+| ranked-model | `ranked-model` | S | Ranked lists with sparse positions |
+| pg_search | `pg-search` | M | tsvector/trigram query builder |
+| strong_migrations | `strong-migrations` | M | Migration linter for unsafe operations |
+| marginalia | `marginalia` | S | SQL comment annotations for request/job context |
+| scenic | `scenic` | S | Database view migrations with reversible up/down |
+| fx | `fx` | S | Database function/trigger migrations |
+| data-migrate | `data-migrate` | S | Ordered data migration runner |
+| seed_dump | `seed-dump` | S | Export records to seed scripts/fixtures |
+| annotate | `annotate` | S | Schema comments for model files |
+| activerecord-import | `bulk-import` | M | Batched insert/upsert planning helpers |
+| logidze | `logidze` | M | JSON change history + time-travel queries |
+| goldiloader / bullet | `n-plus-one` | M | Query logging + N+1 detection heuristics |
+| store_model / jsonb_accessor | `jsonb-accessor` | M | Typed accessors over JSON/JSONB columns |
+| validates_timeliness | `timeliness` | S | Date/time/duration validation predicates |
+
+### Auth, security, crypto
+
+| Gem | Target crate | Size | Notes |
+|---|---|---|---|
+| pundit | `pundit` | M | Policy trait + scope filtering (complements `cancan`) |
+| rolify | `rolify` | S | Role add/remove/has_role over resource + global scopes |
+| doorkeeper | `doorkeeper` | L | OAuth2 provider core: grants, tokens, scopes, PKCE |
+| omniauth | `omniauth` | M | Provider registry, state/nonce, callback parsing |
+| jwt / knock | `jwt-auth` | M | HS/RS JWT encode/decode, revocation, axum extractor |
+| attr_encrypted | `attr-encrypted` | S | Attribute-level encryption on top of `lockbox` primitives |
+| blind_index | `blind-index` | S | Standalone blind index (already partly in `lockbox`) |
+| strong_password | `strong-password` | M | Password strength policy + common-password checks |
+| rack-cors | `cors` | S | Declarative CORS policy builder + axum middleware (tower-http exists) |
+| rack-mini-profiler | `mini-profiler` | M | Request timing breakdowns, server+HTML snippets |
+| recaptcha | `recaptcha` | S | Verify reCAPTCHA/hCaptcha tokens via HTTP transport trait |
+| rack-attack | (already `Bindles/rack-attack`) | — | Throttling: existing repo, keep aligned |
+| webauthn-ruby | `webauthn` | L | Ceremony verification (iron-auth-passkey overlaps) |
+| rotp | (done on board) | — | `rotp` crate |
+
+### Content, text, formats
+
+| Gem | Target crate | Size | Notes |
+|---|---|---|---|
+| rails-html-sanitizer / loofah | `html-sanitizer` | L | Allowlist sanitizer on html5ever/lol_html; security-critical |
+| sanitize | `sanitize` | M | Configurable sanitizer rules built on the same engine |
+| redcarpet | `redcarpet` | M | Markdown renderer with options, tables, footnotes |
+| commonmarker | `commonmarker` | M | CommonMark + GFM extensions |
+| premailer-rails | `premailer` | L | Inline CSS into HTML emails, CSS selector matching |
+| roadie | `roadie` | L | Email CSS inlining + URL rewriting |
+| inline_svg | `inline-svg` | S | Inline SVG files with sanitize/class/aria helpers |
+| truncate_html | `truncate-html` | S | HTML-aware truncation |
+| htmlentities | `html-entities` | S | Entity encode/decode table |
+| twitter-text | `twitter-text` | M | Extract mentions/hashtags/URLs, weighted length, validate |
+| jbuilder | `jbuilder` | M | JSON template builder DSL |
+| jsonapi-serializer | `jsonapi-serializer` | M | JSON:API compound documents, links, meta |
+| view_component | `view-component` | M | Component structs with templates and slots |
+| cells | `cells` | M | View models with partial rendering |
+| draper | `draper` | S | Decorators/presenters |
+| liquid | `liquid` | L | Liquid template engine (Shopify) |
+| phonelib | `phonelib` | L | Phone parsing/formatting with metadata |
+| postal | `postal` | M | Address parsing/normalization |
+| countries | `countries` | S | ISO country data + helpers |
+| addressable | `addressable` | M | URI templates, normalization, query parsing |
+| referer-parser | `referer-parser` | M | Referrer/campaign attribution data |
+| browser | `browser` | M | User-agent browser/platform/device detection |
+| user_agent_parser | `user-agent-parser` | M | UA family/OS/device parser |
+| mini_mime | `mini-mime` | S | Extension lookups (complements `marcel`) |
+| rqrcode | `rqrcode` | M | QR code generation (SVG/ASCII) |
+| prawn | `prawn` | L | PDF generation (text, tables, images) |
+| caxlsx / axlsx | `caxlsx` | L | XLSX generation |
+| roo | `roo` | M | Spreadsheet reading (calamine exists) |
+
+### Time, scheduling, locales, money
+
+| Gem | Target crate | Size | Notes |
+|---|---|---|---|
+| chronic | `chronic` | L | Natural-language date/time parsing |
+| timecop | `timecop` | S | Clock trait + freeze/travel for tests |
+| business_time | `business-time` | M | Business day arithmetic |
+| holidays | `holidays` | M | Holiday definitions by country/region |
+| timezone | `timezone` | M | Lat/lng/address -> timezone lookup |
+| eu_central_bank | `exchange-rates` | S | ECB rate feed parser on top of `money` |
+| i18n-tasks | `i18n-tasks` | M | Missing/unused translation key audit |
+| rails-i18n | `rails-i18n` | M | Locale data (dates, plurals, errors) |
+| globalize / mobility | `mobility` | M | Translated attributes with fallbacks |
+| geocoder | `geocoder` | M | Pluggable geocoding client + result normalization |
+| monetize | (on board: `money`) | — | Parsing/currency detection in `money` |
+
+### Jobs, events, architecture, testing
+
+| Gem | Target crate | Size | Notes |
+|---|---|---|---|
+| sidekiq-cron | `sidekiq-cron` | M | Cron jobs on active-job Redis format (uses `fugit`) |
+| sidekiq-unique-jobs | `unique-jobs` | M | Job uniqueness locks for active-job |
+| sidekiq batches | `active-job-batches` | M | Batch callbacks on Sidekiq keys |
+| light-service | `light-service` | S | Action pipelines with expects/promises/next_context |
+| dry-monads | `dry-monads` | M | Result/Maybe/Try types with do-notation helpers |
+| wisper-sidekiq | `wisper-async` | S | Async event delivery adapter for `wisper` |
+| noticed | `noticed` | M | Notifications (database, mail, custom channels) |
+| public_activity | `public-activity` | M | Activity feed records + target tracking |
+| ahoy | `ahoy` | M | Visit/event analytics tracking |
+| impressionist | `impressionist` | S | Impression counters + unique views |
+| paper_trail | (see above) | — | |
+| lograge | `lograge` | S | Single-line structured request logs + axum middleware |
+| request_store | (done on board) | — | `request-store` crate |
+| config | `settings` | M | Layered config files + env overrides |
+| dry-validation | `validation` | M | Declarative schema validation with messages |
+| reform | `reform` | M | Form objects: validation + population + sync |
+| wicked | `wizard` | S | Multi-step wizard step tracking |
+| scientist | (done on board) | — | `scientist` crate |
+| interactor | (done on board) | — | `interactor` crate |
+| factory_bot | (existing `Bindles/fictory`) | — | Fixtures/factories: existing repo |
+| webmock / vcr | `http-replay` | L | HTTP stub/record-replay for tests |
+| climate_control | `env-guard` | S | Scoped env var overrides for tests |
+
+### Board totals
+
+- Board: 25 cards (24 wave cards + W5 integration), 30 crates, ~129h
+  estimated (125h + 4h); waves W1–W5.
+- Backlog: 70+ gems, ~220h+ estimated.
+- Combined workload: 100+ gems, 350h+ of work; the board is executed in this
+  delivery, the backlog is ready for the next board.
+

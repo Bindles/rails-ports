@@ -1,0 +1,12 @@
+[package]
+name = "working-hours"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Working-hours arithmetic shaped like the working_hours gem: per-day schedules, holidays, seconds between dates, add and subtract working time."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

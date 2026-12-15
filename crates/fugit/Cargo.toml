@@ -1,0 +1,12 @@
+[package]
+name = "fugit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Cron, duration and natural-language schedule parsing shaped like the fugit gem: parse cron expressions, compute next and previous times."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

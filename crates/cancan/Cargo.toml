@@ -1,0 +1,12 @@
+[package]
+name = "cancan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Authorization rules shaped like the cancancan gem: allow and deny rules, guards, wildcards and accessible_by filtering."
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true

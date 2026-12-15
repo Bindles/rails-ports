@@ -1,0 +1,13 @@
+[package]
+name = "mail"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "RFC 5322 and MIME email parsing shaped like the mail gem: headers, encoded words, addresses, dates, multipart bodies, transfer encodings, charsets and attachments."
+
+[dependencies]
+chrono.workspace = true
+base64.workspace = true
+thiserror.workspace = true

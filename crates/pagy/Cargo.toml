@@ -1,0 +1,24 @@
+[package]
+name = "pagy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Offset pagination shaped like the pagy gem: page math, overflow modes, series with gaps, metadata, Link headers and an optional axum extractor."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+form_urlencoded.workspace = true
+thiserror.workspace = true
+axum = { workspace = true, optional = true }
+
+[features]
+default = []
+axum = ["dep:axum"]
+
+[dev-dependencies]
+tokio.workspace = true
+tower.workspace = true
+http-body-util.workspace = true

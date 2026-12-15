@@ -1,0 +1,11 @@
+[package]
+name = "hashid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Hashids for Rust: reversible, obfuscated ids from integers with salt, minimum length and custom alphabet."
+
+[dependencies]
+

@@ -1,0 +1,12 @@
+[package]
+name = "public-suffix"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Public Suffix List domain parsing shaped like the public_suffix gem: TLD, SLD, TRD, registrable domain, wildcard and exception rules, ICANN and private sections."
+
+[dependencies]
+idna.workspace = true
+thiserror.workspace = true

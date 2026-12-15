@@ -1,0 +1,12 @@
+[package]
+name = "interactor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Service objects and organizers shaped like the interactor gem: shared context, fail with a key and message, and roll back prior steps in reverse."
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true

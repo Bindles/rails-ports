@@ -1,0 +1,11 @@
+[package]
+name = "accept-language"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Accept-Language header parsing and language negotiation shaped like the http_accept_language gem."
+
+[dependencies]
+

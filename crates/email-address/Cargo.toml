@@ -1,0 +1,11 @@
+[package]
+name = "email-address"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Strict email address parsing and normalization shaped like the email_address gem: mailbox, tag, domain, canonical form, redaction and provider detection."
+
+[dependencies]
+thiserror.workspace = true

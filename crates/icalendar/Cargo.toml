@@ -1,0 +1,13 @@
+[package]
+name = "icalendar"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "iCalendar (RFC 5545) parsing and generation shaped like the icalendar gem: calendars, events, todos, alarms, line folding and escaping."
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+thiserror.workspace = true

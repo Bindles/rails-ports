@@ -1,0 +1,11 @@
+[package]
+name = "inflector"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "ActiveSupport-style English inflections for Rust: pluralize, singularize, camelize, underscore, humanize, parameterize and friends."
+
+[dependencies]
+deunicode.workspace = true

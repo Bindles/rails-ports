@@ -1,0 +1,95 @@
+# vcard
+
+vCard 3.0 and 4.0 parsing and generation for Rust, shaped like the Ruby
+[`vcard`](https://github.com/dryruby/vcard) gem.
+
+**Ports:** `vcard` gem.
+
+Part of the rails-ports workspace (0.1.0, path dependency only).
+
+## Install
+
+```toml
+[dependencies]
+vcard = { path = "crates/vcard" }
+```
+
+## Quick start
+
+```rust
+use vcard::{Address, TypedValue, VCard};
+
+let mut card = VCard::new("Ada Lovelace");
+card.emails.push(TypedValue {
+    value: "ada@example.com".into(),
+    types: vec!["WORK".into()],
+});
+card.addresses.push(Address {
+    street: "10 Downing St".into(),
+    locality: "London".into(),
+    country: "United Kingdom".into(),
+    types: vec!["HOME".into()],
+    ..Address::default()
+});
+
+let text = card.to_vcard(); // CRLF, folded at 75 octets
+let parsed = VCard::parse(&text).unwrap();
+assert_eq!(parsed.formatted_name, "Ada Lovelace");
+assert_eq!(parsed.emails[0].value, "ada@example.com");
+```
+
+## API
+
+| Item | Purpose |
+|---|---|
+| `VCard` | `new(formatted_name)`, `parse`, `to_vcard`; public fields: `version`, `formatted_name`, `name`, `org`, `title`, `emails`, `phones`, `addresses`, `urls`, `birthday`, `note`, `uid`, `rev`, `custom`. Implements `Display` and `FromStr`. |
+| `VCardVersion` | `V3_0`, `V4_0`. |
+| `Name` | Structured `N`: `family`, `given`, `additional`, `prefixes`, `suffixes`. |
+| `Address` | Structured `ADR`: `pobox`, `extended`, `street`, `locality`, `region`, `postal_code`, `country`, `types`. |
+| `TypedValue` | `value` plus uppercase `types` for `TEL` and `EMAIL`. |
+| `Property` | Unknown property preserved with uppercase `name`, `params` and raw `value`. |
+| `VCardError` | `MissingBegin`, `MissingEnd`, `MissingVersion`, `UnsupportedVersion`, `MissingFormattedName`, `MalformedLine`. |
+
+## Behaviour notes and divergences
+
+- Parsing accepts CRLF or LF, folded lines (leading space or tab), vCard 3.0
+  bare type parameters (`TEL;CELL:`), `TYPE=WORK,VOICE`, repeated `TYPE`
+  parameters, and a leading property group (`item1.EMAIL:` becomes `EMAIL`).
+- Types are normalized to uppercase. `TYPE` params are rendered as
+  `;TYPE=WORK,VOICE` on output.
+- Structured `N` has five components (`family;given;additional;prefixes;suffixes`);
+  `additional`, `prefixes` and `suffixes` are comma-separated lists. Structured
+  `ADR` has seven components. Missing components become empty strings and
+  escape sequences (`\\`, `\;`, `\,`, `\n`) are decoded in TEXT values.
+- Output order: `BEGIN:VCARD`, `VERSION`, `FN`, `N`, `ORG`, `TITLE`, `TEL`(s),
+  `EMAIL`(s), `ADR`(s), `URL`(s), `BDAY`, `NOTE`, `UID`, `REV`, custom
+  properties, `END:VCARD`.
+- Folding is at 75 octets per physical line (continuation lines start with a
+  space and stay at most 75 octets) and never splits a UTF-8 character. Output
+  always uses CRLF.
+- `ORG` is stored as one text value; if it contains structural semicolons they
+  are escaped on output, so `ORG:Acme;Engineering` round-trips as
+  `ORG:Acme\;Engineering` with the same `org` value.
+- `BDAY`, `URL`, `UID` and `REV` are kept as raw trimmed text; `NOTE`, `TITLE`
+  and `FN` are TEXT values and are escaped/unescaped.
+
+## Limits
+
+- One card per input: a second `BEGIN:VCARD` (or trailing content) is an error.
+- Quoted-printable (`ENCODING=QUOTED-PRINTABLE`) values are not decoded.
+- Single-valued properties keep the first occurrence; extra `FN`/`N`/`ORG`/
+  `TITLE`/`BDAY`/`NOTE`/`UID`/`REV` lines are ignored.
+- Control characters in user-supplied raw custom property values/names/params
+  are replaced with spaces on output to prevent line injection.
+- Only the first `TYPE` list is used for known properties; other parameters on
+  known properties are ignored (custom properties keep all parameters).
+
+## Tests
+
+```sh
+cargo test -p vcard --all-features --locked --offline
+```
+
+## License
+
+MIT.

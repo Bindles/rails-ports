@@ -1,0 +1,12 @@
+[package]
+name = "data-uri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Data URI parsing and building shaped like the data_uri gem: media type, parameters, base64 and percent encoding."
+
+[dependencies]
+base64.workspace = true
+thiserror.workspace = true

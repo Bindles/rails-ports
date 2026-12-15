@@ -1,0 +1,12 @@
+[package]
+name = "money"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Money and currency values shaped like Ruby's money and monetize gems: ISO 4217 currencies, arithmetic, allocation, parsing, formatting and exchange rates."
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true

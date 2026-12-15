@@ -1,0 +1,11 @@
+[package]
+name = "scientist"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "A/B experiments shaped like GitHub's scientist gem: control and candidates, comparators, mismatch reports, ignore and raise modes."
+
+[dependencies]
+thiserror.workspace = true

@@ -1,0 +1,21 @@
+[package]
+name = "secure-headers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Security response headers shaped like the secure_headers gem: CSP, HSTS, frame options, referrer policy, permissions policy and an optional axum middleware."
+
+[dependencies]
+http.workspace = true
+axum = { workspace = true, optional = true }
+
+[features]
+default = []
+axum = ["dep:axum"]
+
+[dev-dependencies]
+tokio.workspace = true
+tower.workspace = true
+http-body-util.workspace = true

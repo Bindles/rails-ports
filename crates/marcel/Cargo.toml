@@ -1,0 +1,11 @@
+[package]
+name = "marcel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "MIME type detection by magic bytes and filename extension, shaped like the marcel gem."
+
+[dependencies]
+

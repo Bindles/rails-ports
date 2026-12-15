@@ -1,0 +1,12 @@
+[package]
+name = "ice-cube"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Recurrence rules shaped like the ice_cube gem: daily, weekly, monthly and yearly schedules, count and until limits, exceptions and RRULE parsing."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true
