@@ -1,0 +1,10 @@
+[package]
+name = "enumerize"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Enum attributes shaped like the enumerize gem: named values, labels, validation, predicates and value filters."
+readme = "README.md"
+keywords = ["rails", "enumerize", "enum", "rustports"]

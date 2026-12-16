@@ -1,0 +1,10 @@
+[package]
+name = "httparty"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "HTTP client core shaped like the httparty gem: request building, headers, basic auth and redirects over a Transport trait."
+readme = "README.md"
+keywords = ["rails", "httparty", "http", "rustports"]

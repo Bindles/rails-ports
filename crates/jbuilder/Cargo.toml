@@ -1,0 +1,10 @@
+[package]
+name = "jbuilder"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "JSON template builder DSL shaped like the jbuilder gem, with an in-memory JSON value and escaping."
+readme = "README.md"
+keywords = ["rails", "jbuilder", "json", "rustports"]
