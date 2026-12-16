@@ -709,3 +709,27 @@ fn invalid_patterns_return_errors() {
         Err(BabelError::InvalidPattern("MMM Q".to_string()))
     );
 }
+
+#[test]
+fn rounding_and_scientific_edge_cases() {
+    assert_eq!(format_decimal(999.9994, Locale::EnUs), "999.999");
+    assert_eq!(format_decimal(999.9995, Locale::EnUs), "1,000");
+    assert_eq!(format_decimal(-0.0004, Locale::EnUs), "0");
+    assert_eq!(format_decimal(-0.0006, Locale::EnUs), "-0.001");
+    assert_eq!(format_scientific(9.5, Locale::EnUs), "1E1");
+    assert_eq!(format_scientific(8.5, Locale::EnUs), "8E0");
+    assert_eq!(format_scientific(-9.5, Locale::EnUs), "-1E1");
+    assert_eq!(format_scientific(f64::NAN, Locale::EnUs), "NaN");
+    assert_eq!(format_scientific(f64::NEG_INFINITY, Locale::EnUs), "-inf");
+    assert_eq!(format_percent(0.0001, Locale::EnUs), "0%");
+    assert_eq!(
+        format_currency(-1099.98, "EUR", Locale::DeDe),
+        Ok("-1.099,98\u{00a0}€".to_string())
+    );
+    assert_eq!(parse_decimal("0", Locale::EnUs, true), Ok(0.0));
+    assert_eq!(parse_decimal("-0.50", Locale::EnUs, true), Ok(-0.5));
+    assert_eq!(
+        parse_decimal("0,123", Locale::EnUs, true),
+        Err(BabelError::InvalidNumber("0,123".to_string()))
+    );
+}

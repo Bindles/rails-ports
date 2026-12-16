@@ -62,13 +62,15 @@ fn main() {
 | `Algorithm { Sha1, Sha256, Sha512 }` | HMAC hash choice; `name()` returns `SHA1`, `SHA256`, `SHA512`. |
 | `PyotpError` | Error type: `InvalidBase32(String)`, `InvalidDigits(u32)`, `InvalidPeriod(u64)`, `InvalidLength`, `Random(String)`. |
 | `Totp::new(secret)` | TOTP with 6 digits, 30 second step, HMAC-SHA-1. |
-| `Totp::builder(secret)` | Builder: `.digits(u32)`, `.interval(u64)`, `.algorithm(Algorithm)`, `.build()`. |
+| `TotpBuilder` | Returned by `Totp::builder(secret)`; `.digits(u32)`, `.interval(u64)`, `.algorithm(Algorithm)`, `.build() -> Result<Totp, PyotpError>`. |
+| `Totp::builder(secret)` | Entry point for the custom TOTP builder. |
 | `Totp::at(unix_seconds)` | Code for the time step `unix_seconds / interval`. |
 | `Totp::verify(code, unix_seconds)` | True when `code` matches that exact time step. |
 | `Totp::provisioning_uri(name, issuer)` | `otpauth://totp/...` URI. |
 | `Totp::digits()`, `interval()`, `algorithm()`, `secret()` | Accessors. |
-| `Hotp::new(secret)`, `Hotp::builder(secret)` | Counter-based OTP with 6 digits and HMAC-SHA-1 by default. |
-| `Hotp::builder(secret).digits(u32).algorithm(Algorithm).build()` | Custom HOTP builder. |
+| `Hotp::new(secret)` | Counter-based OTP with 6 digits and HMAC-SHA-1 by default. |
+| `HotpBuilder` | Returned by `Hotp::builder(secret)`; `.digits(u32)`, `.algorithm(Algorithm)`, `.build() -> Result<Hotp, PyotpError>`. |
+| `Hotp::builder(secret)` | Entry point for the custom HOTP builder. |
 | `Hotp::at(counter)` | Code for an 8-byte big-endian counter. |
 | `Hotp::verify(code, counter)` | True when `code` matches the counter. |
 | `Hotp::digits()`, `algorithm()`, `secret()` | Accessors. |
@@ -103,6 +105,28 @@ fn main() {
   `getrandom`; `length` 0 or above 1024 returns `InvalidLength`; an OS failure
   returns `Random`.
 
+### Drift window example
+
+`verify` checks one exact time step. Check neighbouring steps yourself when
+clients may have clock drift:
+
+```rust
+fn main() {
+    let totp = pyotp::Totp::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+    let code = "287082"; // valid for step 59 / 30 = 1
+    let now = 60u64;     // next step
+    let window = [-1i64, 0, 1].iter().any(|offset| {
+        let time = if *offset < 0 {
+            now.saturating_sub(totp.interval())
+        } else {
+            now + totp.interval() * (*offset as u64)
+        };
+        totp.verify(code, time)
+    });
+    assert!(window);
+}
+```
+
 ### Divergences and limits
 
 - Time is always passed in (`u64` Unix seconds); there is no `now()` helper and
@@ -127,7 +151,8 @@ CARGO_TARGET_DIR=/tmp/py-target/pyotp cargo test -p pyotp --all-features --locke
 
 The test suite checks all RFC 4226 counters 0 to 9, all RFC 6238 SHA-1,
 SHA-256 and SHA-512 vectors, time step boundaries, digits and interval
-validation, base32 normalization and errors, verification edge cases,
+validation, base32 normalization and errors, verification edge cases
+(including Unicode surrounding whitespace and a drift-window scan),
 provisioning URIs and random secrets.
 
 ## License

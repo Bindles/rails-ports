@@ -259,8 +259,14 @@ fn normalize_media_type(main: &str) -> Option<String> {
     let subtype_part = subtype_part.trim().to_ascii_lowercase();
     if type_part.is_empty()
         || subtype_part.is_empty()
-        || type_part.contains(char::is_whitespace)
-        || subtype_part.contains(char::is_whitespace)
+        || type_part.contains('/')
+        || subtype_part.contains('/')
+        || type_part
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
+        || subtype_part
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
     {
         return None;
     }

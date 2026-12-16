@@ -170,7 +170,9 @@ impl ConfigParser {
     ///
     /// Parsing is atomic: if any line is invalid, the parser is unchanged.
     /// Merging fails with [`ConfigParserError::DuplicateSection`] when a
-    /// parsed section already exists in this parser (including `DEFAULT`).
+    /// parsed section already exists in this parser (including `DEFAULT`). If
+    /// this parser has no `DEFAULT` section yet, a parsed `[DEFAULT]` section
+    /// is added and inherited by existing sections.
     pub fn read_str(&mut self, input: &str) -> Result<(), ConfigParserError> {
         let parsed = parse_ini(input)?;
 
@@ -353,7 +355,8 @@ impl ConfigParser {
     }
 
     /// Sets `option` to the raw `value` in an existing section, creating or
-    /// replacing the option.
+    /// replacing the option. The option name is trimmed and lowercased, like
+    /// keys read from INI text.
     ///
     /// The value is stored as given: interpolation is applied by
     /// [`ConfigParser::get`], not here.
@@ -361,15 +364,16 @@ impl ConfigParser {
     /// # Errors
     ///
     /// Returns [`ConfigParserError::NoSection`] when `section` does not exist,
-    /// and [`ConfigParserError::Parse`] for an empty option name.
+    /// and [`ConfigParserError::Parse`] for an empty or whitespace-only option
+    /// name.
     pub fn set(
         &mut self,
         section: &str,
         option: &str,
         value: &str,
     ) -> Result<(), ConfigParserError> {
-        let key = option.to_lowercase();
-        if key.trim().is_empty() {
+        let key = option.trim().to_lowercase();
+        if key.is_empty() {
             return Err(ConfigParserError::Parse("empty option name".to_string()));
         }
         let options = self

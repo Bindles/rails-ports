@@ -40,7 +40,9 @@
 //! - Objects: `required`, `properties`, `patternProperties`,
 //!   `additionalProperties`, `propertyNames`, `minProperties`, `maxProperties`.
 //! - Arrays: `items` (schema or draft 7 tuple), `prefixItems`,
-//!   `additionalItems`, `minItems`, `maxItems`, `uniqueItems`, `contains`.
+//!   `additionalItems` (applies only to a draft 7 tuple `items`; ignored
+//!   otherwise, though its shape is still validated), `minItems`, `maxItems`,
+//!   `uniqueItems`, `contains`.
 //! - Strings: `minLength`, `maxLength` (Unicode scalar values), `pattern`.
 //! - Numbers: `multipleOf` (tolerance `1e-9` on the quotient), `minimum`,
 //!   `maximum`, `exclusiveMinimum`, `exclusiveMaximum` (numeric form only).

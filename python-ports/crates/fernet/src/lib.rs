@@ -37,12 +37,13 @@
 //! - [`Fernet::generate_key`] returns 32 random bytes as URL-safe base64 with
 //!   `=` padding (44 characters).
 //! - [`Fernet::new`] accepts URL-safe base64 with or without padding that
-//!   decodes to exactly 32 bytes. Any other input is
-//!   [`FernetError::InvalidKey`].
+//!   decodes to exactly 32 bytes. Non-canonical encodings with non-zero
+//!   trailing bits are rejected. Any other input is [`FernetError::InvalidKey`].
 //! - [`Fernet::encrypt_at`] uses the timestamp you pass and a fresh random
 //!   16-byte IV. [`Fernet::encrypt`] uses the current Unix time in seconds.
 //! - Tokens are encoded with standard URL-safe base64 padding, like Python's
-//!   `Fernet.encrypt`. Decoding accepts both padded and unpadded base64.
+//!   `Fernet.encrypt`. Decoding accepts both padded and unpadded base64 and
+//!   rejects non-canonical encodings with non-zero trailing bits.
 //! - [`Fernet::decrypt_at`] checks the decoded length and version byte
 //!   (`0x80`), verifies the HMAC, decrypts, removes the PKCS#7 padding, and
 //!   only then checks the TTL. A token is expired when

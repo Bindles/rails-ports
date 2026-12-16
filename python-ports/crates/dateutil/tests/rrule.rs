@@ -842,3 +842,33 @@ fn impossible_rules_terminate_empty() {
     assert!(!february.is_empty());
     assert!(february.iter().all(|v| v.format("%m").to_string() == "02"));
 }
+
+#[test]
+fn fractional_dtstart_is_truncated_before_filtering() {
+    let start = NaiveDate::from_ymd_opt(2024, 1, 1)
+        .unwrap()
+        .and_hms_nano_opt(9, 0, 0, 500_000_000)
+        .unwrap();
+
+    let daily = RRule::new(start).frequency(Frequency::Daily).count(2);
+    assert_eq!(daily.dtstart(), dt(2024, 1, 1, 9, 0, 0));
+    assert_eq!(
+        daily.occurrences(5),
+        vec![dt(2024, 1, 1, 9, 0, 0), dt(2024, 1, 2, 9, 0, 0)]
+    );
+
+    let weekly = RRule::new(start).frequency(Frequency::Weekly).count(1);
+    assert_eq!(weekly.occurrences(5), vec![dt(2024, 1, 1, 9, 0, 0)]);
+
+    let hourly = RRule::new(start).frequency(Frequency::Hourly).count(1);
+    assert_eq!(hourly.occurrences(5), vec![dt(2024, 1, 1, 9, 0, 0)]);
+
+    let minutely = RRule::new(start).frequency(Frequency::Minutely).count(1);
+    assert_eq!(minutely.occurrences(5), vec![dt(2024, 1, 1, 9, 0, 0)]);
+
+    let secondly = RRule::new(start).frequency(Frequency::Secondly).count(1);
+    assert_eq!(secondly.occurrences(5), vec![dt(2024, 1, 1, 9, 0, 0)]);
+
+    let parsed = rule("FREQ=DAILY;COUNT=1", start);
+    assert_eq!(parsed.occurrences(5), vec![dt(2024, 1, 1, 9, 0, 0)]);
+}

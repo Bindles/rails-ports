@@ -686,3 +686,24 @@ fn field_named_like_identifier_is_overwritten_by_identifier() {
 
     assert_eq!(bp.render(&sample_user()), json!({"id": 7}));
 }
+
+#[test]
+fn empty_blueprint_and_empty_view_include() {
+    let empty = Blueprint::<User>::new();
+    assert_eq!(empty.render(&sample_user()), json!({}));
+    assert_eq!(empty.render_many(&[]), Vec::<Value>::new());
+    assert_eq!(
+        empty.render_many_with_root(&[], "users"),
+        json!({"users": []})
+    );
+
+    // A view with no include and no exclude keeps every declared field.
+    let bp = Blueprint::<User>::new()
+        .identifier("id", |user| json!(user.id))
+        .field("name", |user| json!(user.name))
+        .view("all", |view| view);
+    assert_eq!(
+        bp.render_view(&sample_user(), "all").unwrap(),
+        json!({"id": 7, "name": "Ada"})
+    );
+}

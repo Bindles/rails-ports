@@ -39,8 +39,11 @@
 //!   `digest(salt || b"signer" || secret_key)` with SHA-1, SHA-256 or SHA-512.
 //! - A signature is HMAC(digest, derived key, value) encoded with URL-safe
 //!   base64 and no `=` padding. Signatures are compared in constant time.
+//!   Base64url decoding is strict: padding and non-canonical encodings with
+//!   non-zero trailing bits are rejected.
 //! - Timestamps are non-negative Unix seconds stored as 8 big-endian bytes
-//!   and encoded with URL-safe base64 without padding.
+//!   and encoded with URL-safe base64 without padding; non-canonical trailing
+//!   bits are rejected here too.
 //! - The separator is `.`. [`Signer`] and [`TimestampSigner`] reject values
 //!   that contain a dot or are not valid UTF-8.
 //! - [`URLSafeSerializer`] signs compact JSON directly. Because `.` is the

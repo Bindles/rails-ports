@@ -422,3 +422,21 @@ fn multiple_ciphertexts_with_context_are_independent() {
         Err(LockboxError::DecryptionFailed)
     );
 }
+
+#[test]
+fn empty_plaintext_ignores_context_and_unpadded_keys_are_rejected() {
+    let lockbox = fixed(24);
+    assert_eq!(lockbox.encrypt_with_context("", "ctx-a").unwrap(), "");
+    assert_eq!(
+        lockbox
+            .decrypt_with_context("", "different-context")
+            .unwrap(),
+        ""
+    );
+
+    let unpadded = lockbox.key_base64().trim_end_matches('=').to_string();
+    assert_eq!(
+        Lockbox::from_base64(&unpadded).unwrap_err(),
+        LockboxError::InvalidKey
+    );
+}

@@ -71,8 +71,9 @@ fn main() {
   `additionalProperties` (boolean or schema), `propertyNames`,
   `minProperties`, `maxProperties`.
 - **Arrays:** `items` (schema, or an array of schemas in draft 7 tuple form),
-  `prefixItems`, `additionalItems`, `minItems`, `maxItems`, `uniqueItems`,
-  `contains`.
+  `prefixItems`, `additionalItems` (draft 7 tuple tail only; ignored with a
+  single-schema `items` or with `prefixItems`), `minItems`, `maxItems`,
+  `uniqueItems`, `contains`.
 - **Strings:** `minLength`, `maxLength` (Unicode scalar values), `pattern`
   (unanchored search).
 - **Numbers:** `multipleOf` (must be greater than 0), `minimum`, `maximum`,
@@ -180,7 +181,9 @@ Root is `$`. Object members append `.key` when the key matches
   array `items` is rejected at compile time. Without `prefixItems`, an array
   `items` is the draft 7 tuple and `additionalItems` applies beyond it. A
   single-schema `items` validates every element and ignores `additionalItems`
-  (its shape is still checked).
+  (its shape is still checked); `additionalItems` is likewise ignored when
+  `prefixItems` is used with a single-schema `items`, though an invalid shape
+  such as `5` is still rejected at compile time.
 - `contains` requires at least one matching element; `minContains` and
   `maxContains` are not implemented.
 - `required` names need not be unique; names are checked in the order given in
@@ -239,11 +242,12 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/jsonschema cargo test -p jsonschema --all-features --locked --offline
 ```
 
-The suite (52 integration tests with over 250 assertions, plus 1 doctest)
+The suite (53 integration tests with over 250 assertions, plus 1 doctest)
 covers every keyword's pass and fail cases, nested paths and odd keys, every
 type name and integer `1.0`, enum/const deep equality, patternProperties and
 additionalProperties interaction, propertyNames, tuples and prefixItems,
-uniqueItems, contains, numeric bounds, multipleOf tolerance, order of checks,
+ignored `additionalItems` with shape validation, uniqueItems, contains,
+numeric bounds, multipleOf tolerance, order of checks,
 boolean schemas, local `$ref` to `$defs`/`definitions` with escaped pointer
 tokens, sibling ignoring, ref chains and forward pointers, unknown/invalid
 refs, eager definition validation, recursion limits (validation and compile),

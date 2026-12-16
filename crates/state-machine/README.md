@@ -105,7 +105,8 @@ callback and stored in history.
   and `&C`.
 - Self-transitions (`from == to`) run `on_exit` then `on_enter` and are
   recorded normally.
-- Instances are independent and can be created repeatedly from one machine.
+- Instances are independent and can be created repeatedly from one machine. Creating an instance starts in the initial state with empty history and runs no callbacks; callbacks only run when `fire` succeeds.
+- Callbacks are synchronous and run in registration order for their phase. If a callback panics, the panic unwinds to the caller and the history entry is not pushed.
 
 ## Divergences and limits
 
@@ -124,6 +125,8 @@ callback and stored in history.
 ```sh
 cargo test -p state-machine --all-features --locked --offline
 ```
+
+The suite covers builder registration and validation, guards and short-circuiting, transition priority, callback order, self-transitions, instance independence, repeated event declarations and every error variant.
 
 ## License
 

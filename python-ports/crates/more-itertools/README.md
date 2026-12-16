@@ -77,6 +77,9 @@ modified. `T` only needs `Clone` (plus `Eq + Hash` for `unique_everseen`, and
 - **Order.** `unique_everseen` keeps first occurrences; `unique_justseen` only
   compares with the previous kept item. `partition` preserves the input order
   in both returned vectors.
+- **`first_true`.** Scans from the start, stops calling the predicate at the
+  first match and returns that item; when nothing matches it returns `default`
+  unchanged.
 - **`roundrobin`.** Takes one item from each list per round in list order.
   Lists of different lengths are fine; empty lists and empty outer slices are
   skipped. The capacity is precomputed from the total lengths.
@@ -111,7 +114,7 @@ CARGO_TARGET_DIR=/tmp/py-target/more-itertools cargo test -p more-itertools --al
 
 The suite covers every helper with empty, single, short, multi-item and
 zero-size inputs, duplicates, unequal list lengths, and `&str`, `String` and
-integer element types, plus crate doctests.
+integer element types, plus predicate short-circuiting and crate doctests.
 
 ## License
 

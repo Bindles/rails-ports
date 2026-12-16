@@ -347,3 +347,32 @@ fn organizer_can_be_reused_with_fresh_contexts() {
         vec!["call:a", "call:b", "call:a", "call:b"]
     );
 }
+
+#[test]
+fn rollback_can_mutate_context_without_replacing_error() {
+    struct Reserve;
+    impl Interactor for Reserve {
+        fn call(&self, ctx: &mut Context) -> Result<(), Error> {
+            ctx.set("reserved", true);
+            Ok(())
+        }
+        fn rollback(&self, ctx: &mut Context) {
+            ctx.remove("reserved");
+            ctx.fail("rollback", "ignored");
+        }
+    }
+    struct Fail;
+    impl Interactor for Fail {
+        fn call(&self, ctx: &mut Context) -> Result<(), Error> {
+            Err(ctx.fail("stock", "empty"))
+        }
+    }
+
+    let organizer = Organizer::new(vec![Box::new(Reserve), Box::new(Fail)]);
+    let mut ctx = Context::new();
+    let error = organizer.call(&mut ctx).unwrap_err();
+    assert_eq!(error, Error::with_key("stock", "empty"));
+    assert_eq!(ctx.failure(), Some(&error));
+    assert_eq!(ctx.get("reserved"), None);
+    assert!(!ctx.contains("reserved"));
+}

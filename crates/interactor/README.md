@@ -58,6 +58,25 @@ assert!(organizer.call(&mut ctx).is_ok());
 assert_eq!(ctx.get_bool("charged"), Some(true));
 ```
 
+A failing step records the original error on the context after earlier steps roll back:
+
+```rust
+use interactor::{Context, Error, Interactor, Organizer};
+
+struct Reject;
+impl Interactor for Reject {
+    fn call(&self, ctx: &mut Context) -> Result<(), Error> {
+        Err(ctx.fail("amount", "must be positive"))
+    }
+}
+
+let organizer = Organizer::new(vec![Box::new(Reject)]);
+let mut ctx = Context::new();
+let error = organizer.call(&mut ctx).unwrap_err();
+assert_eq!(ctx.failure(), Some(&error));
+assert_eq!(error.to_string(), "amount: must be positive");
+```
+
 ## API
 
 | Item | Purpose |
@@ -92,7 +111,9 @@ assert_eq!(ctx.get_bool("charged"), Some(true));
      later interactors are neither called nor rolled back.
   4. Returns the original error and records it as the context failure, even
      when the step returned `Error::new(...)` without calling `ctx.fail`, and
-     even when a rollback records a different failure.
+     even when a rollback records a different failure. Rollbacks may freely
+     change or remove other context values; that does not change the returned
+     or recorded error.
   5. On success returns `Ok(())` and leaves `ctx.failure()` as `None`.
 - An organizer can be reused across calls with fresh contexts; interactors
   take `&self`.

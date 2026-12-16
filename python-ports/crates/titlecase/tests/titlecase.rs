@@ -332,3 +332,32 @@ fn fast_paths_keep_pinned_edge_outputs() {
         "A\nB\n\nC"
     );
 }
+
+#[test]
+fn small_word_list_normalization_and_mixed_case_callback_flags() {
+    let normalized = Titlecase::new()
+        .small_words(&["", "the", "THE", "the.", "Of"])
+        .small_first_last(false);
+    assert_eq!(normalized.apply("the of cat"), "the of Cat");
+
+    let seen = RefCell::new(Vec::new());
+    let out = Titlecase::new().apply_with("iPhone and TCP", |word, all_caps| {
+        seen.borrow_mut().push((word.to_string(), all_caps));
+        None
+    });
+    assert_eq!(out, "iPhone and TCP");
+    assert_eq!(
+        *seen.borrow(),
+        vec![
+            ("iPhone".to_string(), false),
+            ("and".to_string(), false),
+            ("TCP".to_string(), false),
+        ]
+    );
+
+    let spaced = Titlecase::new()
+        .normalise_space_characters(true)
+        .apply("co-op\tand\u{00a0}more");
+    assert_eq!(spaced, "Co-Op and More");
+    assert_eq!(Titlecase::new().apply(""), "");
+}

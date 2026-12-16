@@ -54,6 +54,9 @@ assert_eq!(parameterize("Donald E. Knuth", "-"), "donald-e-knuth");
 
 ## Behaviour notes
 
+- **`classify` schema prefixes.** `classify` drops everything through the
+  final `.` before singularizing and camelizing, so `"schema.posts"` becomes
+  `"Post"` and `"table_prefix.egg_and_hams"` becomes `"EggAndHam"`.
 - **Rule set.** The plural/singular rules, irregulars (`person`/`people`,
   `man`/`men`, `child`/`children`, `sex`/`sexes`, `move`/`moves`,
   `zombie`/`zombies`) and uncountables (`equipment`, `information`, `rice`,
@@ -112,8 +115,9 @@ singularized.
 cargo test -p inflector --all-features --locked --offline
 ```
 
-15 integration tests (several hundred assertions from the ActiveSupport
-inflector test cases) plus 16 doctests.
+16 integration tests (several hundred assertions from the ActiveSupport
+inflector test cases plus edge cases for empty input, Unicode words, schema
+prefixes and integer limits) plus doctests.
 
 ## License
 

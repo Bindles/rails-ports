@@ -649,3 +649,18 @@ fn error_types_display_and_trait_bounds() {
     assert_eq!(diff_value.clone(), diff_value);
     assert_ne!(added("root", json!(1)), removed("root", json!(1)));
 }
+
+#[test]
+fn patch_uses_payload_values_literally() {
+    // Added on an object replaces an existing key with the stored new value.
+    let diffs = vec![added("root['a']", json!(5))];
+    assert_eq!(patch(&json!({"a": 1}), &diffs).unwrap(), json!({"a": 5}));
+
+    // Removed ignores its stored old value.
+    let diffs = vec![removed("root['a']", json!("stale"))];
+    assert_eq!(patch(&json!({"a": 1}), &diffs).unwrap(), json!({}));
+
+    // Changed replaces with `new` without comparing `old`.
+    let diffs = vec![changed("root['a']", json!("stale"), json!(42))];
+    assert_eq!(patch(&json!({"a": 1}), &diffs).unwrap(), json!({"a": 42}));
+}

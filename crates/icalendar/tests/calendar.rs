@@ -755,3 +755,30 @@ fn absolute_alarm_trigger_and_todo_alarm_limit() {
     assert_eq!(parsed.todos.len(), 1);
     assert_eq!(parsed.todos[0].summary.as_deref(), Some("With alarm"));
 }
+
+#[test]
+fn custom_properties_sanitize_all_control_characters() {
+    let mut cal = Calendar::new();
+    cal.custom.push(Property {
+        name: "X-TEST\nINJECT".to_string(),
+        params: vec![("X-P".to_string(), "a\tb\0c".to_string())],
+        value: "one\u{1f}two\u{7f}three\r\nBEGIN:VEVENT".to_string(),
+    });
+    let ics = cal.to_ical();
+    for line in ics.split("\r\n") {
+        assert!(
+            !line.chars().any(char::is_control),
+            "control character survived in {line:?}"
+        );
+    }
+    assert!(
+        ics.contains("X-TEST INJECT;X-P=\"a b c\":one two three  BEGIN:VEVENT"),
+        "unexpected output: {ics:?}"
+    );
+    let parsed = Calendar::parse(&ics).expect("sanitized output parses");
+    assert!(parsed.events.is_empty());
+    assert_eq!(parsed.custom.len(), 1);
+    assert_eq!(parsed.custom[0].name, "X-TEST INJECT");
+    assert_eq!(parsed.custom[0].params[0].1, "a b c");
+    assert_eq!(parsed.custom[0].value, "one two three  BEGIN:VEVENT");
+}

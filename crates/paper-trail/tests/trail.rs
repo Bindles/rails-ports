@@ -513,3 +513,24 @@ fn tracker_helpers_and_item_type_are_stored_verbatim() {
     let store = tracker.into_store();
     assert_eq!(store.len(), 1);
 }
+
+#[test]
+fn version_lookup_and_store_mut_helpers() {
+    let mut tracker = Tracker::new(MemoryStore::default(), "Post");
+    assert!(tracker.store().is_empty());
+    let created = tracker
+        .create_at("1", json!({"title": "Draft"}), at(12))
+        .expect("create");
+    assert_eq!(
+        tracker.version(created.id).expect("lookup"),
+        Some(created.clone())
+    );
+    assert_eq!(tracker.version(999).expect("lookup"), None);
+    assert_eq!(tracker.restore(999), Err(TrailError::NotFound(999)));
+
+    let deleted = paper_trail::Store::delete(tracker.store_mut(), created.id).expect("delete");
+    assert!(deleted);
+    assert!(tracker.store().is_empty());
+    assert_eq!(tracker.version(created.id).expect("lookup"), None);
+    assert_eq!(tracker.versions("1").expect("list"), Vec::new());
+}

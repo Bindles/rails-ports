@@ -197,6 +197,25 @@ The plain `insert`, `get`, `peek` and `contains` of `TtlCache` delegate with
 - Caches are not internally synchronized. Share them behind a `Mutex`/`RwLock`
   when several threads need access.
 
+## Examples
+
+```rust
+use cachetools::{RrCache, TtlCache};
+use std::time::{Duration, Instant};
+
+let mut rr = RrCache::with_seed(2, 42);
+rr.insert("a", 1);
+rr.insert("b", 2);
+rr.clear(); // generator state is kept
+assert!(rr.is_empty());
+
+let t0 = Instant::now();
+let mut ttl = TtlCache::new(2, Duration::from_secs(10));
+ttl.insert_at("k", "v", t0);
+assert_eq!(ttl.get_at(&"k", t0 + Duration::from_secs(9)), Some(&"v"));
+assert_eq!(ttl.get_at(&"k", t0 + Duration::from_secs(10)), None);
+```
+
 ## Tests
 
 From the repository root:
@@ -211,7 +230,9 @@ The suite covers every policy's eviction order, updates and returns, `peek` /
 `contains` non-use semantics, unbounded caches, `keys()` order, pinned
 SplitMix64 victim sequences (seeds 42 and 0), TTL boundary at exactly `ttl`,
 lazy cleanup, purge-before-evict on overflow, TTL refresh on update, zero TTL,
-zero capacity and the plain delegating methods.
+zero capacity, the plain delegating methods, `RrCache::clear` preserving the
+generator state, slab slot reuse after removals and model-based mixed
+operation checks for LRU and MRU.
 
 ## License
 

@@ -55,7 +55,7 @@ assert!(wizard.is_finished());
 
 - **Step names** are trimmed once during construction. `" address "` and `"address"` collide and produce `DuplicateStep`. Empty or whitespace-only names produce `EmptyStep`; an empty list produces `EmptySteps`.
 - **A wizard always has at least one step.** `next_step()` and `previous_step()` return `None` at the ends. A single-step wizard is immediately on both the first and last step and can call `finish()`.
-- **Jumping** through `go_to` goes directly to the named step in either direction. Revisiting a step does not add a second entry to `visited`.
+- **Visits** are recorded whenever navigation lands on a step: `next`, `previous` and `go_to` all add the destination to `visited` in first-visit order, without duplicates. A jump forward can therefore skip steps; moving back with `previous` records each skipped step as it is reached. Revisiting a step does not add a second entry.
 - **Finish state** is one-way until `restart()`: after `finish()`, `next`, `previous`, `go_to` and `finish` return `AlreadyFinished`. `is_last()` still reports the current step.
 - **Lookup and visit tracking.** Construction checks duplicate names with a hash map, `step_index` and `go_to` use the same map, and visited steps use a flag vector with a separate first-visit order list.
 - **Errors are values.** `WizardError` implements `Display` and `std::error::Error` and never panics on bad step names or out-of-order calls.
@@ -74,7 +74,7 @@ assert!(wizard.is_finished());
 cargo test -p wizard --all-features --locked --offline
 ```
 
-The suite covers constructor validation, forward and back navigation, peeking, jumps, duplicate visits, finish rules, restart and single-step wizards.
+The suite covers constructor validation, trimmed step lookup, forward and back navigation, peeking, jumps, skipped steps reached with `previous`, duplicate visits, restart after partial navigation, finish rules, stable error display messages and single-step wizards. The doctest compiles the quick-start flow.
 
 ## License
 

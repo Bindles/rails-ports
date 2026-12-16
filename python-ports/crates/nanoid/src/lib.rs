@@ -67,6 +67,27 @@ fn sampling_mask(alphabet_len: usize) -> usize {
     (1usize << (usize::BITS - (alphabet_len - 1).leading_zeros())) - 1
 }
 
+/// Return the alphabet length and, only for non-ASCII alphabets, its characters.
+///
+/// ASCII alphabets are indexed directly as bytes, avoiding a temporary
+/// `Vec<char>` allocation for the common default alphabet.
+fn alphabet_info(alphabet: &str) -> (usize, Option<Vec<char>>) {
+    if alphabet.is_ascii() {
+        (alphabet.len(), None)
+    } else {
+        let chars: Vec<char> = alphabet.chars().collect();
+        (chars.len(), Some(chars))
+    }
+}
+
+/// Select one alphabet character by index for either representation.
+fn alphabet_char(alphabet: &str, chars: Option<&[char]>, index: usize) -> char {
+    match chars {
+        Some(chars) => chars[index],
+        None => char::from(alphabet.as_bytes()[index]),
+    }
+}
+
 /// Generates an id deterministically from `random_bytes`.
 ///
 /// ```
@@ -87,8 +108,7 @@ pub fn format_custom(
     size: usize,
     random_bytes: &[u8],
 ) -> Result<String, NanoidError> {
-    let chars: Vec<char> = alphabet.chars().collect();
-    let len = chars.len();
+    let (len, chars) = alphabet_info(alphabet);
     if len == 0 {
         return Err(NanoidError::EmptyAlphabet);
     }
@@ -106,7 +126,7 @@ pub fn format_custom(
         }
         let index = usize::from(byte) & mask;
         if index < len {
-            out.push(chars[index]);
+            out.push(alphabet_char(alphabet, chars.as_deref(), index));
             produced += 1;
         }
     }
@@ -126,8 +146,7 @@ pub fn format_custom(
 /// [`NanoidError::NotEnoughRandomBytes`] only if the operating system RNG
 /// fails; the function draws fresh bytes until the id is complete.
 pub fn nanoid_custom(alphabet: &str, size: usize) -> Result<String, NanoidError> {
-    let chars: Vec<char> = alphabet.chars().collect();
-    let len = chars.len();
+    let (len, chars) = alphabet_info(alphabet);
     if len == 0 {
         return Err(NanoidError::EmptyAlphabet);
     }
@@ -145,7 +164,7 @@ pub fn nanoid_custom(alphabet: &str, size: usize) -> Result<String, NanoidError>
         for &byte in &buffer {
             let index = usize::from(byte) & mask;
             if index < len {
-                out.push(chars[index]);
+                out.push(alphabet_char(alphabet, chars.as_deref(), index));
                 produced += 1;
                 if produced == size {
                     break;

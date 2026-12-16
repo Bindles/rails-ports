@@ -937,3 +937,21 @@ fn direct_renderers_preserve_unicode_and_empty_cells() {
         .unwrap();
     assert_eq!(centered, "| A | B |\n| - | - |\n|   | é |\n| x |   |");
 }
+
+#[test]
+fn default_table_and_free_function_empty_headers_match_no_headers() {
+    assert_eq!(Table::default(), Table::new(&[]));
+    assert_eq!(Table::default().tabulate().unwrap(), "");
+    assert_eq!(
+        Table::default()
+            .format(TableFormat::Html)
+            .tabulate()
+            .unwrap(),
+        ""
+    );
+    let data = sample();
+    assert_eq!(
+        tabulate(&data, Some(&[])).unwrap(),
+        tabulate(&data, None).unwrap()
+    );
+}

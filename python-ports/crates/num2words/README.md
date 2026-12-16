@@ -140,7 +140,10 @@ CARGO_TARGET_DIR=/tmp/py-target/num2words cargo test -p num2words --all-features
 
 The suite covers language parsing, builder defaults, pinned cardinals and
 ordinals in all four languages, boundaries, negatives, zero ordinals,
-ordinal numerals, range errors and invalid-ordinal errors.
+ordinal numerals, range errors and invalid-ordinal errors. It also scans a
+cross-language grid of cardinal and ordinal values to check that every output
+is non-empty (except the documented Spanish zero ordinal), trimmed and free of
+double spaces.
 
 ## License
 

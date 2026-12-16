@@ -476,3 +476,27 @@ fn random_base32_secrets_work_with_totp() {
         Err(PyotpError::InvalidBase32(_))
     ));
 }
+
+#[test]
+fn unicode_surrounding_whitespace_is_trimmed_and_drift_window_works() {
+    let totp = Totp::new(SECRET).unwrap();
+    assert!(totp.verify("\u{00a0}914136\u{3000}", 0));
+    assert!(!totp.verify("914\u{00a0}136", 0));
+
+    // README drift-window pattern: check the current step and its neighbours.
+    let now = 30u64;
+    let step = totp.interval();
+    let accepted = [-1i64, 0, 1].iter().any(|offset| {
+        let time = if *offset < 0 {
+            now.saturating_sub(step)
+        } else {
+            now + step * (*offset as u64)
+        };
+        totp.verify("914136", time)
+    });
+    assert!(
+        accepted,
+        "code from the previous step is accepted inside the window"
+    );
+    assert!(!totp.verify("914136", now));
+}

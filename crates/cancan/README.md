@@ -55,12 +55,31 @@ assert!(ability.authorize_record("update", "Post", &draft).is_ok());
 | `authorize_record(action, subject, record)` | Record-level authorization. |
 | `accessible_by(action, subject, records)` | In-memory filter preserving order. |
 | `Unauthorized` | Public fields `action`, `subject`; `Display` is `not authorized to <action> <subject>`. |
+| Traits | `Ability`: `Clone`, `Default`, `Debug` (Debug shows the rule count). `Unauthorized`: `Clone`, `Debug`, `Display`, `Error`, `PartialEq`. |
 
 ## Behaviour
 
+Example with `manage` / `all`, record filtering and an authorization error:
+
+```rust
+use cancan::Ability;
+use serde_json::json;
+
+let ability = Ability::new()
+    .allow("manage", "all")
+    .deny("destroy", "Comment");
+assert!(ability.can("update", "Post"));
+assert!(!ability.can("destroy", "Comment"));
+
+let posts = vec![json!({"id": 1, "locked": false}), json!({"id": 2, "locked": true})];
+let visible = ability.accessible_by("update", "Post", &posts);
+assert_eq!(visible.len(), 2);
+assert_eq!(ability.authorize("destroy", "Comment").unwrap_err().subject, "Comment");
+```
+
 - **Matching:** an action matches when `rule.action == action` or
   `rule.action == "manage"`; a subject matches when `rule.subject == subject`
-  or `rule.subject == "all"`.
+  or `rule.subject == "all"`. Matching is exact and case-sensitive.
 - **Last rule wins:** rules are evaluated from last declared to first. The
   first matching rule decides. For `can_record`, a conditional rule whose
   condition returns `false` is skipped, so an earlier rule can still apply
@@ -74,6 +93,11 @@ assert!(ability.authorize_record("update", "Post", &draft).is_ok());
 - **Clones:** `Ability` stores its rules behind an `Arc`. Cloning is cheap;
   adding rules to a clone copies the rule list only when shared, so branches do
   not leak into each other.
+- **Records and closures:** conditions receive the whole JSON record. Indexing
+  a missing key or a non-object (`null`, arrays, strings) in `serde_json::Value`
+  yields `Null` rather than panicking, so closures should compare against
+  `json!(...)` and return `false` for absent data. For example,
+  `|post| post["owner"]["id"] == json!(1)` is safe for `{}` and `null`.
 
 ## Divergences and limits
 

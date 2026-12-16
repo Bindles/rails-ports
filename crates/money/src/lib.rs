@@ -36,9 +36,9 @@
 //!
 //! - Amounts are `i64` minor units. `checked_add`, `checked_sub`,
 //!   `checked_mul`, `checked_div` and `checked_neg` return [`MoneyError`]
-//!   instead of overflowing. The inherent [`Money::neg`] follows primitive
-//!   integer semantics (wrapping on `i64::MIN` in release builds); use
-//!   [`Money::checked_neg`] for untrusted amounts.
+//!   instead of overflowing. The inherent [`Money::neg`] follows wrapping
+//!   integer semantics (it wraps on `i64::MIN`); use [`Money::checked_neg`]
+//!   for untrusted amounts.
 //! - Parsing accepts `.` as the decimal separator and `,` as a thousands
 //!   separator. European comma-decimal input such as `"1.234,56"` is not
 //!   supported.
@@ -231,7 +231,7 @@ impl Money {
 
     /// Negate the amount.
     ///
-    /// Follows primitive integer negation (`i64::MIN` wraps in release builds);
+    /// Follows primitive wrapping integer negation (`i64::MIN` wraps);
     /// prefer [`Money::checked_neg`] for amounts from untrusted input.
     #[allow(clippy::should_implement_trait)]
     pub fn neg(self) -> Money {
@@ -517,10 +517,10 @@ impl Money {
                 .checked_add(fraction_value)
                 .ok_or(MoneyError::InvalidAmount)?;
             if fraction_bytes.len() > exponent && fraction_bytes[exponent] >= b'5' {
-                minor += 1;
+                minor = minor.checked_add(1).ok_or(MoneyError::InvalidAmount)?;
             }
         } else if !fraction_bytes.is_empty() && fraction_bytes[0] >= b'5' {
-            minor += 1;
+            minor = minor.checked_add(1).ok_or(MoneyError::InvalidAmount)?;
         }
 
         let signed = if negative { -minor } else { minor };

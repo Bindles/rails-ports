@@ -692,3 +692,38 @@ fn error_display_messages() {
     assert_eq!(JwtError::InvalidAudience.to_string(), "invalid audience");
     assert_eq!(JwtError::Revoked.to_string(), "token has been revoked");
 }
+
+#[test]
+fn header_field_types_and_tokens_without_jti() {
+    let config = JwtConfig::new(b"key");
+    let valid = config.encode(&json!({"sub": "u"})).unwrap();
+    let parts: Vec<&str> = valid.split('.').collect();
+    for header in [
+        json!({"alg": "HS256", "typ": 1}),
+        json!({"alg": "HS256", "kid": false}),
+    ] {
+        let token = format!(
+            "{}.{}.{}",
+            b64(serde_json::to_vec(&header).unwrap()),
+            parts[1],
+            parts[2]
+        );
+        assert_eq!(config.decode_at(&token, 100), Err(JwtError::InvalidToken));
+    }
+    let missing_alg = format!(
+        "{}.{}.{}",
+        b64(serde_json::to_vec(&json!({"typ": "JWT"})).unwrap()),
+        parts[1],
+        parts[2]
+    );
+    assert_eq!(
+        config.decode_at(&missing_alg, 100),
+        Err(JwtError::InvalidAlgorithm)
+    );
+
+    let mut revocations = RevocationList::new();
+    revocations.revoke("some-jti", None);
+    assert!(config
+        .decode_at_with_revocations(&valid, &revocations, 100)
+        .is_ok());
+}

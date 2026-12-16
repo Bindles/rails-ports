@@ -37,6 +37,16 @@ impl Enumerize {
         Self::default()
     }
 
+    /// Return the number of defined values.
+    pub fn len(&self) -> usize {
+        self.values.len()
+    }
+
+    /// Return true when no values are defined.
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+
     /// Add a value. The label falls back to the name when it is `None`.
     pub fn value(mut self, name: &str, value: &str, label: Option<&str>) -> Self {
         self.values.push(EnumValue {

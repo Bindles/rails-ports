@@ -61,7 +61,7 @@ assert!(!a.exact_eq(&b));
 ## Behaviour notes
 
 - **Strict grammar.** Three dot-separated numeric core parts, optional `-` prerelease and optional `+` build metadata. Leading `v`, leading/trailing whitespace, missing parts, extra core parts and empty dot-separated identifiers are rejected.
-- **Leading zeros.** Core numbers and purely numeric prerelease identifiers reject leading zeros (`01` is an error; `0` is valid). Build identifiers may have leading zeros (`001` is valid, as SemVer 2.0.0 allows).
+- **Leading zeros.** Core numbers and purely numeric prerelease identifiers reject leading zeros (`01` is an error; `0` is valid). Alphanumeric prerelease identifiers may start with digits or zeros (`1.2.3-01a` is valid as an alpha identifier); only all-numeric identifiers reject leading zeros. Build identifiers may have leading zeros (`001` is valid, as SemVer 2.0.0 allows).
 - **Precedence.** Major, then minor, then patch are compared numerically. A prerelease has lower precedence than the same release. Prerelease identifiers are compared left to right: numeric identifiers compare numerically and rank lower than alphanumeric identifiers; alphanumeric identifiers compare in ASCII order; a shorter list ranks lower when all shared identifiers match. This matches the SemVer 2.0.0 example chain: `1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-alpha.beta < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0`.
 - **Build metadata is ignored by precedence.** `1.0.0+a` and `1.0.0+b` compare equal with `==` and `Ord`, while `to_string()` and `build` keep the original identifiers. Use `exact_eq` when build metadata must match.
 - **Round-trip display.** `Version::parse(text)?.to_string()` reproduces the canonical version text, including numeric, alpha and hyphenated identifiers.
@@ -84,7 +84,7 @@ cd python-ports
 cargo test -p semver-lite --all-features --locked --offline
 ```
 
-The suite covers full parsing and display, leading zeros in build metadata, the SemVer precedence chain, build metadata equality rules, every parse error class, bumps and saturation, `FromStr` and sorting.
+The suite covers full parsing and display, `Version::new` and maximum `u64` values, leading zeros in build metadata, alphanumeric identifiers that start with digits, ASCII and numeric prerelease ordering, the SemVer precedence chain, build metadata and prerelease equality rules (`exact_eq`), every parse error class and its `Display` output, bumps and saturation, `FromStr` and sorting.
 
 ## License
 

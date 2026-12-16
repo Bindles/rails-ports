@@ -266,3 +266,47 @@ fn typed_operation_round_trip_preserves_order_and_values() {
     let result = patch.apply(&json!({"b": 2, "c": 3})).unwrap();
     assert_eq!(result, json!({"c": null, "d": 1, "e": 1}));
 }
+
+#[test]
+fn move_inside_array_uses_post_removal_index() {
+    let doc = json!({"list": ["a", "b", "c"]});
+    let forward = Patch::new().move_to("/list/0", "/list/2");
+    assert_eq!(
+        forward.apply(&doc).unwrap(),
+        json!({"list": ["b", "c", "a"]})
+    );
+    let backward = Patch::new().move_to("/list/2", "/list/0");
+    assert_eq!(
+        backward.apply(&doc).unwrap(),
+        json!({"list": ["c", "a", "b"]})
+    );
+    // Moving an element to the end with a numeric index after removal.
+    let to_end = Patch::new().move_to("/list/1", "/list/2");
+    assert_eq!(
+        to_end.apply(&doc).unwrap(),
+        json!({"list": ["a", "c", "b"]})
+    );
+}
+
+#[test]
+fn extra_members_and_null_values_round_trip() {
+    let doc = json!({"a": 1});
+    let raw = json!([
+        {"op": "add", "path": "/nil", "value": null, "comment": "ignored"},
+        {"op": "replace", "path": "/a", "value": 2, "extra": [1, 2]}
+    ]);
+    let parsed = Patch::parse(&raw).unwrap();
+    assert_eq!(
+        parsed.to_value(),
+        json!([
+            {"op": "add", "path": "/nil", "value": null},
+            {"op": "replace", "path": "/a", "value": 2}
+        ])
+    );
+    assert_eq!(parsed.apply(&doc).unwrap(), json!({"a": 2, "nil": null}));
+    assert_eq!(doc, json!({"a": 1}));
+
+    // Copying the root into a child captures the original value.
+    let copied = Patch::new().copy_from("", "/snapshot").apply(&doc).unwrap();
+    assert_eq!(copied, json!({"a": 1, "snapshot": {"a": 1}}));
+}

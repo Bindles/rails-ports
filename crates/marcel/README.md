@@ -76,6 +76,9 @@ and fonts (`ttf`, `otf`, `woff`, `woff2`). Unknown or missing extensions return
 
 ## Behaviour notes and divergences
 
+- Leading UTF-8 BOM and whitespace are ignored for HTML, SVG and XML
+  detection, including `<?xml` prologs, and an XML document containing `<svg`
+  in its first 1024 bytes reports `image/svg+xml`.
 - The gem reads through `MimeType.for(io, name:)` and inspects ZIP/Office
   contents; this crate never decompresses. `from_bytes_and_name` therefore
   reports an Office/OpenDocument/EPUB/JAR MIME type only when the filename

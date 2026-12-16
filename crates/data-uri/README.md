@@ -44,8 +44,15 @@ assert_eq!(built.to_uri(), "data:text/plain;base64,aGk=");
 
 ## Errors (`DataUriError`)
 
-`MissingPrefix`, `MissingComma`, `InvalidHeader(String)`, `InvalidBase64`,
-`InvalidPercentEscape`.
+Every variant implements `Display + Error` and carries no payload except where noted:
+
+| Variant | Meaning |
+|---|---|
+| `MissingPrefix` | Input does not start with `data:` (case-insensitive, byte 0) |
+| `MissingComma` | Header has no separator comma outside quoted values |
+| `InvalidHeader(String)` | Bad media type, parameter name, or `charset` value |
+| `InvalidBase64` | Payload is not valid base64, including excess or misplaced padding |
+| `InvalidPercentEscape` | Truncated `%` escape or non-hex digits after `%` |
 
 ## Behaviour notes
 
@@ -60,10 +67,13 @@ assert_eq!(built.to_uri(), "data:text/plain;base64,aGk=");
   backslash escapes inside quotes are resolved. `charset` is stored separately
   (last wins, lowercased); other parameters are kept in order, including
   duplicates.
-- Base64 payloads drop ASCII whitespace and accept missing padding; malformed
-  content is `InvalidBase64`. Non-base64 payloads are percent-decoded; other
-  bytes are copied unchanged and malformed `%` escapes are
-  `InvalidPercentEscape`.
+- Base64 payloads drop ASCII whitespace and accept missing or partial padding;
+  excess, misplaced or otherwise malformed padding is `InvalidBase64` (for
+  example `====` and `SGVsbG8==` are rejected, while `SGVsbG8` and `SGVsbA=`
+  both decode). Non-base64 payloads are percent-decoded; other bytes are copied
+  unchanged and malformed `%` escapes are `InvalidPercentEscape`.
+- `text()` always returns `Some(String)`: it decodes the bytes with UTF-8 lossy
+  replacement, never fails, and is not a check that the payload is text.
 - `to_uri()` writes `data:<type>[;charset=..][;params][;base64],<payload>`.
   Base64 uses standard padded base64. Other payloads percent-encode every byte
   except ASCII alphanumerics and `-_.~`.   Parameter values (including `charset`) that are empty, contain `;`, `,`,
@@ -77,7 +87,13 @@ assert_eq!(built.to_uri(), "data:text/plain;base64,aGk=");
 - `from_text` builds a base64 URI rather than a percent-encoded one.
 - There is no input size limit; cap untrusted input before parsing.
 - Non-ASCII bytes in non-base64 payloads are preserved as sent (typically
-  UTF-8); no charset transcoding is done.
+  UTF-8); no charset transcoding is done. `charset` is retained as metadata
+  and never changes how bytes are decoded.
+- Quoted header values are only unquoted during parsing; an unclosed quote in
+  the header means no separator comma is found (`MissingComma`).
+- Canonical output always puts `charset` before other parameters, emits
+  duplicate non-charset parameters in order, and uses padded standard base64
+  just as `from_bytes`/`from_text` do.
 
 ## Tests
 

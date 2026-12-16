@@ -66,8 +66,12 @@ assert_eq!(
 
 - Local wall-clock `chrono::NaiveDateTime` only. Time zones and DST are out of
   scope; convert at the edges.
-- Times accept `"HH:MM"`, `"HH:MM:SS"` and one-digit hours (`"9:00"`);
-  `"24:00"` / `"24:00:00"` is accepted only as an end time.
+- Times accept `"HH:MM"`, `"HH:MM:SS"` and one-digit hours (`"9:00"`), with
+  surrounding whitespace trimmed; `"24:00"` / `"24:00:00"` is accepted only as
+  an end time.
+- `Config` builder methods consume the value and return a new `Config` (or
+  `Result<Config, WorkingHoursError>`). On an error, the partially built value
+  is dropped; clone first if you need to keep the original configuration.
 - Ranges are sorted, half-open `[start, end)`, non-overlapping; adjacent ranges
   are allowed.
 - All searches and arithmetic are bounded by the 400-year Gregorian cycle:
@@ -95,6 +99,11 @@ assert_eq!(
 ```sh
 cargo test -p working-hours --all-features --locked --offline
 ```
+
+The suite covers default and custom schedules, multi-range days, validation
+errors, exact and annual holidays, boundaries, add/subtract normalization and
+weekend/weekday crossings, midnight-ending ranges, the no-schedule horizon,
+chrono range edges and error messages.
 
 ## License
 

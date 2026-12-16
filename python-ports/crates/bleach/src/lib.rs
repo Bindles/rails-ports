@@ -44,7 +44,10 @@
 //!   input order and always double-quoted. Duplicate attributes keep the
 //!   first one.
 //! - Attribute values are entity-decoded before checks and escaped again on
-//!   output (`&`, `"`, `<`, `>`).
+//!   output (`&`, `"`, `<`, `>`). Numeric references decode all digits
+//!   (leading zeros included); out-of-range code points become `U+FFFD`.
+//!   Text preserves recognized references, including numeric references of any
+//!   digit length with a semicolon.
 //! - URL attributes (`href`, `src`, `action`, `cite`, `poster`,
 //!   `formaction`, `background`, `longdesc`, `usemap`, `data`, `xlink:href`)
 //!   are kept only when the decoded value, after removing ASCII whitespace and
@@ -550,7 +553,7 @@ fn entity_len_at(text: &str, amp: usize) -> Option<usize> {
             } else {
                 bytes[i].is_ascii_digit()
             };
-            if !is_digit || i - digits_start >= 8 {
+            if !is_digit {
                 break;
             }
             i += 1;
@@ -616,7 +619,7 @@ fn decode_entity_at(input: &str, amp: usize) -> Option<(String, usize)> {
         let digits_start = i;
         let radix = if hex { 16 } else { 10 };
         let mut value: u32 = 0;
-        while i < len && i - digits_start < 8 {
+        while i < len {
             let Some(digit) = (bytes[i] as char).to_digit(radix) else {
                 break;
             };

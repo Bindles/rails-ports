@@ -559,3 +559,17 @@ fn optimized_suffix_and_casing_edge_cases() {
     assert_eq!(humanize("foo__bar"), "Foo  bar");
     assert_eq!(underscore(""), "");
 }
+
+#[test]
+fn parameterize_treats_the_separator_as_literal_edge_text() {
+    // Separators are stripped from both ends as literal text, including when
+    // they contain ASCII letters or multiple bytes. This matches the upstream
+    // regex trimming behaviour and is pinned here to prevent regressions.
+    assert_eq!(parameterize("xray", "x"), "ray");
+    assert_eq!(parameterize("x", "x"), "");
+    assert_eq!(parameterize(" a ", "aa"), "a");
+    assert_eq!(parameterize(" a ", "é"), "a");
+    assert_eq!(parameterize("ä ö", "é"), "aéo");
+    assert_eq!(parameterize("---", "x"), "");
+    assert_eq!(parameterize("foo bar", ""), "foobar");
+}

@@ -385,3 +385,32 @@ fn repeated_authorize_and_scope_calls_are_idempotent_for_flags() {
     assert!(pundit.is_policy_scoped());
     assert_eq!(pundit.verify_policy_scoped(), Ok(()));
 }
+
+#[test]
+fn json_policy_default_scope_order_and_error_type_name() {
+    let records = [
+        serde_json::json!({"public": false, "id": 1}),
+        serde_json::json!({"public": true, "id": 2}),
+    ];
+    let mut pundit = Pundit::new(JsonPolicy::new(|action, record| {
+        action == "read" && record["public"] == serde_json::json!(true)
+    }));
+
+    let scoped = pundit.scope(&records);
+    assert_eq!(scoped.len(), 2);
+    assert_eq!(scoped[0]["id"], serde_json::json!(1));
+    assert_eq!(scoped[1]["id"], serde_json::json!(2));
+    assert!(pundit.is_policy_scoped());
+    assert!(!pundit.is_authorized());
+
+    let error = pundit.authorize("write", &records[1]).unwrap_err();
+    assert_eq!(
+        error,
+        PolicyError::NotAuthorized {
+            action: "write".to_string(),
+            record: std::any::type_name::<serde_json::Value>().to_string(),
+        }
+    );
+    assert!(!pundit.is_authorized());
+    assert!(pundit.is_policy_scoped());
+}

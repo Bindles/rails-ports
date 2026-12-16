@@ -38,7 +38,7 @@ impl std::fmt::Display for TypeError {
         match self {
             Self::Blank => f.write_str("value is blank"),
             Self::NotAnInteger => f.write_str("value is not an integer"),
-            Self::NotAFloat => f.write_str("value is not a finite float"),
+            Self::NotAFloat => f.write_str("value is not a float"),
             Self::NotABoolean => f.write_str("value is not a boolean"),
             Self::NotFinite => f.write_str("float is not finite"),
             Self::TooShort(min) => write!(f, "value is shorter than {min}"),
@@ -89,10 +89,13 @@ pub fn to_bool(input: &str) -> Result<bool, TypeError> {
     if trimmed.is_empty() {
         return Err(TypeError::Blank);
     }
-    match trimmed.to_ascii_lowercase().as_str() {
-        "true" | "1" | "yes" | "on" | "t" => Ok(true),
-        "false" | "0" | "no" | "off" | "f" => Ok(false),
-        _ => Err(TypeError::NotABoolean),
+    let words = |values: &[&str]| values.iter().any(|word| trimmed.eq_ignore_ascii_case(word));
+    if words(&["true", "1", "yes", "on", "t"]) {
+        Ok(true)
+    } else if words(&["false", "0", "no", "off", "f"]) {
+        Ok(false)
+    } else {
+        Err(TypeError::NotABoolean)
     }
 }
 

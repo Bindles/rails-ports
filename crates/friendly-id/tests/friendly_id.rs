@@ -528,3 +528,24 @@ fn history_works_with_max_length_slugger() {
     assert_eq!(history.find("greetings"), Some(2));
     assert_eq!(history.current(2), Some("greetings"));
 }
+
+#[test]
+fn history_create_existing_id_replaces_current_and_keeps_history() {
+    let mut history = SlugHistory::new();
+    assert_eq!(history.create(1, "Hello"), "hello");
+    assert_eq!(history.create(1, "World"), "world");
+    assert_eq!(history.current(1), Some("world"));
+    assert_eq!(history.find("hello"), Some(1));
+    assert_eq!(history.find("world"), Some(1));
+}
+
+#[test]
+fn multibyte_separator_counts_characters_for_limits() {
+    let slugger = Slugger::new().separator("·").max_length(6);
+    assert_eq!(slugger.slugify("ab cd ef"), "ab·cd");
+    assert_eq!("ab·cd".chars().count(), 5);
+    assert_eq!(slugger.unique("ab cd ef", &taken(&["ab·cd"])), "ab·2");
+
+    let tight = Slugger::new().separator("·").max_length(4);
+    assert_eq!(tight.slugify("ab cd ef"), "ab");
+}

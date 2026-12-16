@@ -85,17 +85,20 @@ Pipeline and rules:
    instruction). Any other `<` becomes `&lt;`, `>` in text becomes `&gt;`, and
    a `&` that does not start a recognized character reference becomes `&amp;`.
    Recognized entities in text are copied unchanged, so `&amp;`, `&#39;` and
-   `&hellip;` are not double-escaped.
+   `&hellip;` are not double-escaped. Numeric references with a semicolon are
+   recognized regardless of digit count; a semicolon-less numeric reference in
+   text is escaped.
 2. **Tags and attributes.** Tag names are lowercased for matching and emitted
    lowercased. For an allowed tag, only attributes on that tag's allow-list
    are emitted, in input order, lowercased, with double quotes. Duplicate
    attributes keep the first occurrence; boolean attributes become
    `name=""`.
 3. **Attribute values.** Values are entity-decoded (numeric decimal/hex
-   references with or without a semicolon; named references from the crate's
-   table, including legacy no-semicolon forms such as `&amp`), then escaped
-   on output (`&`, `"`, `<`, `>`). Single-quoted and unquoted values are
-   accepted on input and normalized to double quotes.
+   references with or without a semicolon, including references with any
+   number of leading zeros; named references from the crate's table, including
+   legacy no-semicolon forms such as `&amp`), then escaped on output (`&`,
+   `"`, `<`, `>`). Out-of-range numeric values become `U+FFFD`. Single-quoted
+   and unquoted values are accepted on input and normalized to double quotes.
 4. **URL attributes.** `href`, `src`, `action`, `cite`, `poster`,
    `formaction`, `background`, `longdesc`, `usemap`, `data` and `xlink:href`
    are checked: the value is decoded, ASCII whitespace and control characters
@@ -167,6 +170,21 @@ Pipeline and rules:
 - **Only whole fragments** are sanitized; byte-order marks and server-side
   headers are out of scope.
 
+## Examples
+
+```rust
+use bleach::Cleaner;
+
+// Long numeric references decode fully before URL checks.
+let cleaner = Cleaner::new().attributes("a", &["href", "title"]);
+assert_eq!(
+    cleaner.clean(r#"<a href="java&#0000000099;cript:alert(1)" title="&#x000000041;">x</a>"#),
+    r#"<a title="A">x</a>"#
+);
+// Numeric references in text stay as written.
+assert_eq!(bleach::clean("&#000000065;"), "&#000000065;");
+```
+
 ## Tests
 
 From the repository root:
@@ -177,9 +195,10 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/bleach cargo test -p bleach --all-features --locked --offline
 ```
 
-The suite has 22 test functions with more than 150 assertions: every default
+The suite has 24 test functions with more than 170 assertions: every default
 tag, default and custom attributes, protocol filtering (obfuscation with case,
-whitespace, control characters and character references), quoting styles,
+whitespace, control characters and short or long character references),
+quoting styles, long numeric references in attrs and text,
 duplicate attributes, comments, doctypes, processing instructions, CDATA,
 raw-content elements in both modes, explicit opt-in for `script`/`style`,
 bare `<`/`>`/`&`, malformed and unterminated input, entity handling, custom

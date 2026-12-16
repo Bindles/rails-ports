@@ -813,3 +813,39 @@ fn large_round_trip_mixed_content() {
         Some("eu-west-1")
     );
 }
+
+#[test]
+fn set_trims_and_lowercases_option_names() {
+    let mut cfg = parser("[app]\nname = demo\n");
+    cfg.set("app", "  Display-Name  ", "Demo").unwrap();
+    assert_eq!(
+        cfg.options("app").unwrap(),
+        strings(&["display-name", "name"])
+    );
+    assert_eq!(
+        cfg.get("app", "DISPLAY-NAME").unwrap().as_deref(),
+        Some("Demo")
+    );
+    assert!(matches!(
+        cfg.set("app", " \t ", "v"),
+        Err(ConfigParserError::Parse(_))
+    ));
+}
+
+#[test]
+fn read_str_adds_default_to_existing_sections() {
+    let mut cfg = parser("[app]\nname = demo\n");
+    cfg.read_str("[DEFAULT]\ntimeout = 30\n").unwrap();
+    assert_eq!(cfg.sections(), strings(&["app"]));
+    assert_eq!(cfg.get("app", "timeout").unwrap().as_deref(), Some("30"));
+    assert_eq!(
+        cfg.get_raw("DEFAULT", "timeout").unwrap().as_deref(),
+        Some("30")
+    );
+    assert_eq!(cfg.options("app").unwrap(), strings(&["name", "timeout"]));
+    assert_eq!(
+        cfg.read_str("[DEFAULT]\nmore = 1\n"),
+        Err(ConfigParserError::DuplicateSection("DEFAULT".to_string()))
+    );
+    assert_eq!(cfg.get("app", "timeout").unwrap().as_deref(), Some("30"));
+}

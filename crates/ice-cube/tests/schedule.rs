@@ -1377,3 +1377,35 @@ fn rrule_parse_trims_spaces_and_handles_lowercase() {
         vec![utc(2026, 1, 7, 9, 0, 0), utc(2026, 1, 12, 9, 0, 0)]
     );
 }
+
+#[test]
+fn builder_normalizes_duplicates_and_range_edges() {
+    let start = utc(2026, 1, 5, 9, 0, 0);
+    let rule = Rule::weekly()
+        .day_of_week(Weekday::Fri)
+        .day_of_week(Weekday::Mon)
+        .day_of_week(Weekday::Mon)
+        .hour_of_day(20)
+        .hour_of_day(8)
+        .hour_of_day(8);
+    assert_eq!(rule.to_rrule(), "FREQ=WEEKLY;BYDAY=MO,FR;BYHOUR=8,20");
+    let s = build(start, rule).unwrap();
+    assert_eq!(
+        s.rules()[0].to_rrule(),
+        "FREQ=WEEKLY;BYDAY=MO,FR;BYHOUR=8,20"
+    );
+
+    let daily = build(start, Rule::daily()).unwrap();
+    assert!(daily.occurrences(start, 0).is_empty());
+    assert_eq!(daily.occurring_between(start, start), vec![start]);
+    assert!(daily
+        .occurring_between(utc(2026, 1, 6, 0, 0, 0), start)
+        .is_empty());
+
+    let until = build(start, Rule::daily().until(utc(2026, 1, 8, 9, 0, 0))).unwrap();
+    assert_eq!(
+        until.previous_occurrence(utc(2026, 1, 10, 0, 0, 0)),
+        Some(utc(2026, 1, 8, 9, 0, 0))
+    );
+    assert_eq!(until.next_occurrence(utc(2026, 1, 8, 9, 0, 0)), None);
+}

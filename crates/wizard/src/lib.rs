@@ -173,7 +173,9 @@ impl Wizard {
         self.finished
     }
 
-    /// Names of steps that were visited, in first-visit order.
+    /// Names of steps that were visited, in first-visit order. Moving with
+    /// [`Wizard::next`], [`Wizard::previous`] or [`Wizard::go_to`] records the
+    /// destination step.
     pub fn visited(&self) -> Vec<&str> {
         self.visited
             .iter()
@@ -208,6 +210,9 @@ impl Wizard {
     }
 
     /// Move to the previous step and return its name.
+    ///
+    /// Landing on a step that an earlier jump skipped records it in
+    /// [`Wizard::visited`].
     pub fn previous(&mut self) -> Result<&str, WizardError> {
         if self.finished {
             return Err(WizardError::AlreadyFinished);
@@ -216,6 +221,7 @@ impl Wizard {
             return Err(WizardError::AtFirstStep);
         }
         self.index -= 1;
+        self.mark_visited();
         Ok(self.current())
     }
 

@@ -48,6 +48,7 @@ assert_eq!(lookup("hellip"), Some('…'));
 - **Numeric entities are decimal or hexadecimal.** `&#233;` and `&#xE9;` both decode to `é`. The trailing semicolon is optional for numeric entities, as in HTML (`&#65` gives `A`).
 - **Windows-1252 range.** Code points `0x80..=0x9F` map to their HTML5 characters, for example `&#146;` becomes `’` and `&#x80;` becomes `€`. Undefined entries in that range keep their control character.
 - **Invalid code points.** `0`, surrogate values `0xD800..=0xDFFF` and values above `0x10FFFF` decode to U+FFFD. A numeric value that overflows `u32` leaves the source text unchanged.
+- **Leading zeros.** Numeric entities accept leading zeros (`&#00065;` and `&#x0041;` decode to `A`).
 - **Malformed input is kept.** `&#;`, `&#x;`, `&#xZZ;` and unknown names pass through unchanged. A single `&` never panics or loops.
 - **No double decoding.** Decoding runs once left to right; `&amp;lt;` becomes `&lt;`, not `<`.
 - **Encoding is asymmetric by design.** `encode` escapes only the five markup characters and preserves Unicode. `encode_non_ascii` also turns every non-ASCII scalar into a hexadecimal numeric entity. There is no named-entity encoder.
@@ -68,7 +69,7 @@ assert_eq!(lookup("hellip"), Some('…'));
 cargo test -p html-entities --all-features --locked --offline
 ```
 
-The suite covers named and numeric decoding, unknown and malformed inputs, Windows-1252 and invalid code points, optional semicolons, double-decoding, encoding and `lookup`, plus the runnable doctest.
+The suite covers named and numeric decoding, unknown and malformed inputs, leading zeros, Windows-1252 and invalid code points, numeric overflow, double-decoding, encoding, large Unicode input and `lookup`, plus the runnable doctest.
 
 ## License
 

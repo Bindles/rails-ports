@@ -85,10 +85,10 @@ let app: Router = Router::new().route("/posts", get(posts));
 | Item | What it does |
 |---|---|
 | `turbo_stream::append/prepend/replace/update/before/after/morph(target, content)` | One stream with `target="..."` |
-| `turbo_stream::append_targets/.../morph_targets(selector, content)` | One stream with `targets="..."` (CSS selector) |
+| `turbo_stream::append_targets`, `prepend_targets`, `replace_targets`, `update_targets`, `before_targets`, `after_targets`, `morph_targets` `(selector, content)` | One stream with `targets="..."` (CSS selector) |
 | `turbo_stream::remove(target)` | Stream with an empty template |
 | `turbo_stream::refresh()` | `<turbo-stream action="refresh"></turbo-stream>` |
-| `TurboStream::new()` + same methods + `render()` | Builder; elements joined with `\n` |
+| `TurboStream::new()` | Builder with all seven id methods (`append`, `prepend`, `replace`, `update`, `before`, `after`, `morph`), all seven `*_targets` methods, `remove`, `refresh`, `len()`, `is_empty()` and `render()`; elements joined with `\n` |
 | `turbo_frame::frame(id, content)` | `<turbo-frame id="...">content</turbo-frame>` |
 | `turbo_frame::frame_with_src(id, src)` | `<turbo-frame id="..." src="..."></turbo-frame>` |
 | `detect(&HeaderMap)` | `TurboRequest { frame, stream }` |
@@ -105,12 +105,22 @@ let app: Router = Router::new().route("/posts", get(posts));
   and no template.
 - `content` is raw HTML and is never escaped. Attribute values (`target`,
   `targets`, `id`, `src`) are escaped for `&`, `"`, `<` and `>`.
-- `detect` treats `Turbo-Frame` as present only when non-empty after trimming.
-  Stream detection scans every `Accept` header value for
-  `text/vnd.turbo-stream.html` case-insensitively; parameters such as `q=...`
-  do not prevent a match.
+- **Security:** because `content` is inserted verbatim inside `<template>`, do
+  not pass untrusted HTML unless it was sanitized first. Scope the `target`,
+  `targets` and frame ids from trusted server data; the escaping only keeps
+  those attribute values inside their quotes.
+- `detect` treats `Turbo-Frame` as present only when non-empty after trimming;
+  non-UTF-8 header values are ignored. Stream detection scans every `Accept`
+  header value for the substring `text/vnd.turbo-stream.html`
+  case-insensitively; parameters such as `q=...` do not prevent a match. The
+  check is a substring match, so `text/vnd.turbo-stream.htmlx` also matches;
+  clients should send the exact registered media type.
 - `redirect_to` sanitizes the location into a valid header value: spaces and
   non-ASCII bytes are percent-encoded, so CR/LF header injection is impossible.
+  Percent signs already in the input are kept as-is, so encoded URLs survive.
+- `TurboStream::render()` joins elements with a single newline and returns an
+  empty string when no streams were added. `len()` and `is_empty()` describe
+  the queued elements.
 
 ## Limits
 
@@ -126,6 +136,11 @@ let app: Router = Router::new().route("/posts", get(posts));
 ```sh
 cargo test -p turbo-rails --all-features --locked --offline
 ```
+
+The unit suite checks every stream action in target and targets forms, escaping,
+raw content, builder ordering/counts/cloning, frames, request detection and
+the media-type constant. The `axum` feature tests exercise stream/frame
+responses, redirect sanitization and an end-to-end router.
 
 ## License
 

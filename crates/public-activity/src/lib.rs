@@ -83,7 +83,7 @@ impl Activity {
 }
 
 /// In-memory ordered activity feed.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Feed {
     activities: Vec<Activity>,
     next_id: u64,
@@ -95,7 +95,19 @@ impl Feed {
         Self::default()
     }
 
+    /// Return the number of recorded activities.
+    pub fn len(&self) -> usize {
+        self.activities.len()
+    }
+
+    /// Return true when no activity has been recorded.
+    pub fn is_empty(&self) -> bool {
+        self.activities.is_empty()
+    }
+
     /// Append an activity and assign its id. Returns the new id.
+    ///
+    /// Any id already set on `activity` is replaced by the feed-assigned id.
     pub fn record(&mut self, mut activity: Activity) -> u64 {
         self.next_id += 1;
         let id = self.next_id;

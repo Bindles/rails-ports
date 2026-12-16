@@ -135,10 +135,12 @@ impl Config {
 
     /// Replace the working ranges for one weekday.
     ///
-    /// Each range is `("HH:MM" | "HH:MM:SS", "HH:MM" | "HH:MM:SS")`. Passing an
-    /// empty slice removes that weekday's working time. Ranges are sorted and
-    /// validated: start must be before end, no two ranges may overlap, and
-    /// `"24:00"` is accepted only as an end time.
+    /// Each range is `("HH:MM" | "HH:MM:SS", "HH:MM" | "HH:MM:SS")`; times
+    /// are trimmed and may use one-digit hours. Passing an empty slice removes
+    /// that weekday's working time. Ranges are sorted and validated: start
+    /// must be before end, no two ranges may overlap, and `"24:00"` is accepted
+    /// only as an end time. This consumes the config; on error the config is
+    /// dropped, so clone first if the previous value is needed.
     pub fn workday(
         mut self,
         day: Weekday,
@@ -186,7 +188,8 @@ impl Config {
     /// Mark a month/day as a holiday in every year.
     ///
     /// The month/day must exist in a leap year (so February 29 is accepted);
-    /// otherwise [`WorkingHoursError::InvalidHoliday`] is returned.
+    /// otherwise [`WorkingHoursError::InvalidHoliday`] is returned and this
+    /// consumed config is dropped.
     pub fn annual_holiday(mut self, month: u32, day: u32) -> Result<Config, WorkingHoursError> {
         if NaiveDate::from_ymd_opt(2024, month, day).is_none() {
             return Err(WorkingHoursError::InvalidHoliday(format!(

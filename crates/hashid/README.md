@@ -65,6 +65,27 @@ assert_eq!(id, "18apy3wlqkjvd5h1id7mn5ore2d06b");
 | `hashids.decode_one(&str)` | Decode a hash that must hold exactly one number. |
 | `HashidsError` | `InvalidAlphabet(String)` or `InvalidHash`; implements `Display + Error`. |
 
+### Errors
+
+```rust
+use hashid::{Hashids, HashidsError};
+
+let hashids = Hashids::new("this is my salt", 0, "").unwrap();
+assert_eq!(hashids.encode(&[]).unwrap(), "");
+assert_eq!(hashids.decode("").unwrap(), Vec::<u64>::new());
+assert_eq!(hashids.decode_one(""), Err(HashidsError::InvalidHash));
+assert_eq!(hashids.decode("NkK9!").unwrap_err(), HashidsError::InvalidHash);
+assert!(matches!(
+    Hashids::new("", 0, "short"),
+    Err(HashidsError::InvalidAlphabet(_))
+));
+```
+
+Both error variants implement `Display + Error`. `InvalidAlphabet(String)`
+names the reason (too short or a duplicate character); `InvalidHash` covers any
+malformed, tampered, wrong-codec or multi-value `decode_one` input. `encode`
+never fails for `u64` input and returns `Result` for signature consistency.
+
 ## Behaviour and divergences
 
 - **Reference algorithm.** Separators come from `cfhistuCFHISTU`, guards are
@@ -91,7 +112,11 @@ assert_eq!(id, "18apy3wlqkjvd5h1id7mn5ore2d06b");
   values that overflow `u64`. The Ruby gem returns `[]` for invalid input;
   empty input still returns `Ok(vec![])` for `decode` and `Ok("")` for
   `encode`. Every decoded result is re-encoded and compared with the input to
-  detect tampering.
+  detect tampering. `decode_one` returns `InvalidHash` for empty input or a
+  hash that decodes to anything other than exactly one number.
+- **Deterministic settings.** Salt, minimum length and alphabet are fixed at
+  construction; changing any of them changes which hashes decode. Clones keep
+  the same settings and are independent values.
 
 ## Limits
 

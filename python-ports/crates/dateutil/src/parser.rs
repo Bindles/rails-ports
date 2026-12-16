@@ -12,6 +12,9 @@
 //! - Month-name forms: `15 Dec 2026`, `Dec 15, 2026`,
 //!   `15 December 2026 21:15`, `December 15, 2026 9:30 PM`.
 //!
+//! Time tokens in every accepted form may include fractional seconds with a
+//! dot or comma (for example `09:30:00.25`).
+//!
 //! Missing time zones default to UTC. Missing times default to midnight.
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
@@ -222,10 +225,20 @@ fn parse_offset(input: &str) -> Option<i32> {
 
 /// Parses RFC 2822-like and month-name forms.
 fn parse_named(s: &str) -> Result<DateTime<FixedOffset>, DateutilError> {
-    let tokens: Vec<&str> = s
-        .split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|token| !token.is_empty())
-        .collect();
+    let mut tokens: Vec<&str> = Vec::new();
+    for token in s.split_whitespace() {
+        // Keep a comma fraction attached to a time token (for example
+        // `9:30:00,5`), but still treat other commas as separators.
+        let comma_fraction = token.contains(':')
+            && token.split_once(',').is_some_and(|(_, fraction)| {
+                !fraction.is_empty() && fraction.bytes().all(|byte| byte.is_ascii_digit())
+            });
+        if comma_fraction {
+            tokens.push(token);
+        } else {
+            tokens.extend(token.split(',').filter(|part| !part.is_empty()));
+        }
+    }
     let mut index = 0usize;
 
     // Optional leading weekday (RFC 2822 style, e.g. "Wed," or "Wednesday").

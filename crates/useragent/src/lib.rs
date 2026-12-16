@@ -73,6 +73,7 @@ impl Rule {
 #[derive(Debug, Clone)]
 pub struct Parser {
     rules: Vec<Rule>,
+    custom_rules: Vec<Rule>,
     bots: Vec<&'static str>,
 }
 
@@ -97,21 +98,23 @@ impl Parser {
                 Rule::new("curl/", "curl"),
                 Rule::new("PostmanRuntime/", "PostmanRuntime"),
             ],
+            custom_rules: Vec::new(),
             bots: vec!["bot", "crawler", "spider", "slurp", "bingpreview"],
         }
     }
 
-    /// Add a custom rule. It is checked before the built-in rules.
+    /// Add a custom rule. Custom rules are checked in the order added and
+    /// take priority over the built-in rules.
     pub fn with_rule(mut self, rule: Rule) -> Self {
-        self.rules.insert(0, rule);
+        self.custom_rules.push(rule);
         self
     }
 
     /// Parse one user-agent string into browser, OS, device and bot fields.
     ///
     /// Bot markers take precedence over browser rules and clear the browser
-    /// version. Custom rules are tested before built-in rules, and unknown
-    /// values fall back to `Other`.
+    /// version. Custom rules are tested in call order before built-in rules,
+    /// and unknown values fall back to `Other`.
     pub fn parse(&self, input: &str) -> UserAgent {
         let lower = input.to_ascii_lowercase();
         let bot = self.bots.iter().any(|token| lower.contains(token));
@@ -123,25 +126,27 @@ impl Parser {
             device: "Other".to_string(),
             bot,
         };
-        if let Some(version) = version_after(input, "Android ") {
+        if input.contains("Android") {
             result.os = "Android".to_string();
-            result.os_version = Some(version);
+            result.os_version = version_after(input, "Android ");
             result.device = "Android".to_string();
         } else if input.contains("iPhone") {
             result.os = "iOS".to_string();
-            result.os_version = version_after(input, "iPhone OS ");
+            result.os_version = version_after(input, "iPhone OS ")
+                .or_else(|| version_after(input, "CPU iPhone OS "));
             result.device = "iPhone".to_string();
         } else if input.contains("iPad") {
             result.os = "iOS".to_string();
-            result.os_version = version_after(input, "CPU OS ");
+            result.os_version =
+                version_after(input, "CPU OS ").or_else(|| version_after(input, "iPhone OS "));
             result.device = "iPad".to_string();
-        } else if let Some(version) = version_after(input, "Windows NT ") {
+        } else if input.contains("Windows") {
             result.os = "Windows".to_string();
-            result.os_version = Some(version);
+            result.os_version = version_after(input, "Windows NT ");
             result.device = "Desktop".to_string();
-        } else if let Some(version) = version_after(input, "Mac OS X ") {
+        } else if input.contains("Mac OS X") || input.contains("Macintosh") {
             result.os = "macOS".to_string();
-            result.os_version = Some(version);
+            result.os_version = version_after(input, "Mac OS X ");
             result.device = "Desktop".to_string();
         } else if input.contains("Linux") {
             result.os = "Linux".to_string();
@@ -153,21 +158,15 @@ impl Parser {
             result.device = "Bot".to_string();
             return result;
         }
+        for rule in &self.custom_rules {
+            if let Some(version) = custom_rule_version(input, &rule.token) {
+                apply_rule(&mut result, input, rule, version);
+                return result;
+            }
+        }
         for rule in &self.rules {
             if let Some(version) = version_after(input, &rule.token) {
-                result.browser = rule.browser.clone();
-                result.browser_version = Some(version);
-                if rule.browser == "Safari" {
-                    if let Some(safari_version) = version_after(input, "Version/") {
-                        result.browser_version = Some(safari_version);
-                    }
-                }
-                if let Some(os) = &rule.os {
-                    result.os = os.clone();
-                }
-                if let Some(device) = &rule.device {
-                    result.device = device.clone();
-                }
+                apply_rule(&mut result, input, rule, Some(version));
                 break;
             }
         }
@@ -175,15 +174,51 @@ impl Parser {
     }
 }
 
-fn version_after(input: &str, token: &str) -> Option<String> {
+fn apply_rule(result: &mut UserAgent, input: &str, rule: &Rule, version: Option<String>) {
+    result.browser = rule.browser.clone();
+    result.browser_version = version;
+    if rule.browser == "Safari" {
+        if let Some(safari_version) = version_after(input, "Version/") {
+            result.browser_version = Some(safari_version);
+        }
+    }
+    if let Some(os) = &rule.os {
+        result.os = os.clone();
+    }
+    if let Some(device) = &rule.device {
+        result.device = device.clone();
+    }
+}
+
+fn custom_rule_version(input: &str, token: &str) -> Option<Option<String>> {
+    if token.is_empty() {
+        return None;
+    }
     let start = input.find(token)? + token.len();
     let rest = input.get(start..)?;
-    let version: String = rest
+    let version =
+        trailing_version(rest).or_else(|| rest.strip_prefix('/').and_then(trailing_version));
+    Some(version)
+}
+
+fn trailing_version(rest: &str) -> Option<String> {
+    if !rest.chars().next().is_some_and(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    let raw: String = rest
         .chars()
         .take_while(|ch| ch.is_ascii_digit() || *ch == '.' || *ch == '_')
         .collect();
-    if version.is_empty() {
-        return None;
+    let trimmed = raw.trim_end_matches(['.', '_']);
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.replace('_', "."))
     }
-    Some(version.replace('_', "."))
+}
+
+fn version_after(input: &str, token: &str) -> Option<String> {
+    let start = input.find(token)? + token.len();
+    let rest = input.get(start..)?;
+    trailing_version(rest)
 }

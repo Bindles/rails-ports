@@ -2529,4 +2529,47 @@ impl Wizard {
 - Tests cover validation, navigation and peeking, jumps and visit history,
   finish gating, restart, and single-step wizards.
 
+
+## Full testing and polish pass clarifications (2026-12-16)
+
+The full testing and polish pass reviewed all 61 Rails workspace crates,
+including the 20 top-20 crates outside the wave contracts above. Public API
+signatures are unchanged. These clarifications pin behaviour that earlier
+sections left open or described less strictly:
+
+- `money::Money::parse` and `parse_with_currency` use checked arithmetic while
+  rounding extra fractional digits. Amounts that overflow `i64` minor units
+  return `MoneyError::InvalidAmount` instead of panicking.
+- `fugit::Duration::parse` rejects totals that are not finite (for example a
+  huge segment that overflows to infinity) with `FugitError::InvalidDuration`.
+- `marcel` strips a UTF-8 BOM and leading whitespace before XML/SVG sniffing,
+  so `<?xml` and `<svg` with a BOM still classify as `application/xml` and
+  `image/svg+xml`.
+- `secure-headers::PermissionsPolicy::feature` removes `;`, `,`, `=`, `(`,
+  `)` and control characters from allow-list tokens so a token cannot inject
+  extra policy directives; CSP directive names receive the same sanitising.
+- `icalendar` single-line serialisation replaces every control character with
+  a space. `vcard` sanitisation replaces every control character and CRLF with
+  a space, and repeated `TYPE` params are preserved in order.
+- `friendly-id::SlugHistory::create` for an existing id replaces its current
+  slug while keeping old slugs resolvable through `SlugHistory::find`.
+- `mail` Content-Type parsing falls back to `text/plain` for invalid media
+  types (extra `/`, empty parts, or control characters) while valid parameters
+  still parse.
+- `request-store` axum middleware writes `x-request-id` only when the stored
+  JSON value for `request_id` is a string and a valid HTTP header value.
+  Non-string, invalid, removed, or absent values leave the response header
+  alone.
+- `data-uri::DataUri::parse` rejects misplaced base64 padding and excess `=`
+  characters with `DataUriError::InvalidBase64`; valid padded and unpadded
+  inputs follow strict trailing-padding checks.
+- `settings::apply_process_env` skips non-Unicode environment entries instead
+  of panicking. An empty prefix processes every Unicode variable.
+- `paper-trail::MemoryStore` increments version ids with checked arithmetic and
+  returns `TrailError::Store("version id overflow")` rather than wrapping or
+  reusing an id.
+- `wizard::Wizard` records the destination step in `visited` when moving with
+  `next`, `previous`, or `go_to`; `previous` after a jump records skipped
+  steps once in first-visit order.
+
 <!-- APPEND-END -->

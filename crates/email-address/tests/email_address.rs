@@ -446,3 +446,18 @@ fn error_display_and_std_error_impl() {
         "email address is missing '@'"
     );
 }
+
+#[test]
+fn unicode_local_length_is_measured_in_utf8_bytes() {
+    let local32 = "é".repeat(32);
+    let email = parse(&format!("{local32}@example.com"));
+    assert_eq!(email.local().len(), 64);
+    assert_eq!(
+        parse_err(&format!("{}@example.com", "é".repeat(33))),
+        EmailAddressError::LocalTooLong { length: 66 }
+    );
+    assert!(matches!(
+        parse_err("user@localhost"),
+        EmailAddressError::InvalidDomain(_)
+    ));
+}

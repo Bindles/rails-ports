@@ -314,3 +314,16 @@ fn non_finite_and_huge_inputs_do_not_panic() {
     assert!(parse("999999999999999999999999999999999999999999s").is_ok());
     assert!(parse("1:99999999999999999999999999999").is_err());
 }
+
+#[test]
+fn rounding_carries_to_the_next_unit() {
+    assert_eq!(format_short(59.9996), "1m");
+    assert_eq!(format_long(59.9996), "1 minute");
+    assert_eq!(format_short(-59.9996), "-1m");
+    assert_eq!(format_long(-59.9996), "-1 minute");
+    assert_eq!(format_short(3599.9996), "1h");
+    assert_eq!(format_long(3599.9996), "1 hour");
+    assert_eq!(format_short(0.0004), "0s");
+    assert_eq!(format_long(0.0004), "0 seconds");
+    assert_eq!(format_short(f64::NEG_INFINITY), "-inf");
+}

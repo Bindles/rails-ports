@@ -64,7 +64,7 @@ fn main() {
 | `get_int(&str, &str)` | `Option<i64>` (whitespace ignored). |
 | `get_float(&str, &str)` | `Option<f64>`; non-finite values are rejected. |
 | `get_bool(&str, &str)` | `Option<bool>` from `1/yes/true/on` and `0/no/false/off`. |
-| `set(&str, &str, &str)` | Set a raw value in an existing section, creating or replacing the option. |
+| `set(&str, &str, &str)` | Set a raw value in an existing section, creating or replacing the option. Trims and lowercases the option name. |
 | `add_section(&str)` | Add an empty section (rejects duplicates, `DEFAULT`, empty names). |
 | `remove_section(&str)` | Remove a section; returns whether it existed (`DEFAULT` is never removed). |
 | `remove_option(&str, &str)` | Remove an own option; returns whether it existed. |
@@ -78,7 +78,8 @@ fn main() {
   first-seen order.
 - **Options.** `key = value` or `key: value`; the first `=` or `:` splits the
   line. Keys are trimmed and lowercased; lookups lowercase the requested
-  option name. Values are trimmed. Quotes are kept as written.
+  option name, and `set` trims and lowercases its option name too. Values are
+  trimmed. Quotes are kept as written.
 - **Comments and blanks.** Lines whose first non-space character is `#` or `;`
   are ignored, as are blank lines. There are no inline comments: `a = b # c`
   stores `b # c`.
@@ -118,8 +119,10 @@ fn main() {
   gives `""`.
 - **Errors and merging.** A failed `read_str` leaves the parser unchanged. A
   second successful `read_str` merges into the parser and gives
-  `DuplicateSection` when a section already exists. Lookup on an unknown
-  section gives `NoSection`; an unknown option gives `Ok(None)`.
+  `DuplicateSection` when a section already exists. If the parser has no
+  `DEFAULT` section yet, a later `read_str` may add one; its options become
+  visible to existing sections. Lookup on an unknown section gives
+  `NoSection`; an unknown option gives `Ok(None)`.
 
 ## Divergences and limits
 
@@ -139,6 +142,19 @@ fn main() {
 - `read_str` accepts CRLF (`\r\n`) and normalizes it to `\n`; a lone `\r` is
   not a line separator.
 
+## Examples
+
+```rust
+use configparser::ConfigParser;
+
+let mut cfg = ConfigParser::new();
+cfg.read_str("[app]\nname = demo\n").unwrap();
+cfg.read_str("[DEFAULT]\ntimeout = 30\n").unwrap();
+cfg.set("app", "  Port ", "8080").unwrap();
+assert_eq!(cfg.get("app", "timeout").unwrap().as_deref(), Some("30"));
+assert_eq!(cfg.get_int("app", "port").unwrap(), Some(8080));
+```
+
 ## Tests
 
 From the repository root:
@@ -150,9 +166,10 @@ CARGO_TARGET_DIR=/tmp/py-target/configparser cargo test -p configparser --all-fe
 ```
 
 The suite covers parsing, comments, CRLF, continuations, strict duplicates,
-parse errors, `DEFAULT` inheritance and overrides, interpolation (including
-cycles, malformed sequences and the depth limit), typed getters, mutation
-methods, exact `write_string` output and round trips.
+parse errors, `DEFAULT` inheritance and overrides, adding `DEFAULT` in a
+later merge, trimmed `set` keys, interpolation (including cycles, malformed
+sequences and the depth limit), typed getters, mutation methods, exact
+`write_string` output and round trips.
 
 ## License
 

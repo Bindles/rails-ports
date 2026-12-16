@@ -703,3 +703,17 @@ fn from_path_reads_a_file_and_reports_io_errors() {
     let err = FastImage::from_path(&path).unwrap_err();
     assert!(matches!(err, FastImageError::Io(_)));
 }
+
+#[test]
+fn svg_non_pixel_units_fall_back_to_viewbox_or_fail() {
+    let svg = br#"<svg width="100%" height="2em" viewBox="0 0 44 22"></svg>"#;
+    let info = FastImage::from_bytes(svg).unwrap();
+    assert_eq!(info.format, ImageFormat::Svg);
+    assert_eq!((info.width, info.height), (44, 22));
+
+    let only_percent = br#"<svg width="100%" height="50%"></svg>"#;
+    assert!(matches!(
+        FastImage::from_bytes(only_percent),
+        Err(FastImageError::Invalid(_))
+    ));
+}

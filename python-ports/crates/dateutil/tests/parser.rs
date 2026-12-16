@@ -456,3 +456,34 @@ fn out_of_range_components_are_rejected() {
         Err(DateutilError::Invalid(_))
     ));
 }
+
+#[test]
+fn named_forms_accept_fractional_seconds() {
+    let parsed = parse("15 Dec 2026 09:30:00.25").unwrap();
+    assert_eq!(parsed.nanosecond(), 250_000_000);
+    assert_eq!(parsed.offset().local_minus_utc(), 0);
+
+    let parsed = parse("December 15, 2026 9:30:00,5 PM +02:00").unwrap();
+    assert_eq!(parsed.nanosecond(), 500_000_000);
+    assert_eq!(parsed.offset().local_minus_utc(), 7200);
+    assert_eq!(
+        parsed.naive_utc().with_nanosecond(0),
+        Some(utc(2026, 12, 15, 19, 30, 0))
+    );
+
+    let parsed = parse("Wed, 15 Dec 2026 09:30:00.123 +0000").unwrap();
+    assert_eq!(parsed.nanosecond(), 123_000_000);
+
+    // Other commas still separate fields.
+    let parsed = parse("Dec,15,2026 09:30,UTC").unwrap();
+    assert_eq!(parsed.to_rfc3339(), "2026-12-15T09:30:00+00:00");
+}
+
+#[test]
+fn offset_boundaries_and_negative_zero() {
+    let parsed = parse("2024-01-31T09:30:00+23:59").unwrap();
+    assert_eq!(parsed.offset().local_minus_utc(), 23 * 3600 + 59 * 60);
+    let parsed = parse("2024-01-31T09:30:00-00:00").unwrap();
+    assert_eq!(parsed.offset().local_minus_utc(), 0);
+    assert_eq!(parsed.to_rfc3339(), "2024-01-31T09:30:00+00:00");
+}

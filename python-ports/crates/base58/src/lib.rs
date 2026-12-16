@@ -44,7 +44,8 @@ pub enum Base58Error {
     InvalidCharacter {
         /// The character that could not be decoded.
         character: char,
-        /// Zero-based character position in the input.
+        /// Zero-based position in Unicode scalar values (characters, not
+        /// bytes) in the input.
         index: usize,
     },
 }
@@ -145,6 +146,11 @@ fn validate_alphabet(alphabet: &str) -> Result<&[u8], Base58Error> {
     if chars.len() < 58 {
         return Err(Base58Error::InvalidAlphabet(
             "alphabet must contain at least 58 characters".to_string(),
+        ));
+    }
+    if chars.len() > 94 {
+        return Err(Base58Error::InvalidAlphabet(
+            "alphabet must contain at most 94 characters".to_string(),
         ));
     }
     if chars.iter().any(|ch| !ch.is_ascii_graphic()) {

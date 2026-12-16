@@ -135,8 +135,8 @@ case-sensitive (`<TITLE>` is not `<title>`).
 ### Dates
 
 - RSS `<pubDate>`, `<lastBuildDate>`: RFC 2822. Optional weekday (text before
-  the first comma is ignored), 2-digit or 4-digit year (00–49 → 2000s,
-  50–99 → 1900s), optional seconds, full or 3-letter month names, named zones
+  the first comma is ignored), 2-digit or 4-digit ASCII-digit year with no
+  sign (00–49 → 2000s, 50–99 → 1900s), optional seconds, full or 3-letter month names, named zones
   `GMT`, `UT`, `UTC`, `EST`, `EDT`, `CST`, `CDT`, `MST`, `MDT`, `PST`, `PDT`,
   and numeric offsets `±HHMM`.
 - Atom dates: RFC 3339 with `Z` or `±HH:MM` and optional fractional seconds.
@@ -168,6 +168,25 @@ case-sensitive (`<TITLE>` is not `<title>`).
 - Attribute values may not contain a literal `<`, and duplicate attribute
   names are rejected (XML well-formedness).
 
+## Examples
+
+```rust
+use feedparser::{parse, FeedError};
+
+let feed = parse(
+    r#"<feed xmlns="http://www.w3.org/2005/Atom">
+      <title>Example</title>
+      <link rel="self" href="https://example.com/atom.xml"/>
+      <link href="https://example.com/"/>
+      <entry><title>First</title><id>tag:1</id><updated>not-a-date</updated></entry>
+    </feed>"#,
+)
+.unwrap();
+assert_eq!(feed.link.as_deref(), Some("https://example.com/"));
+assert!(feed.entries[0].updated.is_none()); // bad dates become None
+assert!(matches!(parse("<html><body/></html>"), Err(FeedError::NotAFeed)));
+```
+
 ## Tests
 
 From the repository root:
@@ -181,7 +200,8 @@ CARGO_TARGET_DIR=/tmp/py-target/feedparser cargo test -p feedparser --all-featur
 The suite covers full RSS 2.0 and Atom 1.0 documents, multiple entries,
 CDATA, entities and numeric references, namespace prefixes, quoting styles,
 self-closing elements, enclosure edge cases, link preference rules, author
-and category handling, RFC 2822 and RFC 3339 dates (valid and invalid),
+and category handling, RFC 2822 and RFC 3339 dates (valid, invalid and
+signed-year rejection),
 malformed XML, non-feed and RDF roots, DOCTYPE skipping, whitespace trimming,
 UTF-8 BOM and non-ASCII content.
 

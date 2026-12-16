@@ -974,6 +974,39 @@ fn draft7_tuple_items_and_additional_items() {
 }
 
 #[test]
+fn additional_items_is_ignored_with_prefix_items_but_shape_is_checked() {
+    let schema = json!({
+        "prefixItems": [{"type": "string"}],
+        "items": {"type": "integer"},
+        "additionalItems": false
+    });
+    ok(schema.clone(), json!(["a", 1, 2]));
+    err(
+        schema,
+        json!(["a", 1, "x"]),
+        "$[2]",
+        "is not of type \"integer\"",
+    );
+
+    // With prefixItems and no single-schema items, extra elements are allowed
+    // and additionalItems does not reject them.
+    let open = json!({
+        "prefixItems": [{"type": "string"}],
+        "additionalItems": false
+    });
+    ok(open.clone(), json!(["a", 1, {"x": 2}]));
+    err(open, json!([5]), "$[0]", "is not of type \"string\"");
+
+    // Shape validation still happens even when the keyword has no effect.
+    let invalid = schema_err(json!({
+        "prefixItems": [{"type": "string"}],
+        "items": {"type": "string"},
+        "additionalItems": 5
+    }));
+    assert!(matches!(invalid, SchemaError::InvalidSchema(_)));
+}
+
+#[test]
 fn array_schema_keyword_errors() {
     assert_invalid(json!({"prefixItems": [{"type": "string"}], "items": [{"type": "integer"}]}));
     assert_invalid(json!({"items": 5}));

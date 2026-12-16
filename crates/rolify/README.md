@@ -40,7 +40,8 @@ assert_eq!(store.subjects_with_role("admin"), vec!["alice"]);
 
 | Item | Behaviour |
 |---|---|
-| `Resource::new(class, id)` | Trim and validate resource class and id; both must be non-empty. |
+| `Resource { class, id }` | Public normalized class and id strings; equality, ordering and hashing use both fields. |
+| `Resource::new(class, id)` | Trim and validate resource class (at most 200 chars) and id (at most 300 chars); both must be non-empty. |
 | `grant(subject, role)` | Add a global role. Returns `true` when added, `false` if it already exists. |
 | `grant_on(subject, role, &resource)` | Add a role on one resource. Returns `true` when added. |
 | `revoke(subject, role)` | Remove a global role. Returns `true` when removed. |
@@ -56,7 +57,8 @@ assert_eq!(store.subjects_with_role("admin"), vec!["alice"]);
 | `subjects_with_role_on(role, &resource)` | Sorted subjects holding the role on exactly that resource. |
 | `resources_for(subject, role)` | Sorted resources where the subject holds the role. |
 | `resources_with_role(role)` | Sorted resources where any subject holds the role. |
-| `len()`, `is_empty()`, `clear()` | Assignment count, emptiness check and reset. |
+| `len()`, `is_empty()`, `clear()` | Assignment count (each global or scoped grant is one), emptiness check and reset. |
+| `RoleError` | `EmptySubject`, `InvalidSubject`, `EmptyRole`, `InvalidRole`, `EmptyResource`, `InvalidResource` (implements `Error` and `Display`). |
 
 ## Behaviour notes
 
@@ -67,6 +69,23 @@ assert_eq!(store.subjects_with_role("admin"), vec!["alice"]);
 - **Idempotent writes.** Granting an existing assignment returns `Ok(false)`; revoking a missing assignment returns `Ok(false)`. `revoke_all` returns how many assignments were removed.
 - **Queries are total.** Query methods return an empty list or `false` for unknown/empty subjects, unknown roles or invalid role text instead of an error. Write operations return `Result` with `RoleError`.
 - **Ordering and storage.** All role, subject and resource lists are sorted and deduplicated. Assignments live in sorted nested maps with sorted resource sets, so results are deterministic and equality is order-independent. Read-only lookups borrow normalised keys and do not clone resources; query results come out sorted without temporary sort or hash-set passes.
+- **Limits and matching.** Valid boundaries are exact: a subject of 200 characters, a role of 100 ASCII bytes, a resource class of 200 characters and a resource id of 300 characters are accepted; one more character or byte returns the matching `RoleError`. Subjects are trimmed on every write and query, roles are trimmed and lowercased, and `Resource::new` trims both parts. Role, resource class and resource id matching is exact otherwise (resource class is case-sensitive).
+- **Errors.** Write methods validate inputs and return `RoleError`; `all_roles` is the sorted union of global and scoped roles (a role held both ways appears once). After `clear()` the store is empty and can be reused.
+
+## Error handling
+
+```rust
+use rolify::{Resource, RoleError, RoleStore};
+
+let mut store = RoleStore::new();
+assert_eq!(store.grant(" ", "admin"), Err(RoleError::EmptySubject));
+assert_eq!(store.grant("alice", "bad role"), Err(RoleError::InvalidRole("bad role".to_string())));
+let article = Resource::new("Article", "42").unwrap();
+assert_eq!(store.grant_on("alice", "Editor", &article), Ok(true));
+assert_eq!(store.scoped_roles(" alice ", &article), vec!["editor"]);
+assert_eq!(store.revoke_on("alice", "EDITOR", &article), Ok(true));
+assert_eq!(store.grant("alice", &"r".repeat(101)), Err(RoleError::InvalidRole("r".repeat(101))));
+```
 
 ## Divergences and limits
 
@@ -82,7 +101,7 @@ assert_eq!(store.subjects_with_role("admin"), vec!["alice"]);
 cargo test -p rolify --all-features --locked --offline
 ```
 
-The suite covers resource validation, normalisation and idempotency, invalid inputs, global versus scoped separation, revokes and `revoke_all`, sorted queries, and invalid lookup arguments.
+The suite covers resource validation, normalisation and idempotency, invalid inputs, exact boundary lengths, trimmed queries, global versus scoped separation, deduplicated `all_roles`, revokes and `revoke_all`, `clear`, equality across insertion orders, sorted queries, invalid lookup arguments and every `RoleError` display message.
 
 ## License
 

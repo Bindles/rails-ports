@@ -79,15 +79,47 @@ missing, non-numeric or zero `page` becomes 1; a missing, non-numeric or zero
 
 | Item | Purpose |
 |---|---|
-| `Pagy::new(count, page, per)` | Strict build (`page 0` -> 1, out-of-range -> error) |
-| `Pagy::with_overflow(count, page, per, Overflow)` | Overflow: `Error`, `LastPage`, `EmptyPage` |
-| `count`, `page`, `per`, `last` | Basic page math (`last = max(1, ceil(count / per))`) |
-| `offset`, `from`, `to` | Collection slicing bounds (`from`/`to` are 1-based, 0 when empty) |
-| `prev_page`, `next_page`, `empty` | Navigation helpers |
-| `series()` | `Vec<SeriesItem>` with `Page(n)` and `Gap` |
-| `metadata()` | `PagyMeta` implementing `Serialize`/`Deserialize` |
+| `Overflow` | Overflow policy: `Error` (default), `LastPage`, `EmptyPage` |
+| `Pagy::new(count, page, per)` | Strict build (`page 0` -> 1, out-of-range -> `PageOutOfRange`) |
+| `Pagy::with_overflow(count, page, per, Overflow)` | Build with an explicit overflow policy |
+| `count`, `page`, `per`, `last` | Basic page math (`last = max(1, ceil(count / per))`, capped at `u32::MAX`) |
+| `offset`, `from`, `to` | Collection slicing bounds (`offset` is 0-based, `from`/`to` are 1-based, 0 when empty) |
+| `prev_page`, `next_page`, `empty` | Navigation helpers (`None` at the first or last page) |
+| `series()` | `Vec<SeriesItem>` with `SeriesItem::Page(n)` and `SeriesItem::Gap` |
+| `metadata()` | `PagyMeta` snapshot (`count`, `page`, `per`, `last`, `offset`, `from`, `to`, `prev`, `next`) implementing `Serialize`/`Deserialize` |
 | `link_header(base_url)` | RFC 8288 `first`/`prev`/`next`/`last` links, `None` for <= 1 page |
-| `PageQuery` (feature `axum`) | `page`/`per` query extractor + `into_pagy(count, default_per)` |
+| `PagyError` | `PerZero`, `PageOutOfRange { page, last }` (implements `Error` and `Display`) |
+| `PageQuery` (feature `axum`) | `page`/`per` query extractor + `page()`, `per()`, `into_pagy(count, default_per)` |
+
+## Slicing and metadata
+
+Use `offset()` and `per()` (or check `from()`/`to()`) to slice an in-memory
+collection. Empty collections still have page 1, and `from()`/`to()` return 0:
+
+```rust
+use pagy::{Overflow, Pagy};
+
+let records: Vec<i32> = (1..=95).collect();
+let pagy = Pagy::new(records.len() as u64, 3, 10).unwrap();
+let start = pagy.offset() as usize;
+let end = (start + pagy.per() as usize).min(records.len());
+assert_eq!(&records[start..end], &records[20..30]);
+assert_eq!((pagy.from(), pagy.to()), (21, 30));
+
+let meta = pagy.metadata();
+assert_eq!((meta.page, meta.last, meta.prev, meta.next), (3, 10, Some(2), Some(4)));
+
+let clamped = Pagy::with_overflow(95, 99, 10, Overflow::LastPage).unwrap();
+assert_eq!(clamped.page(), 10);
+let empty = Pagy::with_overflow(95, 99, 10, Overflow::EmptyPage).unwrap();
+assert_eq!((empty.count(), empty.page(), empty.per()), (0, 1, 10));
+assert!(empty.link_header("/items").is_none());
+```
+
+`Overflow::Error` (used by `Pagy::new`) returns `PagyError::PageOutOfRange`,
+`Overflow::LastPage` clamps to the final page, and `Overflow::EmptyPage`
+returns an empty page 1 while keeping the requested page size. `per == 0`
+always returns `PagyError::PerZero`, including for `count == 0`.
 
 ## Behaviour notes and divergences
 
@@ -103,7 +135,14 @@ missing, non-numeric or zero `page` becomes 1; a missing, non-numeric or zero
   parameters are preserved and an existing `page` parameter is replaced in
   place; fragments are stripped.
 - `PageQuery` never rejects; duplicate `page`/`per` parameters use the first
-  value.
+  value. Negative, zero, non-numeric and overflowing integers fall back to the
+  default (page 1, no `per`); surrounding whitespace is trimmed.
+- `series()` never emits two adjacent gaps and includes both page 1 and the
+  last page even when the current page is far away.
+- `metadata()` fields mirror the accessors; serializing produces a flat JSON
+  object with `prev`/`next` as `null` when absent.
+- `PagyError` implements `std::error::Error`, `Display`, `Clone`, `PartialEq`
+  and `Eq`; nothing panics on numeric edge cases or huge counts.
 
 ## Limits
 
@@ -120,6 +159,12 @@ missing, non-numeric or zero `page` becomes 1; a missing, non-numeric or zero
 ```sh
 cargo test -p pagy --all-features --locked --offline
 ```
+
+The suite covers page math, zero and partial pages, every overflow mode,
+clamped and repeated series windows, metadata JSON shape, `Link` headers
+(query preservation, duplicate `page`, fragments, normalization), huge
+`u64`/`u32` boundaries, and the Axum extractor fallbacks including invalid,
+negative, overflowing, whitespace-trimmed and duplicate parameters.
 
 ## License
 

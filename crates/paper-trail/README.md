@@ -57,11 +57,16 @@ assert_eq!(trail.versions("1").expect("history exists").len(), 2);
 | `Changes` | `BTreeMap<String, Change>` in sorted field order |
 | `Version` | Saved version: `id`, `item_type`, `item_id`, `event`, `object`, `changes`, `created_at`; `change(field)` |
 | `NewVersion` | A version before the store assigns an id |
-| `Store` | Trait: `insert`, `get`, `list`, `delete` |
+| `Store` | Trait: `insert`, `get`, `list`, `delete`; custom stores return `TrailError::Store` on failure |
 | `MemoryStore` | In-memory store with increasing ids, `all`, `len`, `is_empty`, `Default` |
 | `diff(before, after)` | Top-level JSON diff |
-| `Tracker` | Record create/update/destroy versions, list history, restore a snapshot |
-| `TrailError` | `NotFound(id)` or `Store(message)` |
+| `Tracker::new(store, item_type)`, `store`, `store_mut`, `into_store` | Construct a tracker and borrow or unwrap its store |
+| `Tracker::create`, `update`, `destroy` | Record events with `Utc::now()` |
+| `Tracker::create_at`, `update_at`, `destroy_at` | Record events with an explicit UTC timestamp |
+| `Tracker::versions(item_id)` | List versions for this tracker's item type, ascending by id |
+| `Tracker::version(id)` | Look up one version, or `Ok(None)` when absent |
+| `Tracker::restore(id)` | Return the snapshot value, or `TrailError::NotFound(id)` |
+| `TrailError` | `NotFound(id)` or `Store(message)` (implements `Error` and `Display`) |
 
 ## Behaviour notes
 
@@ -91,6 +96,27 @@ assert_eq!(trail.versions("1").expect("history exists").len(), 2);
   `Change` serialize to JSON.
 - Empty item ids and empty item types are accepted without validation. The
   crate has no panics on user input and no `unsafe` code.
+- `Tracker::version(id)` returns `Ok(None)` for an unknown id, while
+  `Tracker::restore(id)` turns the same absence into `TrailError::NotFound(id)`.
+  `versions(item_id)` returns an empty vector for an unknown item.
+- Custom `Store` implementations own id assignment and ordering; propagate
+  their errors through `TrailError::Store`. `MemoryStore` returns a
+  `TrailError::Store` if its `i64` id space would overflow instead of reusing
+  an id.
+
+## Error handling
+
+```rust
+use paper_trail::{MemoryStore, TrailError, Tracker};
+
+let tracker = Tracker::new(MemoryStore::new(), "Post");
+assert_eq!(tracker.version(42).unwrap(), None);
+assert_eq!(tracker.restore(42), Err(TrailError::NotFound(42)));
+assert_eq!(
+    TrailError::Store("disk full".to_string()).to_string(),
+    "store error: disk full"
+);
+```
 
 ## Divergences and limits
 
@@ -110,6 +136,12 @@ assert_eq!(trail.versions("1").expect("history exists").len(), 2);
 ```sh
 cargo test -p paper-trail --all-features --locked --offline
 ```
+
+The suite covers sorted top-level diffs (added, removed, changed, nested and
+non-object values), create/update/destroy snapshots and timestamps, no-op
+updates, restore and missing ids, item-type isolation, store ordering and
+deletion, custom store error propagation, serde round-trips, helper accessors
+and `MemoryStore` id-overflow protection.
 
 ## License
 

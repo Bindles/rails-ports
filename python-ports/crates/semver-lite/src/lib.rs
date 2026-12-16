@@ -186,8 +186,8 @@ impl Version {
             .then_with(|| cmp_prerelease(&self.pre, &other.pre))
     }
 
-    /// True when extension, prerelease identifiers and build metadata all
-    /// match exactly.
+    /// True when major, minor, patch, prerelease identifiers and build
+    /// metadata all match exactly.
     pub fn exact_eq(&self, other: &Self) -> bool {
         self.major == other.major
             && self.minor == other.minor

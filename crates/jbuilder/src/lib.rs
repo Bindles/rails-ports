@@ -32,6 +32,10 @@ pub enum Value {
 
 impl Value {
     /// Render this value as compact JSON.
+    ///
+    /// Object entries keep their stored order, duplicate keys included.
+    /// Strings are escaped per RFC 8259: quotes, backslashes, newlines,
+    /// carriage returns, tabs and other control characters below `U+0020`.
     pub fn to_json(&self) -> String {
         let mut out = String::new();
         self.write_json(&mut out);
@@ -39,6 +43,9 @@ impl Value {
     }
 
     /// Look up a key when this value is an object.
+    ///
+    /// Returns the first matching pair for duplicate keys and `None` for
+    /// non-object values or missing keys.
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
             Self::Object(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -62,20 +69,22 @@ impl Value {
                 }
                 out.push(']');
             }
-            Self::Object(pairs) => {
-                out.push('{');
-                for (index, (key, value)) in pairs.iter().enumerate() {
-                    if index > 0 {
-                        out.push(',');
-                    }
-                    write_string(key, out);
-                    out.push(':');
-                    value.write_json(out);
-                }
-                out.push('}');
-            }
+            Self::Object(pairs) => write_object(pairs, out),
         }
     }
+}
+
+fn write_object(pairs: &[(String, Value)], out: &mut String) {
+    out.push('{');
+    for (index, (key, value)) in pairs.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        write_string(key, out);
+        out.push(':');
+        value.write_json(out);
+    }
+    out.push('}');
 }
 
 fn write_string(value: &str, out: &mut String) {
@@ -88,8 +97,11 @@ fn write_string(value: &str, out: &mut String) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             ch if ch < ' ' => {
-                let code = ch as u32;
-                out.push_str(&format!("\\u{code:04x}"));
+                const HEX: &[u8; 16] = b"0123456789abcdef";
+                let code = ch as usize;
+                out.push_str("\\u00");
+                out.push(char::from(HEX[(code >> 4) & 0x0f]));
+                out.push(char::from(HEX[code & 0x0f]));
             }
             ch => out.push(ch),
         }
@@ -160,7 +172,12 @@ impl Jbuilder {
     }
 
     /// Render the current object as compact JSON, keeping key insertion order.
+    ///
+    /// The builder is borrowed and can be rendered more than once. No clone
+    /// of the stored values is made.
     pub fn render(&self) -> String {
-        Value::Object(self.pairs.clone()).to_json()
+        let mut out = String::new();
+        write_object(&self.pairs, &mut out);
+        out
     }
 }

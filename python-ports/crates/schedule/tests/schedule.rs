@@ -925,3 +925,42 @@ fn job_info_snapshot_is_plain_data_and_jobs_sorted_by_id() {
     copy.interval = 999;
     assert_eq!(scheduler.jobs()[0].interval, 1);
 }
+
+#[test]
+fn calendar_at_jobs_cross_month_year_and_leap_day_boundaries() {
+    // New Year boundary: 31 Dec 2026 10:00 -> 1 Jan 2027 09:00.
+    let mut scheduler = fixed_scheduler(utc(2026, 12, 31, 10, 0, 0));
+    scheduler
+        .every(1)
+        .days()
+        .at("09:00")
+        .unwrap()
+        .do_run(|_| {})
+        .unwrap();
+    assert_eq!(scheduler.jobs()[0].next_run, utc(2027, 1, 1, 9, 0, 0));
+    assert_eq!(scheduler.run_pending_at(utc(2027, 1, 1, 9, 0, 0)), vec![1]);
+    assert_eq!(scheduler.jobs()[0].next_run, utc(2027, 1, 2, 9, 0, 0));
+
+    // Leap day: 28 Feb 2028 10:00 -> 29 Feb 2028 09:00 -> 1 Mar 2028 09:00.
+    let mut leap = fixed_scheduler(utc(2028, 2, 28, 10, 0, 0));
+    leap.every(1)
+        .days()
+        .at("09:00")
+        .unwrap()
+        .do_run(|_| {})
+        .unwrap();
+    assert_eq!(leap.jobs()[0].next_run, utc(2028, 2, 29, 9, 0, 0));
+    assert_eq!(leap.run_pending_at(utc(2028, 2, 29, 9, 0, 0)), vec![1]);
+    assert_eq!(leap.jobs()[0].next_run, utc(2028, 3, 1, 9, 0, 0));
+
+    // Weekly job crosses the year: Monday 28 Dec 2026 -> Monday 4 Jan 2027.
+    let mut weekly = fixed_scheduler(utc(2026, 12, 28, 10, 0, 0));
+    weekly
+        .every(1)
+        .weeks()
+        .at("09:00")
+        .unwrap()
+        .do_run(|_| {})
+        .unwrap();
+    assert_eq!(weekly.jobs()[0].next_run, utc(2027, 1, 4, 9, 0, 0));
+}

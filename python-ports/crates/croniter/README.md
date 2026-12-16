@@ -151,6 +151,9 @@ unknown macros are `InvalidExpression`.
   to the returned value. `next_times` works on a copy, so it never moves the
   cursor. When `get_next` or `get_prev` returns `None`, the cursor stays where
   it was.
+- **Leap years.** Calendar checks use the proleptic Gregorian rule: years
+divisible by 4 are leap years except centuries not divisible by 400, so 1900
+and 2100 are skipped while 2000 and 2400 are leap years.
 - **Search.** Fields are stored as bitmasks. The search jumps over disallowed
   months and years, then selects allowed times of day in order. It gives up
   after 400 years from the cursor's date. Impossible dates such as `0 0 31 2 *`
@@ -219,6 +222,21 @@ Pinned examples (all covered by tests):
 - **Lenient extensions:** weekday names may precede `L` and `#` (`FRIL`,
   `FRI#3`), following the same folding rules as bare weekday names.
 
+## Examples
+
+```rust
+use chrono::NaiveDate;
+use croniter::Croniter;
+
+let start = NaiveDate::from_ymd_opt(2097, 1, 1)
+    .unwrap()
+    .and_hms_opt(0, 0, 0)
+    .unwrap();
+let mut leap = Croniter::new("0 0 29 2 *", start).unwrap();
+let next = leap.get_next().unwrap();
+assert_eq!(next.format("%Y-%m-%d").to_string(), "2104-02-29"); // 2100 is not leap
+```
+
 ## Tests
 
 From the repository root:
@@ -229,13 +247,14 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/croniter cargo test -p croniter --all-features --locked --offline
 ```
 
-The suite has 26 integration tests (several hundred assertions) plus a
+The suite has 29 integration tests (several hundred assertions) plus a
 doctest. It covers every field kind, all macros, seconds-last ordering, names
 in upper and lower case, lists, ranges, wrapped ranges, steps, `?`, `L`,
 `nL`, `n#k`, Vixie OR semantics (including with unrestricted sides), leap
-days, month/year boundaries, strict `get_next`/`get_prev`, cursor stability on
-failure, `next_times`, `matches`, the 7-field year window, impossible dates
-and malformed/out-of-range expressions.
+days including century rules (1900/2100 skipped, 2000 kept), month/year
+boundaries, strict `get_next`/`get_prev`, cursor stability on failure,
+`next_times` (including a zero limit), `matches`, the 7-field year window,
+impossible dates and malformed/out-of-range expressions.
 
 ## License
 

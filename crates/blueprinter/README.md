@@ -63,6 +63,21 @@ let user_bp = Blueprint::<User>::new()
     .field("email", |u| json!(u.email))
     .has_many("posts", |u| u.posts.clone(), post_bp)
     .view("public", |view| view.include(&["name", "posts"]));
+
+let user = User {
+    id: 7,
+    name: "Ada".into(),
+    email: "ada@example.test".into(),
+    posts: vec![Post {
+        id: 1,
+        title: "Hello".into(),
+        comments: vec![Comment { id: 2, body: "Nice".into() }],
+    }],
+};
+let rendered = user_bp.render(&user);
+assert_eq!(rendered["name"], "Ada");
+assert_eq!(rendered["posts"][0]["comments"][0]["body"], "Nice");
+assert!(user_bp.render_view(&user, "public").unwrap().get("email").is_none());
 ```
 
 `render` returns `serde_json::Value`; use `serde_json::to_string` when you need
@@ -75,7 +90,9 @@ text.
 | `Blueprint::<T>::new()` / `Default` | Empty blueprint |
 | `.identifier(name, \|&T\| Value)` | Set the identifier (rendered in every view, never excluded) |
 | `.field(name, \|&T\| Value)` | Add a field |
-| `.view(name, \|ViewConfig\| ViewConfig)` | Declare a view with `.include(&[..])` / `.exclude(&[..])` |
+| `.view(name, \|ViewConfig\| ViewConfig)` | Declare a view with `.include(&[..])` / `.exclude(&[..])`; repeated calls append names |
+| `ViewConfig::new()` / `Default` | Empty config: no include restriction and no exclusions |
+| `ViewConfig::includes()` / `.excludes()` | Names added so far, in insertion order |
 | `.has_one(name, \|&T\| Option<U>, Blueprint<U>)` | Render `null` or the child object |
 | `.has_many(name, \|&T\| Vec<U>, Blueprint<U>)` | Render an array of child objects in order |
 | `.render(&T)` | Base render: identifier + fields + associations |
@@ -86,11 +103,27 @@ text.
 | `.render_many_view(&[T], "view")` | Array of view renders; validates the view even for an empty slice |
 | `.render_many_with_root(&[T], "root")` | Wrap the array in `{"root": [...]}` |
 
-Errors (`blueprinter::BlueprintError`):
+Errors (`blueprinter::BlueprintError`, implements `Display + Error`):
 
 - `UnknownView(String)` — the named view was never declared.
 - `UnknownField(String)` — a view's include/exclude names something that is not
-  a declared identifier, field or association.
+  a declared identifier, field or association. Includes are checked first,
+  then excludes, and the first unknown name is reported.
+
+```rust
+use blueprinter::{Blueprint, BlueprintError};
+
+let bp = Blueprint::<()>::new();
+assert_eq!(
+    bp.render_view(&(), "missing"),
+    Err(BlueprintError::UnknownView("missing".into()))
+);
+let bad = Blueprint::<()>::new().view("bad", |view| view.include(&["missing"]));
+assert_eq!(
+    bad.render_many_view(&[], "bad"),
+    Err(BlueprintError::UnknownField("missing".into()))
+);
+```
 
 ## View semantics
 
@@ -106,6 +139,10 @@ include/exclude counts as declared.
 
 ## Behaviour notes and divergences
 
+- An empty blueprint renders `{}`; `render_many(&[])` returns `[]`;
+  `render_many_with_root(&[], "users")` returns `{"users": []}`.
+- A view with an empty `include` list has no include restriction, so all
+  fields and associations are rendered unless excluded.
 - Duplicate declarations: a later field or association with the same name
   replaces the earlier one in place; a later identifier replaces the earlier
   identifier; a later view with the same name replaces the earlier config.

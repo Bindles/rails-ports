@@ -131,3 +131,96 @@ fn large_leading_zeros_and_binary_inputs_roundtrip() {
     assert_eq!(decode(&encoded).unwrap(), input);
     assert_eq!(BITCOIN_ALPHABET.chars().count(), 58);
 }
+
+#[test]
+fn alphabet_bounds_and_character_error_positions() {
+    let printable: String = (b'!'..=b'~').map(|byte| byte as char).collect();
+    assert_eq!(printable.len(), 94);
+    let input = [0, 0, 255, 128, 1, 7];
+    let encoded = encode_with_alphabet(&input, &printable).unwrap();
+    assert_eq!(decode_with_alphabet(&encoded, &printable).unwrap(), input);
+
+    let fifty_eight: String = printable.chars().take(58).collect();
+    assert!(encode_with_alphabet(b"hello", &fifty_eight).is_ok());
+    let fifty_seven: String = printable.chars().take(57).collect();
+    let err = encode_with_alphabet(b"hello", &fifty_seven).unwrap_err();
+    assert!(matches!(err, Base58Error::InvalidAlphabet(_)));
+    assert!(err.to_string().contains("at least 58"));
+
+    let mut too_long = printable.clone();
+    too_long.push('!');
+    let err = encode_with_alphabet(b"hello", &too_long).unwrap_err();
+    assert!(matches!(err, Base58Error::InvalidAlphabet(_)));
+    assert!(err.to_string().contains("at most 94"));
+
+    // Character positions count Unicode scalar values, including after
+    // leading zero digits.
+    assert_eq!(
+        decode("1é"),
+        Err(Base58Error::InvalidCharacter {
+            character: 'é',
+            index: 1,
+        })
+    );
+    assert_eq!(
+        decode("1 2"),
+        Err(Base58Error::InvalidCharacter {
+            character: ' ',
+            index: 1,
+        })
+    );
+    assert_eq!(
+        decode("11l"),
+        Err(Base58Error::InvalidCharacter {
+            character: 'l',
+            index: 2,
+        })
+    );
+    assert!(is_valid(""));
+    assert!(is_valid("1"));
+    assert!(!is_valid("1é"));
+    assert!(!is_valid(" 1"));
+}
+
+#[test]
+fn long_payload_roundtrips_with_default_and_custom_alphabets() {
+    let payload: Vec<u8> = (0..1024u32)
+        .map(|index| ((index * 31) ^ (index >> 3)) as u8)
+        .collect();
+    let encoded = encode(&payload);
+    assert!(is_valid(&encoded));
+    assert_eq!(decode(&encoded).unwrap(), payload);
+
+    let printable: String = (b'!'..=b'~').map(|byte| byte as char).collect();
+    let custom = encode_with_alphabet(&payload, &printable).unwrap();
+    assert_eq!(decode_with_alphabet(&custom, &printable).unwrap(), payload);
+
+    let with_zeros = [vec![0, 0, 0], payload.clone()].concat();
+    let encoded_zeros = encode_with_alphabet(&with_zeros, &printable).unwrap();
+    assert!(encoded_zeros.starts_with("!!!"));
+    assert_eq!(
+        decode_with_alphabet(&encoded_zeros, &printable).unwrap(),
+        with_zeros
+    );
+}
+
+#[test]
+fn custom_alphabet_decode_reports_character_positions() {
+    let ripple = "rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz";
+    assert_eq!(
+        decode_with_alphabet("rrzr0", ripple),
+        Err(Base58Error::InvalidCharacter {
+            character: '0',
+            index: 4,
+        })
+    );
+    assert_eq!(
+        decode_with_alphabet("rré", ripple),
+        Err(Base58Error::InvalidCharacter {
+            character: 'é',
+            index: 2,
+        })
+    );
+    assert_eq!(encode_with_alphabet(b"", ripple).unwrap(), "");
+    assert_eq!(decode_with_alphabet("", ripple).unwrap(), Vec::<u8>::new());
+}

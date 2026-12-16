@@ -37,9 +37,10 @@
 //! - On an object, a segment is a literal key, even when it looks numeric
 //!   (so `doc.0` reads the `"0"` key of an object).
 //! - On an array, a segment indexes the array when it consists only of ASCII
-//!   digits (`0`, `1`, ...; leading zeros are allowed). A non-numeric segment
-//!   is a [`GlomError::PathAccess`] with message `"invalid array index"`; an
-//!   index past the end has message `"index out of range"`.
+//!   digits (`0`, `1`, ...; leading zeros are allowed). A non-numeric segment,
+//!   or a digit string too large for `usize`, is a [`GlomError::PathAccess`]
+//!   with message `"invalid array index"`; an index past the end has message
+//!   `"index out of range"`.
 //! - On any other value (`null`, booleans, numbers, strings) further segments
 //!   give a [`GlomError::PathAccess`] with message `"expected object or array"`.
 //! - A missing object key is a [`GlomError::PathAccess`] with message

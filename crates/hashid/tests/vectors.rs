@@ -586,3 +586,22 @@ fn padding_stress() {
         }
     }
 }
+
+#[test]
+fn empty_inputs_and_decode_one_validation() {
+    let hashids = codec("", 0, "");
+    assert_eq!(hashids.encode(&[]).unwrap(), "");
+    assert_eq!(hashids.decode("").unwrap(), Vec::<u64>::new());
+    assert_eq!(
+        hashids.decode_one("").unwrap_err(),
+        HashidsError::InvalidHash
+    );
+
+    let one = hashids.encode_one(42).unwrap();
+    assert_eq!(hashids.decode_one(&one).unwrap(), 42);
+    let many = hashids.encode(&[1, 2]).unwrap();
+    assert_eq!(
+        hashids.decode_one(&many).unwrap_err(),
+        HashidsError::InvalidHash
+    );
+}

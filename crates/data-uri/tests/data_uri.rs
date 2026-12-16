@@ -304,3 +304,26 @@ fn binary_roundtrip_through_percent_encoding() {
     assert_eq!(uri.data(), &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assert_eq!(DataUri::parse(&uri.to_uri()).unwrap(), uri);
 }
+
+#[test]
+fn base64_rejects_excess_or_misplaced_padding() {
+    for input in [
+        "data:text/plain;base64,====",
+        "data:text/plain;base64,SGVsbG8==",
+        "data:text/plain;base64,SGVsbG8===",
+        "data:text/plain;base64,SG=sbG8",
+    ] {
+        assert_eq!(
+            DataUri::parse(input),
+            Err(DataUriError::InvalidBase64),
+            "{input}"
+        );
+    }
+
+    // Partial padding is still accepted when it does not exceed the required
+    // amount; missing padding remains accepted as well.
+    let partial = DataUri::parse("data:text/plain;base64,SGVsbA=").unwrap();
+    assert_eq!(partial.text().as_deref(), Some("Hell"));
+    let missing = DataUri::parse("data:text/plain;base64,SGVsbA").unwrap();
+    assert_eq!(missing.text().as_deref(), Some("Hell"));
+}

@@ -21,15 +21,24 @@ fastimage = { path = "crates/fastimage" }
 ```rust
 use fastimage::{FastImage, ImageFormat};
 
-let info = FastImage::from_path("photo.png").unwrap();
-println!("{} {}x{} animated={}", info.format, info.width, info.height, info.animated);
-if info.format == ImageFormat::Jpeg {
-    println!("orientation: {:?}", info.orientation);
-}
+// A minimal PNG header for a 120x80 image (signature + IHDR + CRC).
+let png = [
+    0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A,
+    0, 0, 0, 13, b'I', b'H', b'D', b'R',
+    0, 0, 0, 120, 0, 0, 0, 80,
+    8, 6, 0, 0, 0, 0, 0, 0, 0,
+];
+let info = FastImage::from_bytes(&png).unwrap();
+assert_eq!(info.format, ImageFormat::Png);
+assert_eq!((info.width, info.height), (120, 80));
+assert!(!info.animated);
+assert_eq!(info.orientation, None);
 ```
 
-For in-memory data use `FastImage::from_bytes(&bytes).unwrap()` instead of
-`from_path`.
+For a file on disk use `FastImage::from_path("photo.png")`; it reads the file
+and returns `FastImageError::Io` when the path cannot be read. The same
+`ImageInfo { format, width, height, animated, orientation }` is returned by
+both entry points.
 
 ## API
 
@@ -40,6 +49,24 @@ For in-memory data use `FastImage::from_bytes(&bytes).unwrap()` instead of
 | `ImageInfo { format, width, height, animated, orientation }` | Parsed header fields. |
 | `ImageFormat::{Png, Gif, Jpeg, Webp, Bmp, Tiff, Ico, Svg, Psd, Avif}` | `as_str()` / `Display` return lowercase names (`"png"`, `"jpeg"`, ...). |
 | `FastImageError::{UnknownFormat, Truncated, Invalid(&'static str), Io(std::io::Error)}` | Typed errors; no panics on short or malformed input. |
+
+## Errors
+
+`FastImageError` implements `Display + Error`:
+
+- `UnknownFormat` — bytes do not match a supported signature (including empty
+  input and non-WebP `RIFF` data).
+- `Truncated` — input ends before required header fields; for example a PNG
+  shorter than 33 bytes, a short GIF/JPEG/WebP/BMP/TIFF/ICO/PSD header, or an
+  SVG opening tag without `>`.
+- `Invalid(&'static str)` — header parsed but is unusable, such as zero
+  dimensions, a missing PNG `IHDR`, bad JPEG segment length, unsupported BMP DIB
+  header, missing TIFF dimensions, SVG without usable dimensions, or AVIF
+  without an `ispe` box.
+- `Io(std::io::Error)` — `from_path` could not read the file.
+
+Parsing never panics on short or malformed bytes, and all truncated prefixes
+of the fixture formats are covered by tests.
 
 ## Formats read
 
@@ -63,8 +90,10 @@ For in-memory data use `FastImage::from_bytes(&bytes).unwrap()` instead of
 - `from_bytes` never reads pixel data beyond headers and never panics; tests
   feed every truncated prefix of each fixture.
 - SVG sizes with non-pixel CSS units (`%`, `em`, `pt`) are ignored and fall
-  back to `viewBox`; fractional pixel sizes are rounded to the nearest whole
-  number.
+  back to `viewBox`; if no usable `viewBox` remains, parsing returns `Invalid`.
+  Fractional pixel sizes are rounded to the nearest whole number, and unitless
+  or `px` values are the only accepted forms. XML declarations, BOMs, leading
+  whitespace and mixed-case tag/attribute names are tolerated.
 - ICO embedded PNG/bitmap payloads are not inspected; dimensions come from the
   directory entry.
 - GIF animation detection scans blocks after the logical screen descriptor; a

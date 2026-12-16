@@ -39,6 +39,26 @@ assert_eq!(format_clock(5400), "1:30:00");
 | `format_long(seconds) -> String` | Pluralized words: `"1 hour, 30 minutes"`, `"0 seconds"` |
 | `format_clock(seconds: i64) -> String` | Clock form: `"1:30:00"`, `"25:01:01"`, `"-1:30:00"` |
 | `DurationError` | `Empty`, `InvalidNumber`, `UnknownUnit`, `InvalidFormat` |
+| `DurationError` display | Implements `Display + Error`; messages include the bad input or unit |
+
+## Errors
+
+`parse` returns a typed `DurationError` and never panics:
+
+- `Empty` — input is empty or only whitespace.
+- `InvalidNumber(String)` — malformed number (for example `1.2.3h`) or numeric overflow.
+- `UnknownUnit(String)` — unit word is not in the table above (the lowercased word is kept).
+- `InvalidFormat(String)` — bare numbers, a missing unit, a trailing/leading
+  `and`, an out-of-range clock field, or other malformed input.
+
+```rust
+use chronic_duration::{parse, DurationError};
+
+assert_eq!(parse("  "), Err(DurationError::Empty));
+assert!(matches!(parse("5"), Err(DurationError::InvalidFormat(_))));
+assert_eq!(parse("5 parsecs"), Err(DurationError::UnknownUnit("parsecs".into())));
+assert!(matches!(parse("1.2.3h"), Err(DurationError::InvalidNumber(_))));
+```
 
 ## Behaviour notes
 
@@ -52,21 +72,32 @@ assert_eq!(format_clock(5400), "1:30:00");
 - Clock forms: `H:MM:SS` (minutes and seconds 0..=59) and `MM:SS` (`1:30` is
   90 seconds). Clock components must be ASCII digits.
 - `format_short` and `format_long` round to the nearest millisecond, print
-  days/hours/minutes/seconds only (weeks and years are absorbed into days), and
-  omit zero components. Fractional seconds drop trailing zeros (`0.5s`,
-  `1.25 seconds`). Zero is `"0s"` / `"0 seconds"`.
+  days/hours/minutes/seconds only (weeks, months and years are absorbed into
+  days), and omit zero components. Fractional seconds drop trailing zeros
+  (`0.5s`, `1.25 seconds`). Zero is `"0s"` / `"0 seconds"`. Rounding can carry
+  into the next unit: `59.9996` formats as `"1m"` / `"1 minute"`.
 - `format_clock` takes whole seconds; hours are unbounded and minutes/seconds
-  are zero-padded to two digits.
+  are zero-padded to two digits. Negative values keep a single leading `-`
+  (`format_clock(-59)` is `"-0:00:59"`).
 - Non-finite inputs to the formatters return the float's string form
-  (`"NaN"`, `"inf"`) instead of panicking.
+  (`"NaN"`, `"inf"`, `"-inf"`) instead of panicking. `parse` rejects totals
+  that become non-finite.
+- `parse` accepts a leading `+` or `-` (and whitespace after it), normalizes
+  negative zero to positive zero, and treats a decimal with no digits after
+  the dot (`1.h`) as a whole number.
 
 ## Limits
 
-- No months/years/weeks in formatted output.
+- Formatted output only uses days, hours, minutes and seconds. Weeks, months
+  and years are never printed; a parsed `1mo` (30 days) displays as `"30d"`.
 - Bare numbers without a unit are rejected (`"5"` is an error); use `"5s"`.
-- `format_short`/`format_long` treat a month as 30 days and a year as 365 days
-  when parsing, and as 30/365 days when converting back through days.
-- Colon forms do not accept decimals.
+- `parse` maps `mo` to 30 days and `y` to 365 days. These are fixed lengths,
+  not calendar months or years, and formatting back only goes through days.
+- Colon forms accept only ASCII digits and whole seconds; decimals and signs
+  in individual components are rejected. Very large clock components can
+  overflow the parsed `u64` and return `InvalidNumber`.
+- Values are rounded to the nearest millisecond before formatting, so inputs
+  within half a millisecond of zero format as zero (even when negative).
 
 ## Tests
 

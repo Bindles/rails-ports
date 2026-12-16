@@ -59,10 +59,14 @@ fn main() {
   `>= alphabet length` are skipped, so characters stay uniform for alphabets
   that are not a power of two.
 - **Alphabet indexing.** The alphabet is indexed by Unicode scalar value
-  (`chars().nth(index)` order), so multi-byte characters are never split.
+  (`chars().nth(index)` order), so multi-byte characters are never split. For
+  ASCII alphabets (including `DEFAULT_ALPHABET`), lookup indexes the alphabet
+  bytes directly and does not allocate a temporary `Vec<char>`; non-ASCII
+  alphabets build a character vector once per call.
 - **`format_custom`.** Stops as soon as `size` characters are produced and
-  ignores remaining bytes. If the bytes run out first it returns
-  `Err(NanoidError::NotEnoughRandomBytes)`.
+  ignores remaining bytes. Bytes whose masked index is `>= alphabet length` are
+  rejected and skipped; if the usable bytes run out before `size` characters,
+  it returns `Err(NanoidError::NotEnoughRandomBytes)`.
 - **`nanoid_custom`.** Checks the alphabet, then draws 32-byte batches from the
   operating system RNG (`getrandom`) until the id is complete. Alphabets up to
   64 characters have an acceptance rate of at least 50% per byte; a
@@ -104,9 +108,11 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/nanoid cargo test -p nanoid --all-features --locked --offline
 ```
 
-The suite covers the sampling mask, power-of-two boundaries, rejection of
-out-of-range indices, deterministic byte vectors, Unicode alphabets, zero size,
-empty alphabet, generated id lengths and membership, and error display.
+The suite covers the sampling mask, power-of-two boundaries, rejection runs
+and byte exhaustion, early stop after `size` bytes, zero-size precedence,
+deterministic byte vectors, Unicode alphabets, ASCII fast-path length and
+membership, alphabets longer than 256 characters, generated id lengths and
+membership, and error display.
 
 ## License
 

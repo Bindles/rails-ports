@@ -13,7 +13,10 @@ lookup tables, borrowed tokens and direct slicing. The second pass covered
 `pyphen`, `inflect` and `tabulate`: bitmask cron search with month/year jumps,
 `O(1)` slab-backed LRU/MRU updates, set-based allow-lists, precomputed routes,
 and fewer allocations. Redundant closures were removed across the workspace;
-see [`TASKS.md`](TASKS.md) for measured notes.
+see [`TASKS.md`](TASKS.md) for measured notes. A full testing and documentation
+pass then reviewed all 39 crates, fixed edge-case defects, added regression
+tests, and expanded every README with complete API, behaviour, error and limit
+details; see the shared [`../docs/POLISH_CHECKLIST.md`](../docs/POLISH_CHECKLIST.md).
 
 **Publication:** site guides, how-and-why posts and source archives exist
 for all 39 crates. On GitHub, all 39 standalone Python repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `num2words`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `shortuuid`, `slugify`, `tabulate`, `tenacity`, `titlecase`, `transitions`, `werkzeug`) are live. Every Python crate documents every public
@@ -146,6 +149,7 @@ python-ports/
   AGENTS.md              rules for card agents
   TASKS.md               board, card briefs, delivery log, backlog
   docs/CONTRACTS.md      required public API and pinned behaviour per crate
+  ../docs/POLISH_CHECKLIST.md  shared full testing, polish and documentation checklist
   crates/<name>/         one crate per Python package (+ src, tests, README)
   examples/axum-pystack/ example Axum service
 ```

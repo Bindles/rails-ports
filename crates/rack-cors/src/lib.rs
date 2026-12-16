@@ -22,9 +22,9 @@
 /// One resource rule: a path pattern and its CORS settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
-    /// Exact path or path prefix ending in `*`.
+    /// Exact path, `*` to match every path, or a prefix ending in `*`.
     pub path: String,
-    /// Allowed origins; `*` matches any origin.
+    /// Allowed origins; `*` matches any origin. Named origins compare exactly.
     pub origins: Vec<String>,
     /// Allowed HTTP methods, stored in uppercase.
     pub methods: Vec<String>,
@@ -39,7 +39,7 @@ pub struct Resource {
 }
 
 impl Resource {
-    /// New rule for an exact path or a prefix ending in `/*`.
+    /// New rule for an exact path or a pattern ending in `*`.
     /// Defaults to GET, HEAD and POST with no allowed origins.
     pub fn new(path: &str) -> Self {
         Self {
@@ -53,7 +53,7 @@ impl Resource {
         }
     }
 
-    /// Allow one exact origin.
+    /// Allow one exact origin. Origin comparison is case-sensitive.
     pub fn origin(mut self, origin: &str) -> Self {
         self.origins.push(origin.to_string());
         self
@@ -65,13 +65,17 @@ impl Resource {
         self
     }
 
-    /// Add one allowed HTTP method, normalised to uppercase.
+    /// Append one allowed HTTP method, normalised to uppercase.
+    ///
+    /// The default methods stay in the list; use `methods` to add several.
     pub fn method(mut self, method: &str) -> Self {
         self.methods.push(method.to_ascii_uppercase());
         self
     }
 
-    /// Add several allowed HTTP methods, normalised to uppercase.
+    /// Append several allowed HTTP methods, normalised to uppercase.
+    ///
+    /// Existing and default methods stay in the list in insertion order.
     pub fn methods(mut self, methods: &[&str]) -> Self {
         for method in methods {
             self.methods.push(method.to_ascii_uppercase());
@@ -220,7 +224,11 @@ impl CorsPolicy {
     }
 
     /// Evaluate a request and return the CORS headers to add.
+    ///
     /// Rejects missing origins, unmatched paths, disallowed methods and headers.
+    /// The first matching resource wins. Every `OPTIONS` request is evaluated
+    /// as a preflight and requires `preflight_method`; other methods are simple
+    /// requests and only check the origin against the matching resource.
     pub fn evaluate(&self, request: &CorsRequest) -> Result<CorsResponse, CorsError> {
         let origin = request
             .origin

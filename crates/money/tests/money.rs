@@ -1034,3 +1034,39 @@ fn serde_rejects_unknown_currency_and_bad_shape() {
     ])
     .is_ok());
 }
+
+#[test]
+fn parse_rounding_overflow_is_an_error_not_a_panic() {
+    let huge = "170141183460469231731687303715884105727";
+    for text in [
+        format!("{huge}.5"),
+        format!("{huge}.4"),
+        format!("-{huge}.5"),
+    ] {
+        assert_eq!(
+            Money::parse(&text, Currency::JPY),
+            Err(MoneyError::InvalidAmount),
+            "text: {text}"
+        );
+    }
+    assert_eq!(
+        Money::parse(&format!("{huge}.5"), Currency::USD),
+        Err(MoneyError::InvalidAmount)
+    );
+}
+
+#[test]
+fn formatting_and_division_handle_extreme_amounts() {
+    let min = Money::new(i64::MIN, Currency::USD);
+    let options = FormatOptions {
+        decimal_places: Some(usize::MAX),
+        ..FormatOptions::default()
+    };
+    let formatted = min.format_with(&options);
+    assert!(
+        formatted.starts_with("-$92,233,720,368,547,758.08"),
+        "unexpected format: {formatted}"
+    );
+    assert_eq!(min.checked_neg(), Err(MoneyError::Overflow));
+    assert_eq!(min.checked_div(-1), Err(MoneyError::Overflow));
+}

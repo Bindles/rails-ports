@@ -434,3 +434,29 @@ fn chunked_and_windowed_large_inputs_keep_exact_sizes() {
     assert_eq!(windows[0], input[..100]);
     assert_eq!(windows[1], input[1..]);
 }
+
+#[test]
+fn first_true_short_circuits_and_partition_handles_empty() {
+    use std::cell::Cell;
+
+    let calls = Cell::new(0usize);
+    let found = first_true(
+        &[1, 3, 4, 6, 8],
+        |n| {
+            calls.set(calls.get() + 1);
+            n % 2 == 0
+        },
+        None,
+    );
+    assert_eq!(found, Some(4));
+    assert_eq!(calls.get(), 3, "predicate must stop at the first match");
+
+    let empty: [i32; 0] = [];
+    assert_eq!(partition(&empty, |n| *n > 0), (vec![], vec![]));
+    assert_eq!(pairwise(&[1, 2]), vec![(1, 2)]);
+    assert_eq!(take(&[1, 2, 3], 0), Vec::<i32>::new());
+    assert_eq!(drop_n(&[1, 2, 3], 0), vec![1, 2, 3]);
+    assert!(roundrobin::<i32>(&[]).is_empty());
+    assert!(flatten::<i32>(&[]).is_empty());
+    assert_eq!(sliding_sum(&[4, 2, 7, 1], 2), vec![6, 9, 8]);
+}

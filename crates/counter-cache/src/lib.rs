@@ -113,8 +113,19 @@ impl CounterCache {
     }
 
     /// Register one counter column config.
+    ///
+    /// A config replaces any earlier config for the same column, so each
+    /// counter column has exactly one active condition.
     pub fn add_config(&mut self, config: CounterConfig) {
-        self.configs.push(config);
+        if let Some(existing) = self
+            .configs
+            .iter_mut()
+            .find(|entry| entry.column == config.column)
+        {
+            *existing = config;
+        } else {
+            self.configs.push(config);
+        }
     }
 
     /// Increment `column` for `parent_id` and return the new count.
@@ -177,8 +188,14 @@ impl CounterCache {
 
     /// Apply one added or removed child to every matching counter config.
     /// Returns the counter columns that changed.
+    ///
+    /// The update is atomic: when removing a record would make any matching
+    /// counter negative, it returns [`CounterError::Underflow`] and leaves all
+    /// matching counters unchanged. Each matching column changes once.
     pub fn apply(&mut self, record: &Record, added: bool) -> Result<Vec<String>, CounterError> {
         let parent_id = record.parent_id.ok_or(CounterError::MissingParent)?;
+        // `add_config` keeps exactly one config per column, so columns are
+        // unique without a second deduplication pass here.
         let columns: Vec<String> = self
             .configs
             .iter()
@@ -189,6 +206,13 @@ impl CounterCache {
             return Err(CounterError::UnknownColumn(
                 "no counter config matches the record".to_string(),
             ));
+        }
+        if !added {
+            for column in &columns {
+                if self.count(column, parent_id) <= 0 {
+                    return Err(CounterError::Underflow);
+                }
+            }
         }
         for column in &columns {
             if added {

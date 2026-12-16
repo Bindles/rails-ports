@@ -104,6 +104,24 @@ fn parse_date_rejects_impossible_calendar_dates() {
 }
 
 #[test]
+fn date_isoformat_extreme_years_and_offset_seconds() {
+    let old = NaiveDate::from_ymd_opt(-1, 12, 31).unwrap();
+    assert_eq!(date_isoformat(&old), "-1-12-31");
+    let far = date(10000, 1, 1);
+    assert_eq!(date_isoformat(&far), "10000-01-01");
+    // Years outside 0000..=9999 are not accepted by the four-digit parser.
+    assert_parser_error(parse_date("-1-12-31"));
+
+    // Formatting writes only hours and minutes for offsets with seconds.
+    let offset = FixedOffset::east_opt(3_661).unwrap();
+    let stamp = offset
+        .with_ymd_and_hms(2024, 1, 31, 9, 30, 0)
+        .single()
+        .unwrap();
+    assert_eq!(datetime_isoformat(&stamp), "2024-01-31T09:30:00+01:01");
+}
+
+#[test]
 fn parse_time_extended_forms() {
     assert_eq!(parse_time("12:30:45").unwrap(), time(12, 30, 45, 0));
     assert_eq!(parse_time("12:30").unwrap(), time(12, 30, 0, 0));

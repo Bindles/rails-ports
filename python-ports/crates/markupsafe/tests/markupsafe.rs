@@ -189,3 +189,30 @@ fn escape_handles_mixed_specials_in_any_order() {
     assert_eq!(escape("<<>>").as_str(), "&lt;&lt;&gt;&gt;");
     assert_eq!(escape("&;&<").as_str(), "&amp;;&amp;&lt;");
 }
+
+#[test]
+fn repeated_escaped_appends_and_large_join_match_expected_output() {
+    let mut page = Markup::new("");
+    for index in 0..100 {
+        page.push_str("<tag id=\"x\">");
+        if index % 2 == 0 {
+            page.push_markup(&Markup::new("&amp;"));
+        }
+    }
+    let mut expected_only_tags = String::new();
+    for index in 0..100 {
+        expected_only_tags.push_str("&lt;tag id=&#34;x&#34;&gt;");
+        if index % 2 == 0 {
+            expected_only_tags.push_str("&amp;");
+        }
+    }
+    assert_eq!(page.as_str(), expected_only_tags);
+
+    let items: Vec<Markup> = (0..64).map(|i| Markup::escape(&format!("<{i}>"))).collect();
+    let joined = Markup::join(&items, &Markup::new(" & "));
+    assert_eq!(joined.as_str().matches(" & ").count(), 63);
+    assert!(!joined.as_str().contains("&amp;"));
+    assert!(joined.as_str().starts_with("&lt;0&gt;"));
+    assert!(joined.as_str().ends_with("&lt;63&gt;"));
+    assert_eq!(joined.len(), joined.as_str().len());
+}

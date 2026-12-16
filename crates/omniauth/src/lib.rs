@@ -66,18 +66,24 @@ impl AuthHash {
     }
 
     /// Add one profile info field and return the hash for chaining.
+    ///
+    /// A later call with the same key replaces the earlier value.
     pub fn with_info(mut self, key: &str, value: &str) -> Self {
         self.info.insert(key.to_string(), value.to_string());
         self
     }
 
     /// Add one credential field and return the hash for chaining.
+    ///
+    /// A later call with the same key replaces the earlier value.
     pub fn with_credential(mut self, key: &str, value: &str) -> Self {
         self.credentials.insert(key.to_string(), value.to_string());
         self
     }
 
     /// Add one extra field and return the hash for chaining.
+    ///
+    /// A later call with the same key replaces the earlier value.
     pub fn with_extra(mut self, key: &str, value: &str) -> Self {
         self.extra.insert(key.to_string(), value.to_string());
         self
@@ -183,6 +189,10 @@ impl Registry {
     }
 
     /// Add a provider and its default strategy; reject a duplicate provider name.
+    ///
+    /// When a strategy with the same name was registered first, that strategy
+    /// is kept and only the provider is added. A duplicate provider name
+    /// returns [`AuthError::AlreadyRegistered`] and leaves the registry as it was.
     pub fn register_provider(&mut self, provider: Box<dyn Provider>) -> Result<(), AuthError> {
         let name = provider.name().to_string();
         if self.providers.contains_key(&name) {
@@ -211,6 +221,12 @@ impl Registry {
     }
 
     /// Create a session with the given state and optional nonce and ask the provider for its authorize URL.
+    ///
+    /// The caller creates `state` (and optionally `nonce`) and keeps the
+    /// returned [`Session`] server-side. Use unpredictable values for `state`,
+    /// and a nonce when the provider supports one, to bind the callback to this
+    /// authorization attempt. An unknown provider name returns
+    /// [`AuthError::MissingProvider`].
     pub fn begin(
         &self,
         name: &str,
@@ -231,6 +247,14 @@ impl Registry {
     }
 
     /// Validate the callback provider, state and optional nonce, then call the provider.
+    ///
+    /// Checks run in this order: `name` must equal `session.provider`, the
+    /// `state` parameter must equal `session.state`, then a `nonce` parameter
+    /// must equal `session.nonce` when the session has one. A missing nonce
+    /// parameter fails when the session expects one; when the session has no
+    /// nonce, any callback nonce is ignored. After these checks the provider's
+    /// [`Provider::callback`] receives all parameters unchanged. A missing
+    /// provider after session validation returns [`AuthError::MissingProvider`].
     pub fn callback(
         &self,
         name: &str,

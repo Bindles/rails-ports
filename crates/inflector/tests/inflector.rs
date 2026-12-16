@@ -565,3 +565,20 @@ fn output_is_owned_and_input_untouched() {
     let owned: String = tableize("fancyCategory");
     assert_eq!(owned, "fancy_categories");
 }
+
+#[test]
+fn extra_edge_cases_are_stable() {
+    assert_eq!(camelize(""), "");
+    assert_eq!(camelize_lower(""), "");
+    assert_eq!(underscore(""), "");
+    assert_eq!(humanize(""), "");
+    assert_eq!(titleize(""), "");
+    assert_eq!(pluralize("Café"), "Cafés");
+    assert_eq!(singularize("Cafés"), "Café");
+    assert_eq!(tableize("Person"), "people");
+    assert_eq!(classify("schema.people"), "Person");
+    assert_eq!(ordinalize(i64::MAX), "9223372036854775807th");
+    assert_eq!(ordinalize(i64::MIN), "-9223372036854775808th");
+    assert_eq!(humanize("__id"), "Id");
+    assert_eq!(parameterize("!!!", ""), "");
+}

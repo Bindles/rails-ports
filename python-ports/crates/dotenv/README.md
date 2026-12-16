@@ -58,8 +58,10 @@ fn main() {
 ## Behaviour
 
 - **Lines.** `\n` and `\r\n` line endings are accepted; CRLF is normalized to
-  `\n`. Blank lines and lines whose first non-space character is `#` are
-  ignored. CRLF inside multiline quoted values becomes `\n`.
+  `\n` everywhere, including inside multiline quoted values. Blank lines and
+  lines whose first non-space character is `#` are ignored. A lone `\r` is
+  not a line separator: it stays in a quoted value and in an unquoted value
+  unless trailing whitespace trimming removes it.
 - **Export prefix.** A leading `export` followed by a space or tab is skipped;
   `export=value` defines a key named `export`, and `exportFOO=bar` defines
   `exportFOO`.
@@ -102,6 +104,22 @@ fn main() {
   (`A="x""y"` is an error); there is no implicit concatenation.
 - Lines are split with `\n` or `\r\n`; a lone `\r` is not a line separator.
 
+## Examples
+
+```rust
+use dotenv::{parse_str, parse_str_with_env, DotenvError};
+use std::collections::BTreeMap;
+
+let mut env = BTreeMap::new();
+env.insert("HOME".to_string(), "/home/dev".to_string());
+let parsed = parse_str_with_env("PATH=$HOME/bin\nEMPTY= # comment\n", &env).unwrap();
+assert_eq!(parsed["PATH"], "/home/dev/bin");
+assert_eq!(parsed["EMPTY"], "");
+
+let err = parse_str("A=${}\n").unwrap_err();
+assert!(matches!(err, DotenvError::Interpolation(_)));
+```
+
 ## Tests
 
 From the repository root:
@@ -112,10 +130,10 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/dotenv cargo test -p dotenv --all-features --locked --offline
 ```
 
-The suite covers simple pairs, comments, CRLF, `export`, quoting styles,
-escapes, multiline values, interpolation and its errors, malformed lines with
-line numbers, duplicates, and file loading (including missing files and
-invalid UTF-8).
+The suite covers simple pairs, comments, CRLF, lone carriage returns, `export`
+(lowercase only), quoting styles, escapes, multiline values, interpolation and
+its errors, empty comment forms, malformed lines with line numbers,
+duplicates, and file loading (including missing files and invalid UTF-8).
 
 ## License
 

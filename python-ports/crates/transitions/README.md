@@ -117,7 +117,9 @@ receive `&mut M`. Builders consume and return `self` for chaining.
 - **Duplicate declarations.** Calling `transition` again with the same trigger
   and source replaces the destination (last one wins). Callbacks attached to a
   trigger apply to all of its transitions; callbacks cannot be attached to a
-  single transition.
+  single transition. Repeated state or trigger registrations keep one entry,
+  so `states()`, `triggers()` and `get_triggers()` list each name once and a
+  trigger's callbacks run once per trigger call.
 - **Build validation.**
   - `EmptyState` when no state is declared, a state name is empty, or a state
     callback uses an empty name. The payload is a short description.
@@ -174,9 +176,10 @@ CARGO_TARGET_DIR=/tmp/py-target/transitions cargo test -p transitions --all-feat
 
 The suite covers state registration order, trigger order, `get_triggers`,
 callback order on success, multiple callbacks per group, `prepare`/`condition`/
-`unless`/`before` abort paths, last-declaration-wins, self transitions, error
-variants, build validation errors, a custom `StateMachineModel`, `Debug`
-output and crate doctests.
+`unless`/`before` abort paths, last-declaration-wins and duplicate transition
+registration, self transitions, error variants, build validation errors
+including empty callback names, a custom `StateMachineModel`, `Debug` output
+and crate doctests.
 
 ## License
 

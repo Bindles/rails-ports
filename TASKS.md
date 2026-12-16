@@ -18,6 +18,37 @@ This file is the workload. It has two layers:
 
 ## Delivery log
 
+- **Full testing and polish pass (2026-12-16)** — every one of the 100 workspace
+  ports (61 Rails crates and 39 Python crates) was tested, reviewed and
+  polished in 12 parallel ownership groups, with both Axum example apps covered
+  by the workspace suites. Dozens of edge-case defects were fixed with
+  regression tests, including: checked money rounding and duration overflow;
+  `marcel` XML/SVG BOM and whitespace sniffing; permission-policy and CSP token
+  sanitising; icalendar/vCard control-character sanitising; `mail` invalid
+  media-type fallback; `request-store` header validation; strict `data-uri`
+  base64 padding; settings non-Unicode environment entries; checked
+  `paper-trail` ids; `wizard` visit tracking; single-pass view-component
+  placeholders; namespaced impressionist unique views; carrierwave/doorkeeper
+  validation; atomic counter-cache updates and config replacement; VCR header
+  filtering of existing interactions; and useragent version/rule parsing. On
+  the Python side: `bleach` numeric-entity protocol bypass, strict RFC 2822
+  years in `feedparser`, `dateutil` nanosecond truncation and comma fractional
+  seconds, configparser option trimming, base58 alphabet bounds, humanize
+  large finite year formatting, isodate year formatting, strict base64url trailing bits in
+  `itsdangerous` and `fernet`, `markdown` recursion cap, `requests` URL
+  whitespace validation, `jwt` decode order, and slugify truncation fixes.
+  Every crate README was expanded into full detailed documentation covering
+  install, runnable quick start, complete API reference, behaviour, errors and
+  edge cases, example snippets, divergences and limits, tests and license; all
+  177 runnable Rust README code blocks compile and run in a temporary workspace
+  harness (two pre-existing `rust,ignore` sketches in `jwt-auth` and
+  `turbo-rails` are excluded).
+  Contracts, task boards, catalog, publication docs, site, map and standalone
+  repositories were synchronized. Final local gates: Rails **1363 passed, 0
+  failed, 1 ignored** (fmt, clippy and strict rustdoc clean); Python **1135
+  passed, 0 failed** (fmt, clippy and strict rustdoc clean). Full checklist:
+  [`docs/POLISH_CHECKLIST.md`](docs/POLISH_CHECKLIST.md).
+
 - **Performance polish 2 (2026-12-16)** — second hot-path pass across 12
   crates without public API changes: `fugit` and Python `croniter` use
   bitmask fields with month jumps (`croniter` also jumps years) and bit-scan

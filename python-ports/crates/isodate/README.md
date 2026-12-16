@@ -150,8 +150,9 @@ fn main() {
   best-effort: `start/`, `/end`, a bare duration, or an empty string. Parsing
   never produces open intervals.
 - Years outside `0000..=9999` cannot be parsed (four digits only), although
-  `chrono::NaiveDate` can hold them; formatting prints their full year number.
-  A parsed interval endpoint can therefore land after year 9999 (for example
+  `chrono::NaiveDate` can hold them; formatting prints their full signed year
+  number with no extra padding (`-1-12-31`, `10000-01-01`). A parsed interval
+  endpoint can therefore land after year 9999 (for example
   `9999-12-31T23:59:59Z/PT1H`) and format as `10000-01-01T00:59:59+00:00`.
 - `parse_datetime` accepts fractional seconds up to 9 digits (nanoseconds);
   digits beyond that are rejected rather than rounded.
@@ -178,8 +179,9 @@ CARGO_TARGET_DIR=/tmp/py-target/isodate cargo test -p isodate --all-features --l
 
 The suite covers every accepted date/time/datetime/duration form, all offset
 shapes, fractional seconds and durations, negative durations, all interval
-shapes, calendar month-end clamping, overflow, invalid inputs and round trips,
-plus the crate-level doctests.
+shapes, calendar month-end clamping, overflow, invalid inputs, extreme
+formatted years, offsets with non-zero second parts and round trips, plus the
+crate-level doctests.
 
 ## License
 

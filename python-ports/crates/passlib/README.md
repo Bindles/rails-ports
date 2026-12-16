@@ -70,7 +70,9 @@ fn main() {
   for value 62, `/` for 63, and rejects `=`, URL-safe `-`/`_`, whitespace and
   any other character with `MalformedHash`.
 - **PBKDF2.** Standard PBKDF2-HMAC (RFC 8018) with SHA-256 or SHA-512. The
-  derived key is 32 bytes for SHA-256 and 64 bytes for SHA-512.
+  derived key is 32 bytes for SHA-256 and 64 bytes for SHA-512. The keyed HMAC
+  state is initialized once per block and cloned per iteration, avoiding
+  per-round temporary allocations in the hot loop.
 - **Rounds.** Stored in decimal, valid range `1000..=99_999_999`. A
   syntactically valid number outside the range gives `InvalidRounds(value)`;
   a non-decimal value or a negative/signed number gives `MalformedHash`.
@@ -117,8 +119,9 @@ $pbkdf2-sha512$1000$c2FsdA$r.bFUweFtsxrHGRTOEcxvV7kMu5Un9QvtmlXea2KHFv1neacSPd07
   and arbitrary external handlers; this port supports neither.
 - Decimal round counts above `u32::MAX` saturate to `InvalidRounds(u32::MAX)`
   because the error variant stores a `u32`.
-- The upper round bound (99,999,999) is validated but not exercised in tests
-  because computing such a hash is intentionally slow.
+- The upper round bound (99,999,999) is validated without hashing by
+  `needs_update`; hashing at that round count is intentionally not exercised
+  because it is very slow.
 
 ## Tests
 
@@ -133,8 +136,9 @@ CARGO_TARGET_DIR=/tmp/py-target/passlib cargo test -p passlib --all-features --l
 The suite covers fixed deterministic vectors for both algorithms computed
 independently with Python `hashlib.pbkdf2_hmac`, ab64 `.`/`/`/`+` handling,
 empty and Unicode passwords, default format and random salts, rounds and salt
-bounds, malformed and tampered hashes, `identify`, `needs_update`, and
-`verify_and_update` including rehash decisions.
+bounds (including the upper round bound through `needs_update`), malformed and
+tampered hashes, `identify`, `needs_update`, and `verify_and_update` including
+rehash decisions.
 
 ## License
 

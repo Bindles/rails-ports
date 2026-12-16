@@ -612,3 +612,27 @@ fn builder_is_reusable_and_cloneable() {
         .render("| A |\n| --- |\n| 1 |")
         .contains("<table>"));
 }
+
+#[test]
+fn deep_blockquotes_are_bounded_without_stack_overflow() {
+    let input = format!("{}x", ">".repeat(5000));
+    let html = to_html(&input);
+    assert!(html.contains('x'));
+    assert!(html.starts_with("<blockquote>\n"));
+    assert_eq!(html.matches("<blockquote>").count(), 64);
+    assert!(html.contains("&gt;"));
+}
+
+#[test]
+fn deep_inline_links_and_emphasis_are_bounded_without_stack_overflow() {
+    let depth = 200;
+    let links = format!("{}x{}", "[".repeat(depth), "](u)".repeat(depth));
+    let html = to_html(&links);
+    assert!(html.contains('x'));
+    assert!(html.matches("<a href=\"u\">").count() <= 64);
+
+    let emphasis = format!("{}x{}", "*".repeat(5000), "*".repeat(5000));
+    let html = to_html(&emphasis);
+    assert!(html.contains('x'));
+    assert!(html.len() > 5000);
+}

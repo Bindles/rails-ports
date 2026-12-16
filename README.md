@@ -12,7 +12,11 @@ backlog cards (7 crates), Wave 7 (4 cards: 4 crates) and the top 20 Rails gems
 wave (20 crates) are done: 61 crates in this workspace, an Axum example app,
 and a backlog of more gems for the next boards. Two performance and redundancy
 polish passes optimized hot paths and reduced temporary allocations across both
-workspaces without changing public contracts; see the delivery log in
+workspaces without changing public contracts. A full testing, polish and
+documentation pass then reviewed all 100 workspace ports, fixed edge-case
+defects, added regression tests, and expanded every README with complete API,
+behaviour, error and limit details; see
+[`docs/POLISH_CHECKLIST.md`](docs/POLISH_CHECKLIST.md) and the delivery log in
 [`TASKS.md`](TASKS.md). Workspace CI runs fmt, clippy
 (`-D warnings`) and `cargo test --workspace --all-features --locked`. See
 [`TASKS.md`](TASKS.md) for the board, estimates, wave plan, delivery log and
@@ -145,6 +149,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 crates/<crate>/          one port per crate: src/, tests/, README.md, Cargo.toml
 examples/axum-gemstack/  Axum integration example (README.md, src/, tests/)
 docs/CONTRACTS.md        public API contract of every crate on the board
+docs/POLISH_CHECKLIST.md full testing, polish and documentation checklist for all 100 ports
 docs/PUBLICATION.md      publication map and site links
 TASKS.md                 the board (35 cards: 24 wave cards + W5 + 6 Wave 6 cards + 4 Wave 7 cards, plus the top 20 wave) and backlog
 AGENTS.md                card rules for agents

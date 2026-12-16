@@ -866,3 +866,53 @@ fn headers_cloned_into_leaf_part() {
     assert_eq!(part.content_transfer_encoding.as_deref(), Some("8bit"));
     assert_eq!(part.text().as_deref(), Some("hello"));
 }
+
+#[test]
+fn duplicate_headers_empty_continuations_and_invalid_media_types() {
+    let raw = b"X-Tag: one\r\nX-Tag: two\r\nSubject: folded\r\n \r\n\tline\r\n\r\nbody";
+    let message = Message::parse(raw).unwrap();
+    assert_eq!(message.headers().all("x-tag"), vec!["one", "two"]);
+    assert_eq!(message.headers().len(), 3);
+    assert_eq!(message.subject().as_deref(), Some("folded line"));
+    assert_eq!(message.text_body().as_deref(), Some("body"));
+
+    for value in [
+        "Content-Type: text/plain/extra; charset=utf-8",
+        "Content-Type: text/; charset=utf-8",
+        "Content-Type: /plain; charset=utf-8",
+        "Content-Type: text/pl\u{1}ain; charset=utf-8",
+    ] {
+        let raw = build(&[value], b"body");
+        let message = Message::parse(&raw).unwrap();
+        assert_eq!(message.parts()[0].content_type, "text/plain", "{value}");
+        assert_eq!(message.parts()[0].charset.as_deref(), Some("utf-8"));
+        assert_eq!(message.text_body().as_deref(), Some("body"));
+    }
+}
+
+#[test]
+fn quoted_address_names_malformed_encoded_words_and_qp_passthrough() {
+    let parsed = parse_addresses(
+        "\"Doe, \\\"John\\\"\" (comment) <john@example.com>, Team: (x) a@x.com; b@y.com",
+    );
+    assert_eq!(parsed.len(), 3);
+    assert_eq!(parsed[0].name.as_deref(), Some("Doe, \"John\""));
+    assert_eq!(parsed[0].address, "john@example.com");
+    assert_eq!(parsed[1].address, "a@x.com");
+    assert_eq!(parsed[2].address, "b@y.com");
+
+    assert_eq!(
+        decode_encoded_words("=?UTF-8?B?%%%?= ok"),
+        "=?UTF-8?B?%%%?= ok"
+    );
+    assert_eq!(decode_encoded_words("=?UTF-8?Z?abc?="), "=?UTF-8?Z?abc?=");
+
+    let raw = build(
+        &["Content-Transfer-Encoding: quoted-printable"],
+        b"a=ZZb=\r\nc=41",
+    );
+    assert_eq!(
+        Message::parse(&raw).unwrap().text_body().as_deref(),
+        Some("a=ZZbcA")
+    );
+}

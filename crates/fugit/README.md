@@ -49,7 +49,7 @@ assert!(daily.matches(Utc.with_ymd_and_hms(2026, 12, 21, 9, 0, 0).unwrap()));
 | `Cron::next_times(after, n)` | Up to `n` matching instants after `after` |
 | `Cron::previous_time(before)` | Last matching instant strictly before `before` (UTC) |
 | `Cron::matches(at)` | Whether `at` falls on a matching second/minute/hour/date |
-| `Duration::parse(&str)` | Parse `1h30m`, `1.5h`, `2 days 3 hours`, `1mo`, `1y`, ... |
+| `Duration::parse(&str)` | Parse `1h30m`, `1.5h`, `2 days 3 hours`, `1mo`, `1y`, ...; rejects empty, signed, malformed and overflow values |
 | `Duration::seconds()` | Duration in seconds as `f64` |
 | `Duration: Display` | Compact canonical form (`90m` -> `1h30m`, `400d` -> `1y1mo5d`) |
 | `EtOrbi::parse(&str) -> Result<Cron, FugitError>` | Natural-language phrases listed below |
@@ -138,6 +138,35 @@ the input.
 - No seconds-level subsecond schedules: cron ticks happen on whole seconds;
   subsecond components of `after`/`before` are handled for strict ordering and
   ignored by `matches`.
+- `Duration::parse` rejects non-finite totals: a large finite number
+  multiplied by a unit (for example `1` followed by 308 zeros and `y`) or
+  finite segments that sum to infinity return `InvalidDuration`. A duration
+  cannot be negative or signed.
+- `EtOrbi` normalizes runs of whitespace and ASCII case before matching; only
+  the exact phrases in the table above are accepted, with no extra words or
+  trailing text.
+
+## Errors
+
+`FugitError` implements `Display + Error` with the raw input preserved in the
+message:
+
+```rust
+use fugit::{Duration, EtOrbi, FugitError};
+
+assert!(matches!(Duration::parse("1x"), Err(FugitError::InvalidDuration { .. })));
+assert!(matches!(EtOrbi::parse("sometimes"), Err(FugitError::InvalidNaturalLanguage { .. })));
+let cron_err = fugit::Cron::parse("not a cron").unwrap_err();
+assert!(matches!(cron_err, FugitError::InvalidCron(_) | FugitError::InvalidField { .. }));
+```
+
+- `InvalidCron(String)` — wrong field count, empty expression, unknown macro.
+- `InvalidField { field, value, reason }` — one cron field is malformed, out of
+  range, or uses `?` outside day fields.
+- `InvalidDuration { input, reason }` — bad number/unit, signed value, or
+  non-finite total.
+- `InvalidNaturalLanguage { input, reason }` — phrase outside the supported
+  EtOrbi subset or an invalid time/ordinal/count.
 
 ## Tests
 

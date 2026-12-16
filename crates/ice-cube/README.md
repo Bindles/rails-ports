@@ -65,12 +65,15 @@ assert_eq!(
 | `Rule::hour_of_day(h)` / `minute_of_hour(m)` / `second_of_minute(s)` | Expand times on date frequencies; limit instants on sub-daily frequencies |
 | `Rule::count(n)` / `Rule::until(at)` | Limits; count is consumed from `start`, until is inclusive |
 | `Rule::to_rrule()` | Serialize to a canonical RRULE line |
+| `Rule::frequency()` / `Rule::interval_value()` | Read the frequency and period interval. |
 | `Schedule::new(start)`, `.rule(rule)?`, `.add_rule(rule)?`, `.add_exception(at)` | Build a schedule (rules are normalized and validated) |
+| `Schedule::start()` / `rules()` / `exceptions()` | Inspect the start instant, validated rules and sorted unique exceptions. |
 | `Schedule::from_rrule_line(line, start)?`, `.to_rrule_line()` | Parse / serialize RRULE (Some only for exactly one rule) |
 | `next_occurrence(after)` / `previous_occurrence(before)` | Strictly after / before; never before `start` |
 | `occurrences(after, limit)` | Strictly after `after` |
 | `occurring_between(after, before)` | Inclusive on both ends |
 | `Schedule::validate()` | `Err(NoRules)` when the schedule has no rules |
+| `IceCubeError` | Typed errors: `InvalidInterval(u32)`, `InvalidDayOfMonth(i32)`, `InvalidDayOfYear(u32)`, `InvalidMonth(u32)`, `InvalidHour(u32)`, `InvalidMinute(u32)`, `InvalidSecond(u32)`, `InvalidCount(u32)`, `InvalidOrdinal(i8)`, `UnsupportedModifier { frequency, modifier }`, `NoRules`, `InvalidRrule(String)`, `UnsupportedRruleKey(String)` |
 
 ## Behaviour notes
 
@@ -80,6 +83,9 @@ assert_eq!(
   (daily, weekly on the start weekday, monthly on the start day, yearly on the
   start date) `start` itself matches; `count` includes it and
   `next_occurrence(start)` is strictly after it.
+- **Builder normalisation.** Adding a rule to a schedule sorts and removes
+  duplicate weekdays, ordinals, days, months and times before validation.
+  `Rule::to_rrule()` applies the same normalisation.
 - **Weekly** periods start on Monday. With `interval(2)` the active week is
   every second Monday-based week; days of the start's week before `start` are
   skipped.

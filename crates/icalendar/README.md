@@ -55,6 +55,9 @@ assert_eq!(parsed.events[0].summary.as_deref(), Some("Sprint planning"));
 - Parsing accepts CRLF or LF, folded lines (leading space or tab), quoted
   parameters (`TZID="Europe/Paris"`, `CN="Doe, John: Jr."`), and skips
   `VTIMEZONE`, `VJOURNAL` and any unknown component including nested lines.
+- Property names and parameter keys are normalised to uppercase and quoted
+  parameter values are unquoted. Unknown properties keep their property name,
+  parameters and raw value (escapes included).
 - `DTSTART` and `DTEND` serialize `Date` values with `VALUE=DATE`; zoned values
   carry `TZID=...`; UTC values end in `Z`; floating values have no suffix.
 - `EXDATE` accepts comma-separated values and multiple lines. On output,
@@ -82,8 +85,9 @@ assert_eq!(parsed.events[0].summary.as_deref(), Some("Sprint planning"));
   rather than interpreted.
 - Single-valued properties keep the first occurrence; duplicate lines are
   ignored. Multiple `VCALENDAR` roots keep the first calendar.
-- Control characters in user-supplied raw property values/names/params are
-  replaced with spaces on output so one value cannot inject another line.
+- All control characters in user-supplied raw property names, parameter
+  names/values and raw values are replaced with spaces on output, so one value
+  cannot inject another line or embed control bytes.
 
 ## Tests
 

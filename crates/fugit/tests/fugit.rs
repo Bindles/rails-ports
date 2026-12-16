@@ -1090,3 +1090,21 @@ fn month_skip_complex_rules_and_subseconds() {
         Some(utc(2026, 12, 15, 10, 29, 0))
     );
 }
+
+#[test]
+fn duration_non_finite_totals_are_rejected() {
+    // A finite number multiplied by a unit can overflow f64; parsing must
+    // reject it instead of returning a non-finite Duration.
+    let huge = format!("1{}y", "0".repeat(308));
+    assert!(matches!(
+        Duration::parse(&huge),
+        Err(FugitError::InvalidDuration { .. })
+    ));
+
+    // Two finite segments can also sum to infinity.
+    let repeated = format!("1{}s 1{}s", "0".repeat(308), "0".repeat(308));
+    assert!(matches!(
+        Duration::parse(&repeated),
+        Err(FugitError::InvalidDuration { .. })
+    ));
+}

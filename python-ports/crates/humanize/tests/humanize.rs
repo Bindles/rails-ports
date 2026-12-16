@@ -192,6 +192,17 @@ fn naturalsize_byte_rounding() {
 }
 
 #[test]
+fn naturalsize_rounding_ties_and_values_above_largest_unit() {
+    // One decimal place uses round-half-to-even on exact binary ties.
+    assert_eq!(naturalsize(1_250.0, false), "1.2 kB");
+    assert_eq!(naturalsize(1_350.0, false), "1.4 kB");
+    assert_eq!(naturalsize(1_250.0 * 1024.0, true), "1.2 MiB");
+    // Values above YB / YiB keep the largest unit and grow numerically.
+    assert_eq!(naturalsize(1.0e30, false), "1000000.0 YB");
+    assert_eq!(naturalsize(1.0e30, true), "827180.6 YiB");
+}
+
+#[test]
 fn naturalsize_non_finite_inputs_do_not_panic() {
     assert_eq!(naturalsize(f64::NAN, false), "NaN Bytes");
     assert_eq!(naturalsize(f64::INFINITY, false), "inf Bytes");
@@ -278,6 +289,23 @@ fn naturaldelta_non_finite_inputs_do_not_panic() {
     assert_eq!(naturaldelta(f64::NAN), "0 seconds");
     assert_eq!(naturaldelta(f64::INFINITY), "0 seconds");
     assert_eq!(naturaldelta(f64::NEG_INFINITY), "0 seconds");
+}
+
+#[test]
+fn naturaldelta_large_finite_values_do_not_saturate() {
+    // Above the u64 year count, print the rounded floating-point count.
+    assert_eq!(
+        naturaldelta(31_536_000.0 * 2e19),
+        "20000000000000000000 years"
+    );
+    assert_eq!(
+        naturaldelta(1e40),
+        "317097919837645883174160525426688 years"
+    );
+    assert_eq!(
+        naturaldelta(f64::MAX),
+        format!("{:.0} years", (f64::MAX / 31_536_000.0).round())
+    );
 }
 
 #[test]

@@ -57,6 +57,8 @@
 //! - Malformed tokens (wrong segment count, an empty header or claims segment,
 //!   invalid or padded base64url, non-canonical base64url, invalid header JSON)
 //!   give [`JwtError::InvalidToken`].
+//! - A header `typ` or `kid` value that is not a string gives
+//!   [`JwtError::InvalidToken`]; this check runs before algorithm selection.
 //! - A header without a string `alg`, with an unknown algorithm or `"none"`,
 //!   or with an algorithm not in the caller's allow-list gives
 //!   [`JwtError::InvalidAlgorithm`]. The header and the algorithm allow-list
@@ -404,6 +406,11 @@ pub fn decode_at(
         serde_json::from_slice(&header_bytes).map_err(|_| JwtError::InvalidToken)?;
     let header_object = header_value.as_object().ok_or(JwtError::InvalidToken)?;
 
+    // Header type checks run before algorithm selection, as documented in the
+    // decode order: a malformed `typ` or `kid` is always `InvalidToken`.
+    let typ = optional_header_string(header_object, "typ")?;
+    let kid = optional_header_string(header_object, "kid")?;
+
     let algorithm = header_object
         .get("alg")
         .and_then(Value::as_str)
@@ -413,8 +420,6 @@ pub fn decode_at(
         return Err(JwtError::InvalidAlgorithm);
     }
 
-    let typ = optional_header_string(header_object, "typ")?;
-    let kid = optional_header_string(header_object, "kid")?;
     let mut extra = BTreeMap::new();
     for (name, value) in header_object {
         if name == "alg" || name == "typ" || name == "kid" {

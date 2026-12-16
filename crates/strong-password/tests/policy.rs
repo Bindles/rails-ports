@@ -371,6 +371,34 @@ fn error_display_and_error_trait() {
 }
 
 #[test]
+fn empty_password_reports_every_default_failure_in_order() {
+    let errors = PasswordPolicy::new().validate("").unwrap_err();
+    assert_eq!(
+        errors.errors(),
+        &[
+            PasswordError::TooShort { min: 12, actual: 0 },
+            PasswordError::MissingLowercase,
+            PasswordError::MissingUppercase,
+            PasswordError::MissingNumber,
+            PasswordError::TooFewUniqueChars { min: 6, actual: 0 },
+        ]
+    );
+}
+
+#[test]
+fn common_password_entries_are_lowercase_ascii_and_nonempty() {
+    for entry in COMMON_PASSWORDS {
+        assert!(!entry.is_empty());
+        assert_eq!(
+            *entry,
+            entry.to_ascii_lowercase(),
+            "entry is not lowercase: {entry}"
+        );
+        assert!(entry.is_ascii(), "entry is not ASCII: {entry}");
+    }
+}
+
+#[test]
 fn both_length_errors_can_be_collected_in_order() {
     let policy = permissive().min_length(10).max_length(5);
     let errors = policy.validate("abcdefg").unwrap_err();

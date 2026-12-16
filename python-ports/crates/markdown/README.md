@@ -159,6 +159,10 @@ block.
 - Python-Markdown's extension framework (`extra`, `codehilite`, `toc`,
   `attr_list`, ...) is not ported; only core syntax and pipe tables are here.
 - `Display` is not implemented for `Markdown`; call `render`.
+- Recursive nesting is capped at 64 levels for blockquotes and for inline link
+  labels and emphasis. Markers beyond that depth stay as escaped literal text
+  instead of recursing, so deeply nested untrusted input cannot overflow the
+  stack.
 
 ## Tests
 
@@ -172,7 +176,8 @@ CARGO_TARGET_DIR=/tmp/py-target/markdown cargo test -p markdown --all-features -
 
 The suite covers every pinned example plus heading, paragraph, break, inline,
 list, blockquote, code, raw HTML, table, escaping, entity and error-shape edge
-cases.
+cases. It also checks that deeply nested blockquotes and inline containers stop
+at the 64-level cap without overflowing the stack.
 
 ## License
 

@@ -220,15 +220,6 @@ fn detect_magic(b: &[u8]) -> Option<&'static str> {
             _ => None,
         };
     }
-    if b.starts_with(b"<?xml") {
-        let limit = b.len().min(1024);
-        let lower: Vec<u8> = b[..limit].to_ascii_lowercase();
-        if contains_subslice(&lower, b"<svg") {
-            return Some("image/svg+xml");
-        }
-        return Some("application/xml");
-    }
-
     text_magic(b)
 }
 
@@ -248,11 +239,11 @@ fn text_magic(b: &[u8]) -> Option<&'static str> {
     if head.starts_with(b"<!doctype html") || head.starts_with(b"<html") {
         return Some("text/html");
     }
-    if head.starts_with(b"<svg") {
+    if head.starts_with(b"<svg") || contains_subslice(&lower, b"<svg") {
         return Some("image/svg+xml");
     }
-    if contains_subslice(&lower, b"<svg") {
-        return Some("image/svg+xml");
+    if head.starts_with(b"<?xml") {
+        return Some("application/xml");
     }
     None
 }

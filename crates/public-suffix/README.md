@@ -63,7 +63,8 @@ No network access at build or run time; the list is compiled in.
 | `domain.domain()` | `Some(sld.tld)` (registrable domain), or `None` when the host is itself a public suffix. |
 | `domain.is_public_suffix()` | `domain().is_none()`. |
 | `public_suffix_of(host)` | Convenience returning the public suffix as `String`. |
-| `PublicSuffixError` | `Empty`, `InvalidLabel`, `LabelTooLong`, `DomainTooLong`, `InvalidCharacters`, `Idna`. |
+| `PublicSuffixError` | `Empty`, `InvalidLabel`, `LabelTooLong`, `DomainTooLong`, `InvalidCharacters`, `Idna` (implements `Error` and `Display`). |
+| `FromStr`, `Display`, `Clone`, `PartialEq`, `Eq`, `Hash` | `Domain` parses with `str::parse` and displays its normalized name; normalized domains compare and hash by name. |
 
 All accessors return slices of the normalized name, so
 `name == [trd "."] sld "." tld` whenever `trd` and `sld` are non-empty.
@@ -90,7 +91,42 @@ All accessors return slices of the normalized name, so
   `sld` is `""`, `domain()` is `None`, `is_public_suffix()` is true. Single
   label hosts such as `localhost` work the same way via the implicit `*` rule.
 
-## Differences from the Ruby gem
+## Errors and validation
+
+`Domain::parse` trims surrounding input, strips one trailing dot, lowercases
+ASCII labels, converts non-ASCII names with UTS #46 (`idna::domain_to_ascii`)
+and rejects invalid hosts without panicking:
+
+```rust
+use public_suffix::{Domain, PublicSuffixError};
+
+assert_eq!(Domain::parse(""), Err(PublicSuffixError::Empty));
+assert_eq!(
+    Domain::parse("a..example.com"),
+    Err(PublicSuffixError::InvalidLabel(String::new()))
+);
+assert_eq!(
+    Domain::parse("-bad.com"),
+    Err(PublicSuffixError::InvalidLabel("-bad".to_string()))
+);
+assert_eq!(
+    Domain::parse("a_b.com"),
+    Err(PublicSuffixError::InvalidCharacters)
+);
+assert!(matches!(
+    Domain::parse(&format!("{}.com", "a".repeat(64))),
+    Err(PublicSuffixError::LabelTooLong)
+));
+assert!(matches!(
+    Domain::parse(&"a".repeat(254)),
+    Err(PublicSuffixError::DomainTooLong)
+));
+```
+
+Validation rejects empty input, whitespace or control characters, IDNA
+conversion failures, names longer than 253 bytes, and labels that are empty,
+longer than 63 bytes, start or end with a hyphen, or use characters outside
+`a-z`, `0-9` and `-`.
 
 - `Domain#domain` raises for a host that is itself a public suffix; here
   `Domain::domain()` returns `Option<&str>` (`None`) and `parse` accepts it.
@@ -119,6 +155,12 @@ Mozilla Public License 2.0 (<https://mozilla.org/MPL/2.0/>).
 ```sh
 cargo test -p public-suffix --all-features --locked --offline
 ```
+
+The suite covers simple and deep domains, public-suffix hosts, wildcard and
+exception rules (`*.ck`, `www.ck`, `*.kawasaki.jp`), PRIVATE-section rules,
+the implicit `*` fallback, normalization and trailing dots, IDN and punycode
+rules, exact 63-byte label and 253-byte domain limits, invalid labels,
+characters and controls, hashing/equality and error display messages.
 
 ## License
 

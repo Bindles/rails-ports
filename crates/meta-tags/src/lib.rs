@@ -84,11 +84,16 @@ impl MetaTags {
     }
 
     /// Title joined with the site name as `Title | Site` when both are set.
+    ///
+    /// Empty title or site name values are ignored; when both are empty or
+    /// unset this returns `None`.
     pub fn full_title(&self) -> Option<String> {
         match (&self.title, &self.site_name) {
-            (Some(title), Some(site)) if !site.is_empty() => Some(format!("{title} | {site}")),
-            (Some(title), _) => Some(title.clone()),
-            (None, Some(site)) if !site.is_empty() => Some(site.clone()),
+            (Some(title), Some(site)) if !title.is_empty() && !site.is_empty() => {
+                Some(format!("{title} | {site}"))
+            }
+            (Some(title), _) if !title.is_empty() => Some(title.clone()),
+            (_, Some(site)) if !site.is_empty() => Some(site.clone()),
             _ => None,
         }
     }

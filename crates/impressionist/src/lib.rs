@@ -12,6 +12,7 @@
 //! assert_eq!(tracker.count("post:1"), 3);
 //! assert_eq!(tracker.unique_count("post:1"), 2);
 //! ```
+use std::collections::HashSet;
 
 /// One viewed impression.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,25 +68,28 @@ impl Tracker {
     }
 
     /// Unique views: user when present, else IP, else request hash, else each view.
+    ///
+    /// Identity kinds are separate namespaces: a user named `1.1.1.1` and an
+    /// anonymous view from IP `1.1.1.1` count as two unique views.
     pub fn unique_count(&self, impressionable: &str) -> usize {
-        let mut seen: Vec<String> = Vec::new();
-        for (index, item) in self
+        let mut seen: HashSet<(u8, &str)> = HashSet::new();
+        let mut anonymous = 0usize;
+        for item in self
             .impressions
             .iter()
             .filter(|item| item.impressionable == impressionable)
-            .enumerate()
         {
-            let key = item
-                .user
-                .clone()
-                .or_else(|| item.ip.clone())
-                .or_else(|| item.request_hash.clone())
-                .unwrap_or_else(|| format!("anonymous:{index}"));
-            if !seen.contains(&key) {
-                seen.push(key);
+            if let Some(user) = item.user.as_deref() {
+                seen.insert((0, user));
+            } else if let Some(ip) = item.ip.as_deref() {
+                seen.insert((1, ip));
+            } else if let Some(hash) = item.request_hash.as_deref() {
+                seen.insert((2, hash));
+            } else {
+                anonymous += 1;
             }
         }
-        seen.len()
+        seen.len() + anonymous
     }
 
     /// Count views of one record by a specific user.
@@ -99,16 +103,19 @@ impl Tracker {
     }
 
     /// Check whether a known user or IP has seen the record.
+    ///
+    /// When `user` is `Some`, only user IDs are checked and `ip` is ignored.
+    /// When `user` is `None` and `ip` is `Some`, only IP addresses are checked.
+    /// With both arguments `None`, this always returns `false`.
     pub fn has_seen(&self, impressionable: &str, user: Option<&str>, ip: Option<&str>) -> bool {
-        let matches = |item: &&Impression| item.impressionable == impressionable;
         if let Some(user) = user {
-            self.impressions
-                .iter()
-                .any(|item| matches(&item) && item.user.as_deref() == Some(user))
+            self.impressions.iter().any(|item| {
+                item.impressionable == impressionable && item.user.as_deref() == Some(user)
+            })
         } else if let Some(ip) = ip {
             self.impressions
                 .iter()
-                .any(|item| matches(&item) && item.ip.as_deref() == Some(ip))
+                .any(|item| item.impressionable == impressionable && item.ip.as_deref() == Some(ip))
         } else {
             false
         }

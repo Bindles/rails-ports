@@ -863,3 +863,22 @@ fn lru_and_mru_match_reference_order_under_mixed_operations() {
         assert_eq!(mru.len(), mru_model.len());
     }
 }
+
+#[test]
+fn rr_clear_keeps_generator_state() {
+    let mut cache = RrCache::with_seed(3, 42);
+    for key in ["a", "b", "c", "d", "e"] {
+        assert_eq!(cache.insert(key, key.len() as i32), None);
+    }
+    // Draws 1 and 2 evicted "b", then "c".
+    assert_eq!(cache.keys(), vec!["a", "d", "e"]);
+    cache.clear();
+    assert!(cache.is_empty());
+    for key in ["a", "b", "c"] {
+        assert_eq!(cache.insert(key, 0), None);
+    }
+    // The preserved state uses draw 3 (ring index 0 -> "a"), not draw 1
+    // (ring index 1 -> "b").
+    assert_eq!(cache.insert("d", 4), None);
+    assert_eq!(cache.keys(), vec!["b", "c", "d"]);
+}

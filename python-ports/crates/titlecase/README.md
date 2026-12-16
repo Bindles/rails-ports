@@ -64,7 +64,7 @@ fn main() {
 |---|---|
 | `DEFAULT_SMALL_WORDS` | Default 21-entry small-word list (including `v.` and `vs.`). |
 | `Titlecase::new()` | Builder with Python titlecase 2.4.1 defaults (`Default` also works). |
-| `.small_words(&[&str])` | Replace the small-word list. Empty list disables small-word lowercasing. |
+| `.small_words(&[&str])` | Replace the small-word list. Entries lose one trailing period, are ASCII-lowercased, empty entries are ignored and duplicates collapse. An empty list disables small-word lowercasing. |
 | `.small_first_last(bool)` | Capitalize small words at line start and end. Default `true`. |
 | `.preserve_blank_lines(bool)` | Keep empty lines instead of collapsing line breaks. Default `false`. |
 | `.normalise_space_characters(bool)` | Turn whitespace separators into ASCII spaces. Default `false`. |
@@ -76,9 +76,10 @@ fn main() {
 
 The token pipeline follows Python `titlecase` 2.4.1 in order:
 
-1. Call the callback for each raw token with `(word, all_caps)`. A non-empty
-   `Some` result is immutable: it is kept verbatim and skips later token
-   casing and the first/last edge rules. `Some("")` falls through. The
+1. Call the callback for each raw token with `(word, all_caps)`; `all_caps`
+   is true only when the whole line has no lowercase letters and false on
+   mixed-case lines. A non-empty `Some` result is immutable: it is kept
+   verbatim and skips later token casing and the first/last edge rules. `Some("")` falls through. The
    line-level subphrase pass still runs after assembly, as in Python (a
    callback-preserved `apple` after `"x: "` becomes `"X: Apple"`).
 2. All-caps initials with periods (`U.S.`, `A.B.`) stay unchanged.
@@ -190,8 +191,9 @@ CARGO_TARGET_DIR=/tmp/py-target/titlecase cargo test -p titlecase --all-features
 ```
 
 The suite covers every pinned output, all builder options, callback overrides
-and immutability, custom small-word lists, quotes and punctuation, Unicode,
-blank-line modes, whitespace normalisation, odd inputs and idempotence.
+and immutability, custom small-word list normalisation, mixed-case callback
+flags, quotes and punctuation, Unicode, mixed whitespace normalisation,
+blank-line modes, odd inputs and idempotence.
 
 ## License
 

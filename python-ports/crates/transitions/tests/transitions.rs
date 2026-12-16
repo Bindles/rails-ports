@@ -950,3 +950,40 @@ fn transitions_apply_to_all_transitions_of_a_trigger() {
     assert_eq!(model.state, "three");
     assert_eq!(log.entries(), vec!["before:one", "before:two"]);
 }
+
+#[test]
+fn empty_callback_names_and_duplicate_transitions() {
+    let empty_state_callback = Machine::<StateRecord>::builder()
+        .state("a")
+        .on_enter("", |_, _| {})
+        .build();
+    assert!(matches!(
+        empty_state_callback,
+        Err(MachineBuildError::EmptyState(_))
+    ));
+
+    let empty_trigger_callback = Machine::<StateRecord>::builder()
+        .state("a")
+        .condition("", |_, _| true)
+        .build();
+    assert!(matches!(
+        empty_trigger_callback,
+        Err(MachineBuildError::EmptyTrigger(_))
+    ));
+
+    let log = Log::default();
+    let after_log = log.clone();
+    let machine = Machine::<StateRecord>::builder()
+        .transition("go", "a", "b")
+        .transition("go", "a", "c")
+        .after("go", move |_, _| after_log.push("after"))
+        .build()
+        .unwrap();
+    assert_eq!(machine.states(), vec!["a", "b", "c"]);
+    assert_eq!(machine.triggers(), vec!["go"]);
+    let mut model = StateRecord::new("a");
+    assert_eq!(machine.get_triggers(&model), vec!["go"]);
+    assert_eq!(machine.trigger("go", &mut model, &json!({})), Ok(true));
+    assert_eq!(model.state, "c");
+    assert_eq!(log.entries(), vec!["after"]);
+}

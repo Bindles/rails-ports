@@ -6,8 +6,7 @@ Strict email address parsing and normalization for Rust.
 Shopify gem).
 
 Part of [`rails-ports`](../../README.md) and
-[#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) (0.1.0, path
-dependency only).
+[#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].
@@ -48,15 +47,18 @@ assert_eq!(email.redact(), "J***@gmail.com");
 | `redact()` | First mailbox character + `***@` + domain. |
 | `provider()` | `Provider::{Gmail, Outlook, Yahoo, ICloud, Protonmail, Aol, Hey, Fastmail, Unknown}`. |
 | `Display` | `local@domain` (tag kept, domain lowercased). |
-| `EmailAddressError` | `Empty`, `MissingAt`, `MultipleAt`, `InvalidFormat`, `EmptyLocal`, `LocalTooLong`, `InvalidLocal`, `EmptyDomain`, `NonAsciiDomain`, `DomainTooLong`, `InvalidDomain`, `InvalidTld`, `AddressTooLong`. |
+| `EmailAddressError` | Typed validation errors: `Empty`, `MissingAt`, `MultipleAt`, `InvalidFormat`, `EmptyLocal`, `LocalTooLong`, `InvalidLocal`, `EmptyDomain`, `NonAsciiDomain`, `DomainTooLong`, `InvalidDomain`, `InvalidTld`, `AddressTooLong`. Implements `Display + Error`. |
 
 ## Behaviour notes and divergences
 
 - Validation is strict like the gem: no display names, angle-bracket
   wrappers, comments or inner whitespace (`InvalidFormat`).
-- Local part: 1..=64 bytes; ASCII letters, digits, `.` and
-  ``!#$%&'*+-/=?^_`{|}~``; non-ASCII UTF-8 characters are allowed when they
-  are not whitespace or control characters. Dots may not lead, trail or repeat.
+- Local part: 1..=64 **bytes** (non-ASCII UTF-8 counts by encoded bytes, so
+  `"é".repeat(32)` is the 64-byte limit). ASCII letters, digits, `.` and
+  ``!#$%&'*+-/=?^_`{|}~`` are allowed; non-ASCII UTF-8 characters are allowed
+  when they are not whitespace or control characters. Dots may not lead, trail
+  or repeat. Outer whitespace is trimmed before validation; inner whitespace,
+  control characters, `<`, `>`, `(` and `)` return `InvalidFormat`.
 - Domain: ASCII only, lowercased, 1..=253 bytes, at least two labels, each
   1..=63 chars `[a-z0-9-]` with no edge hyphen; TLD is 2..=63 ASCII letters.
   Total address is at most 254 bytes.
@@ -64,12 +66,41 @@ assert_eq!(email.redact(), "J***@gmail.com");
   `Some("")` and canonical drops it. A leading `+` (`+tag@example.com`) is
   rejected because the mailbox is empty.
 - Yahoo matching is by domain prefix `yahoo.` (so `yahoo.com` and
-  `yahoo.co.uk` are Yahoo). Gmail is matched exactly on `gmail.com` and
-  `googlemail.com`.
+  `yahoo.co.uk` are Yahoo, and `yahoo.example.com` also matches that prefix).
+  Gmail is matched exactly on `gmail.com` and `googlemail.com`.
 - Error variants are typed (not a single generic error); the gem's validation
   errors map to the specific variants listed above (`LocalTooLong`,
   `DomainTooLong`, `AddressTooLong`, `InvalidTld` are additions for clearer
   messages).
+
+Provider table:
+
+| Provider | Domains |
+|---|---|
+| `Provider::Gmail` | `gmail.com`, `googlemail.com` (canonical removes dots) |
+| `Provider::Outlook` | `outlook.com`, `hotmail.com`, `live.com`, `msn.com` |
+| `Provider::Yahoo` | any domain starting with `yahoo.` |
+| `Provider::ICloud` | `icloud.com`, `me.com`, `mac.com` |
+| `Provider::Protonmail` | `protonmail.com`, `proton.me` |
+| `Provider::Aol` | `aol.com` |
+| `Provider::Hey` | `hey.com` |
+| `Provider::Fastmail` | `fastmail.com`, `fastmail.fm` |
+| `Provider::Unknown` | every other domain |
+
+Validation example:
+
+```rust
+use email_address::{EmailAddress, EmailAddressError};
+
+let email = EmailAddress::parse("  Jane.Doe+news@Gmail.com ").unwrap();
+assert_eq!(email.original(), "Jane.Doe+news@gmail.com");
+assert_eq!(email.canonical(), "janedoe@gmail.com");
+assert_eq!(email.redact(), "J***@gmail.com");
+assert_eq!(
+    EmailAddress::parse("user@localhost"),
+    Err(EmailAddressError::InvalidDomain("domain must have at least two labels".into()))
+);
+```
 
 ## Limits
 

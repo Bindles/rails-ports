@@ -385,3 +385,31 @@ fn per_larger_than_count() {
     assert_eq!(p.next_page(), None);
     assert!(p.link_header("/x").is_none());
 }
+
+#[test]
+fn empty_overflow_metadata_and_link_header_are_empty() {
+    let p = Pagy::with_overflow(100, 99, 10, Overflow::EmptyPage).unwrap();
+    let meta = p.metadata();
+    assert_eq!(meta.count, 0);
+    assert_eq!(meta.page, 1);
+    assert_eq!(meta.per, 10);
+    assert_eq!(meta.last, 1);
+    assert_eq!(meta.offset, 0);
+    assert_eq!((meta.from, meta.to), (0, 0));
+    assert_eq!((meta.prev, meta.next), (None, None));
+    assert!(p.link_header("/posts").is_none());
+}
+
+#[test]
+fn link_header_handles_empty_query_and_fragment_only_base() {
+    let p = Pagy::new(20, 1, 10).unwrap();
+    assert_eq!(
+        p.link_header("/items?#section").unwrap(),
+        "</items?page=1>; rel=\"first\", </items?page=2>; rel=\"next\", </items?page=2>; rel=\"last\""
+    );
+    let p2 = Pagy::new(30, 2, 10).unwrap();
+    assert_eq!(
+        p2.link_header("/items?q=rust&").unwrap(),
+        "</items?q=rust&page=1>; rel=\"first\", </items?q=rust&page=1>; rel=\"prev\", </items?q=rust&page=3>; rel=\"next\", </items?q=rust&page=3>; rel=\"last\""
+    );
+}

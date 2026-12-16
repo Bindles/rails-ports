@@ -162,7 +162,8 @@ impl FileLock {
     /// one for this call only.
     ///
     /// `timeout` is `None` to block until the lock is free, or
-    /// `Some(duration)` to poll until the deadline.
+    /// `Some(duration)` to poll until the deadline. `Some(Duration::ZERO)`
+    /// makes one attempt and succeeds immediately when the lock is free.
     ///
     /// # Errors
     ///

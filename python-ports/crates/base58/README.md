@@ -50,11 +50,11 @@ assert_eq!(decode_with_alphabet(&text, ripple).unwrap(), b"hello world");
 
 ## Behaviour notes
 
-- **Alphabet rules.** An alphabet must have 58 to 94 unique printable ASCII characters (`!` through `~`) and no whitespace or non-ASCII characters. Too short, duplicate characters and non-printable characters produce `InvalidAlphabet` with a reason. The first character represents digit zero.
+- **Alphabet rules.** An alphabet must have 58 to 94 unique printable ASCII characters (`!` through `~`) and no whitespace or non-ASCII characters. Too short, too long, duplicate characters and non-printable characters produce `InvalidAlphabet` with a reason. The first character represents digit zero.
 - **Leading zeros.** Each leading `0x00` byte encodes as one leading zero-digit character (`1` for Bitcoin). Decoding leading zero-digit characters produces that many `0x00` bytes. An all-zero input encodes to only zero-digit characters, and the empty input maps to the empty string and empty bytes.
 - **Big-number conversion.** Non-zero bytes are converted as one big-endian base-256 number to base 58 without requiring a big-integer dependency. The implementation shifts and carries digits directly.
 - **Lookup and allocation cost.** The Bitcoin alphabet uses a compile-time lookup table; `is_valid` checks characters without decoding. Custom alphabets are validated once per call, and output buffers reserve space up front. Big-number conversion remains the dominant cost for large inputs.
-- **Decode errors.** Any character outside the alphabet, including whitespace, punctuation and non-ASCII text, returns `InvalidCharacter` with the character and its zero-based character position. Invalid characters after leading zeros report their position in the full input.
+- **Decode errors.** Any character outside the alphabet, including whitespace, punctuation and non-ASCII text, returns `InvalidCharacter` with the character and its zero-based position counted in Unicode scalar values (characters, not bytes). Invalid characters after leading zero digits report their position in the full input.
 - **No checksum.** `decode` accepts any string made only of alphabet characters. The package does not add or check a checksum; layer a checksum format on top when you need error detection.
 - **Round trips.** `decode(encode(bytes)) == bytes` for all byte slices, including all-zero and high-bit inputs, with any valid alphabet.
 
@@ -66,6 +66,19 @@ assert_eq!(decode_with_alphabet(&text, ripple).unwrap(), b"hello world");
 - Encoding large inputs is quadratic in input size because base conversion is done digit by digit. Very large inputs should use a specialised big-integer base conversion.
 - No checksum, no Base58Check and no leading-zero preservation for arbitrary Unicode strings.
 
+## Examples
+
+```rust
+use base58::{decode, decode_with_alphabet, encode_with_alphabet, Base58Error};
+
+let alphabet: String = (b'!'..=b'~').map(|b| b as char).collect();
+let encoded = encode_with_alphabet(&[0, 255], &alphabet).unwrap();
+assert_eq!(decode_with_alphabet(&encoded, &alphabet).unwrap(), vec![0, 255]);
+
+let err = decode("1é").unwrap_err();
+assert_eq!(err, Base58Error::InvalidCharacter { character: 'é', index: 1 });
+```
+
 ## Tests
 
 ```sh
@@ -74,7 +87,7 @@ cd python-ports
 cargo test -p base58 --all-features --locked --offline
 ```
 
-The suite covers reference vectors, round trips of all 256 byte values, leading zeros, invalid characters with positions, custom alphabets, alphabet validation errors and large zero-prefixed binary inputs.
+The suite covers reference vectors, round trips of all 256 byte values, long payloads with default and custom alphabets, leading zeros, invalid characters with character positions under custom alphabets, the 58-character minimum and 94-character maximum alphabet bounds, alphabet validation errors and large zero-prefixed binary inputs.
 
 ## License
 

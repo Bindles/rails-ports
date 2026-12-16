@@ -228,3 +228,30 @@ fn error_display_is_human_readable() {
         .to_string()
         .contains("escape"));
 }
+
+#[test]
+fn set_and_remove_edge_keys_and_overflowing_indices() {
+    let doc = json!({"/": 3, "a/b": 4, "arr": [1]});
+
+    // The empty-key pointer `/` sets key `""`; escaped key tokens work too.
+    let added = set(&doc, "/", json!(5)).unwrap();
+    assert_eq!(added, json!({"": 5, "/": 3, "a/b": 4, "arr": [1]}));
+    let escaped = set(&doc, "/~1", json!(6)).unwrap();
+    assert_eq!(escaped, json!({"/": 6, "a/b": 4, "arr": [1]}));
+
+    let (removed_doc, removed) = remove(&doc, "/a~1b").unwrap();
+    assert_eq!(removed, json!(4));
+    assert_eq!(removed_doc, json!({"/": 3, "arr": [1]}));
+
+    let huge = "9".repeat(40);
+    let pointer = format!("/arr/{huge}");
+    assert_eq!(
+        resolve(&doc, &pointer),
+        Err(PointerError::NotIndex(pointer.clone()))
+    );
+    assert_eq!(
+        set(&doc, &pointer, json!(2)),
+        Err(PointerError::NotIndex(pointer.clone()))
+    );
+    assert_eq!(remove(&doc, &pointer), Err(PointerError::NotIndex(pointer)));
+}

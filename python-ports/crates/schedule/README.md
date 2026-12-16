@@ -89,7 +89,7 @@ fn main() {
 | `.do_run(closure)` | Register `FnMut(&JobInfo) + 'static`, return `Result<JobId, ScheduleError>`. |
 | `.run_pending()` | Run jobs due at `clock()`; returns ran ids. |
 | `.run_pending_at(now)` | Run jobs with `next_run <= now` in id order; returns ran ids. |
-| `.next_run()` | Earliest `next_run`, or `None`. |
+| `.next_run()` | Earliest `next_run` (even when overdue), or `None`. |
 | `.cancel(id)` | Remove one job; `UnknownJob` if missing. |
 | `.cancel_tag(tag)` | Remove matching jobs; returns the count. |
 | `.clear()` | Remove all jobs. |
@@ -114,6 +114,8 @@ The reference time is the scheduler's clock when `do_run` is called.
   `every(1).days().at("09:00")`
   runs Monday 09:00; created Monday 10:00 it runs Tuesday 09:00; created
   Monday 10:00 with `every(3).days().at("09:00")` it runs Thursday 09:00.
+  Calendar arithmetic uses UTC calendar days, so month ends, year ends and
+  leap days roll over normally (`28 Feb 2028 10:00` -> `29 Feb 2028 09:00`).
 - **Weeks with `at("HH:MM")`**: the same rule with 7-day steps, so runs fall on
   the same weekday as the reference date at the at-time. Offset 0 applies when
   the at-time is still ahead today. Created Monday 10:00 with
@@ -192,10 +194,11 @@ CARGO_TARGET_DIR=/tmp/py-target/schedule cargo test -p schedule --all-features -
 ```
 
 The suite uses fixed and shared clocks and covers all five units, at-time
-alignment for days and weeks, strict-future boundaries, missed-run collapsing,
-id-order execution across multiple jobs, closure snapshots, cancel /
-cancel_tag / clear, id reuse rules, `next_run` / `idle_seconds`, invalid
-intervals and at-times, at-time unit rejection, and huge-interval saturation.
+alignment for days and weeks, strict-future boundaries, month/year/leap-day
+rollovers, missed-run collapsing, id-order execution across multiple jobs,
+closure snapshots, cancel / cancel_tag / clear, id reuse rules, `next_run` /
+`idle_seconds`, invalid intervals and at-times, at-time unit rejection, and
+huge-interval saturation.
 
 ## License
 

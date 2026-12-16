@@ -89,6 +89,8 @@ fn main() {
 - Grouping is `,` for `en_US`/`ja_JP`, `.` for `de_DE`/`es_ES` and a narrow
   no-break space (`U+202F`) for `fr_FR`. The decimal separator is `.` for
   `en_US`/`ja_JP` and `,` for the other three.
+- Scientific formatting uses one significant digit with the same half-even
+  rounding (`9.5` -> `1E1`, `8.5` -> `8E0`, `-9.5` -> `-1E1`).
 - Currency supports `USD`, `EUR`, `GBP` and `JPY` (case-insensitive).
   `en_US` and `ja_JP` use a prefix symbol; `de_DE`, `fr_FR` and `es_ES` use
   a non-breaking space before the suffix symbol (for example, `es_ES` USD
@@ -96,8 +98,9 @@ fn main() {
 - `parse_decimal` accepts surrounding whitespace, a leading `+`/`-`, and
   space/NBSP/NNBSP or locale grouping separators in the integer part. In
   strict mode separators must split 1–3 leading digits from groups of exactly
-  three digits, the first digit must be non-zero unless the value is `0`, and
-  leading zeros are rejected.
+  three digits, the first digit must be non-zero unless the whole integer is
+  `0`, and leading zeros are rejected. Examples: `0` and `0.50` pass; `01` and
+  `0,123` fail.
 - Built-in date/time patterns:
   - `en_US`: `M/d/yy`, `MMM d, y`, `MMMM d, y`, `EEEE, MMMM d, y`;
     `h:mm` and `h:mm:ss` with a narrow no-break space (`U+202F`) before the
@@ -134,6 +137,21 @@ fn main() {
 - `format_scientific` always uses one significant digit and the `E`
   exponent marker for all locales.
 
+## Examples
+
+```rust
+use babel::{format_decimal, format_scientific, parse_decimal, BabelError, Locale};
+
+assert_eq!(format_decimal(999.9995, Locale::EnUs), "1,000");
+assert_eq!(format_scientific(9.5, Locale::EnUs), "1E1");
+assert_eq!(format_scientific(8.5, Locale::EnUs), "8E0");
+assert_eq!(parse_decimal("0.50", Locale::EnUs, true), Ok(0.5));
+assert_eq!(
+    parse_decimal("0,123", Locale::EnUs, true),
+    Err(BabelError::InvalidNumber("0,123".to_string()))
+);
+```
+
 ## Tests
 
 From the repository root:
@@ -145,9 +163,9 @@ CARGO_TARGET_DIR=/tmp/py-target/babel cargo test -p babel --all-features --locke
 ```
 
 The suite pins the documented Babel examples, every locale's separators,
-currencies, percent/scientific formatting, strict and lenient parsing, all
-date/time formats, every month and weekday name, quoted patterns and invalid
-pattern errors.
+currencies, percent/scientific formatting (including half-even boundaries),
+strict and lenient parsing edges, all date/time formats, every month and
+weekday name, quoted patterns and invalid pattern errors.
 
 ## License
 

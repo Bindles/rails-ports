@@ -330,6 +330,23 @@ fn alphabet_of_maximum_length_works() {
 }
 
 #[test]
+fn unicode_alphabet_round_trips_and_rejects_outside_characters() {
+    let alphabet = "αβγδεζηθικλμνξοπρστυφχψω";
+    let su = ShortUuid::with_alphabet(alphabet).unwrap();
+    assert_eq!(su.alphabet(), alphabet);
+    for uuid in [ZERO, SAMPLE, MAX] {
+        let short = su.encode(uuid).unwrap();
+        assert!(short.chars().all(|ch| alphabet.contains(ch)));
+        assert_eq!(su.decode(&short).unwrap(), uuid);
+    }
+    assert_eq!(su.decode("A"), Err(ShortUuidError::InvalidCharacter('A')));
+    assert_eq!(
+        ShortUuid::with_alphabet("αα").unwrap_err(),
+        ShortUuidError::InvalidAlphabet("alphabet contains duplicate character 'α'".to_owned())
+    );
+}
+
+#[test]
 fn generated_uuid_is_version_4_and_round_trips() {
     let su = ShortUuid::new();
     let mut generated = Vec::new();

@@ -233,3 +233,44 @@ fn errors_display_and_trait() {
     let err = format_custom("", 1, &[0]).unwrap_err();
     assert_eq!(err, NanoidError::EmptyAlphabet);
 }
+
+#[test]
+fn format_custom_rejection_runs_early_stop_and_exhaustion() {
+    // Alphabet of 3 uses mask 3; bytes 3 and 255 are rejected.
+    assert_eq!(format_custom("abc", 2, &[3, 255, 0, 1, 2]).unwrap(), "ab");
+    assert_eq!(
+        format_custom("abc", 2, &[3, 255, 0]),
+        Err(NanoidError::NotEnoughRandomBytes)
+    );
+    // Size zero succeeds without consuming bytes, except for an empty alphabet.
+    assert_eq!(format_custom("abc", 0, &[]).unwrap(), "");
+    assert_eq!(format_custom("abc", 0, &[3, 255]).unwrap(), "");
+    assert_eq!(format_custom("", 0, &[0]), Err(NanoidError::EmptyAlphabet));
+    // One-character alphabet accepts every byte.
+    assert_eq!(
+        format_custom("x", 5, &[0, 127, 255, 128, 1]).unwrap(),
+        "xxxxx"
+    );
+    // ASCII fast path handles every byte value for the default 64-char alphabet.
+    let all: Vec<u8> = (0u8..=255).collect();
+    let rendered = format_custom(DEFAULT_ALPHABET, 256, &all).unwrap();
+    assert_eq!(rendered.len(), 256);
+    for byte in 0u8..=255 {
+        assert_eq!(
+            rendered.as_bytes()[usize::from(byte)],
+            DEFAULT_ALPHABET.as_bytes()[usize::from(byte) & 63]
+        );
+    }
+    // Non-ASCII alphabet preserves characters and counts scalar values.
+    let unicode = "aéβ😀";
+    assert_eq!(
+        format_custom(unicode, 4, &[0, 1, 2, 3, 63, 0]).unwrap(),
+        "aéβ😀"
+    );
+    // For alphabets longer than 256, byte values only reach the first 256 entries.
+    let long: String = (0u32..300)
+        .map(|index| char::from_u32(0x100 + index).unwrap())
+        .collect();
+    let produced = format_custom(&long, 1, &[255]).unwrap();
+    assert_eq!(produced, char::from_u32(0x1ff).unwrap().to_string());
+}

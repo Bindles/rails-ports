@@ -899,8 +899,10 @@ pub fn ordinalize(input: &str) -> String {
 ///
 /// The input is transliterated to ASCII with `deunicode`, lowercased, and
 /// every run of non-alphanumeric characters is replaced with `separator`.
-/// Leading and trailing separators are trimmed and repeats collapse. An empty
-/// separator joins the words.
+/// Leading and trailing copies of `separator` are trimmed and repeats
+/// collapse. The separator is matched as literal text, so an alphanumeric
+/// separator can trim matching letters at the edges of the slug (`"xray"`
+/// with separator `"x"` gives `"ray"`). An empty separator joins the words.
 ///
 /// ```
 /// assert_eq!(inflect::parameterize("Donald E. Knuth", "-"), "donald-e-knuth");

@@ -882,3 +882,71 @@ fn error_type_and_display() {
         .contains("detail"));
     assert_eq!(bad.clone(), ItsdangerousError::BadSignature);
 }
+
+fn non_canonical_last_char(text: &str) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let bytes = text.as_bytes();
+    let index = bytes
+        .iter()
+        .rposition(|&byte| byte != b'=')
+        .expect("text has a base64url character");
+    let value = ALPHABET
+        .iter()
+        .position(|&byte| byte == bytes[index])
+        .expect("valid base64url alphabet");
+    assert_eq!(
+        value & 1,
+        0,
+        "canonical input must have a zero trailing bit"
+    );
+    let mut out = bytes.to_vec();
+    out[index] = ALPHABET[value | 1];
+    String::from_utf8(out).expect("alphabet is ASCII")
+}
+
+#[test]
+fn non_canonical_base64url_trailing_bits_are_rejected() {
+    let signer = Signer::new(KEY, SALT);
+    let signed = signer.sign(b"value").unwrap();
+    let bad_signature = non_canonical_last_char(&signed);
+    assert_eq!(
+        signer.unsign(&bad_signature).unwrap_err(),
+        ItsdangerousError::BadSignature
+    );
+
+    let timestamp_signer = TimestampSigner::new(KEY, SALT);
+    let token = timestamp_signer.sign_at(b"value", TS).unwrap();
+    let parts: Vec<&str> = token.split('.').collect();
+    assert_eq!(parts.len(), 3);
+
+    // Re-sign a non-canonical timestamp encoding so the HMAC is valid; the
+    // timestamp decoder must still reject the trailing padding bits.
+    let payload = format!("{}.{}", parts[0], non_canonical_last_char(parts[1]));
+    let forged = format!("{payload}.{}", signer.signature(payload.as_bytes()));
+    assert_eq!(
+        timestamp_signer.unsign_at(&forged, TS, None).unwrap_err(),
+        ItsdangerousError::BadSignature
+    );
+    assert_eq!(
+        timestamp_signer.timestamp_of(&forged).unwrap_err(),
+        ItsdangerousError::BadSignature
+    );
+
+    // A non-canonical signature encoding is rejected as well.
+    let bad_token = format!(
+        "{}.{}.{}",
+        parts[0],
+        parts[1],
+        non_canonical_last_char(parts[2])
+    );
+    assert_eq!(
+        timestamp_signer
+            .unsign_at(&bad_token, TS, None)
+            .unwrap_err(),
+        ItsdangerousError::BadSignature
+    );
+    assert_eq!(
+        timestamp_signer.timestamp_of(&bad_token).unwrap_err(),
+        ItsdangerousError::BadSignature
+    );
+}

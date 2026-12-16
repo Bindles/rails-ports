@@ -98,6 +98,8 @@ Accepted shapes:
 - Month-name forms: `15 Dec 2026`, `Dec 15, 2026`, `15 December 2026 21:15`,
   `December 15, 2026 9:30 PM`; optional offset or `UTC`/`GMT` suffix, optional
   `AM`/`PM` (case-insensitive, 12-hour clock rules).
+- Time tokens in every accepted form may include fractional seconds with `.`
+  or `,`, for example `09:30:00.25` or `9:30:00,5 PM`.
 
 ### `rrule`
 
@@ -141,9 +143,11 @@ Builder calls may be made in any order; the apply order above is fixed.
 - Missing time zones default to UTC (`+00:00`); missing times default to
   `00:00:00`.
 - Time-only input, `MM/DD/YYYY` slash dates, two-digit years, compact
-  `YYYYMMDD`, unpadded ISO fields such as `2024-1-5`, fractional seconds in
-  named forms, and zone names other than `UTC`/`GMT` are rejected with
-  `Invalid`.
+  `YYYYMMDD`, unpadded ISO fields such as `2024-1-5`, and zone names other
+  than `UTC`/`GMT` are rejected with `Invalid`.
+- Time tokens in ISO, slash, RFC-style and month-name forms accept fractional
+  seconds with `.` or `,`; `parse` preserves nanoseconds and returns the
+  timezone offset as given.
 - A leading weekday in RFC-style input is validated as a weekday name but is
   not checked against the date.
 - Invalid calendar dates (`2023-02-29`, `February 30, 2024`) and out-of-range
@@ -188,7 +192,9 @@ missing `FREQ`, empty parts and invalid values are `Invalid`. `BYWEEKNO` is
 
 **Times.** For date frequencies, hours, minutes and seconds come from
 `BYHOUR`, `BYMINUTE`, `BYSECOND` when present, otherwise from `dtstart`. The
-cartesian product is sorted. Fractional seconds of `dtstart` are ignored.
+cartesian product is sorted. Fractional seconds of `dtstart` are ignored: the
+anchor is truncated to whole seconds when the rule is created, so a matching
+occurrence at the same second is not dropped.
 
 **BYSETPOS.** Applied to the sorted, deduplicated candidate set of each
 period, before candidates earlier than `dtstart` are dropped. Positions are
@@ -241,6 +247,33 @@ instead of looping. `occurrences` and `between` always terminate.
 - The parser does not accept `MM/DD/YYYY`, time-only strings, two-digit years,
   or zone abbreviations other than `UTC`/`GMT`.
 
+## Examples
+
+```rust
+use chrono::NaiveDate;
+use dateutil::{parse, Frequency, RRule};
+
+let parsed = parse("December 15, 2026 9:30:00.5 PM +02:00").unwrap();
+assert_eq!(parsed.to_rfc3339(), "2026-12-15T21:30:00.500+02:00");
+assert_eq!(
+    parsed.naive_utc().format("%H:%M:%S").to_string(),
+    "19:30:00"
+);
+
+// Recurrences ignore fractional seconds on dtstart.
+let start = NaiveDate::from_ymd_opt(2024, 1, 1)
+    .unwrap()
+    .and_hms_nano_opt(9, 0, 0, 500_000_000)
+    .unwrap();
+let rule = RRule::new(start).frequency(Frequency::Daily).count(2);
+assert_eq!(
+    rule.occurrences(2)[0]
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string(),
+    "2024-01-01 09:00:00"
+);
+```
+
 ## Tests
 
 From the repository root:
@@ -252,10 +285,12 @@ CARGO_TARGET_DIR=/tmp/py-target/dateutil cargo test -p dateutil --all-features -
 ```
 
 The suite has three test files (`relativedelta.rs`, `parser.rs`, `rrule.rs`)
-with 47 integration tests and 8 doctests. It covers month-end and leap-year
-semantics, every parser shape and error class, every frequency and `BY*` rule,
+with 50 integration tests and 8 doctests. It covers month-end and leap-year
+semantics, every parser shape and error class (including fractional seconds
+in named forms and offset boundaries), every frequency and `BY*` rule,
 `BYSETPOS`, `WKST`, `EXDATE`, `COUNT`/`UNTIL` boundaries, `between`,
-parse/serialize round trips, malformed rules and bounded searches.
+fractional `dtstart` truncation, parse/serialize round trips, malformed rules
+and bounded searches.
 
 ## License
 

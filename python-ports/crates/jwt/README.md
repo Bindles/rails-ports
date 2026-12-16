@@ -94,7 +94,8 @@ fn main() {
 
 1. Segment count (exactly 3), non-empty header and claims segments, strict
    base64url of the header, header JSON object, `typ`/`kid` strings when
-   present. Failures here are `InvalidToken`.
+   present. Failures here are `InvalidToken`. A malformed `typ` or `kid` is
+   reported before the algorithm allow-list is checked.
 2. Header `alg`: must be the string `HS256`, `HS384` or `HS512` and must be in
    the caller's allow-list. Missing, non-string, unknown, `"none"`, or
    unlisted algorithms give `InvalidAlgorithm`. This check runs before the

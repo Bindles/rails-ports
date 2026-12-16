@@ -934,3 +934,18 @@ fn rss_item_pub_date_sets_both_dates_and_first_valid_date_wins() {
     assert_eq!(feed.updated, None);
     assert_eq!(feed.published, None.or(feed.published));
 }
+
+#[test]
+fn rfc2822_years_must_be_unsigned_digits() {
+    for bad in [
+        "15 Dec +026 09:30:00 GMT",
+        "15 Dec -001 09:30:00 GMT",
+        "15 Dec +26 09:30:00 GMT",
+    ] {
+        assert_eq!(rss_item_pub_date(bad), None, "date {bad:?} should fail");
+    }
+    assert_eq!(
+        rss_item_pub_date("15 Dec 2026 09:30:00 GMT").as_deref(),
+        Some("2026-12-15T09:30:00+00:00")
+    );
+}

@@ -185,12 +185,13 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/tabulate cargo test -p tabulate --all-features --locked --offline
 ```
 
-The suite (34 integration tests plus 3 doctests) pins the output of all six
+The suite (36 integration tests plus 3 doctests) pins the output of all six
 formats for the sample table, covers headerless and header-only tables, empty
-and zero-width tables, all alignment overrides and their interaction, mismatch
-errors and their row numbers, HTML escaping, numeric detection edge cases,
-Pipe marker widths, grid borders, single-column tables, Unicode and emoji
-widths, trailing padding, and builder copy semantics.
+and zero-width tables, `Table::default` and free-function empty-header slices,
+all alignment overrides and their interaction, mismatch errors and their row
+numbers, HTML escaping, numeric detection edge cases, Pipe marker widths, grid
+borders, single-column tables, Unicode and emoji widths, trailing padding, and
+builder copy semantics.
 
 ## License
 

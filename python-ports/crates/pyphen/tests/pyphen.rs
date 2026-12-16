@@ -304,3 +304,24 @@ fn overlapping_patterns_and_minima_fast_paths() {
     );
     assert_eq!(wide.wrap("abc", 1, "-"), None);
 }
+
+#[test]
+fn zero_minima_and_crlf_dictionary_parsing() {
+    let hy = Hyphenator::english_us().left(0).right(0);
+    assert_eq!(hy.left_min(), 0);
+    assert_eq!(hy.right_min(), 0);
+    // Positions remain strictly between characters even with zero minima.
+    assert_eq!(hy.positions("hyphenation"), vec![2, 6]);
+    assert_eq!(hy.positions("x"), Vec::<usize>::new());
+
+    let crlf = "UTF-8\r\n% comment\r\nLEFTHYPHENMIN 5\r\nRIGHTHYPHENMIN 6\r\nhy3ph\r\nen3a\r\n";
+    let custom = Hyphenator::from_dic(crlf).expect("CRLF dictionary parses");
+    // Header minima lines are ignored; defaults stay at 2/2 until set.
+    assert_eq!(custom.left_min(), 2);
+    assert_eq!(custom.right_min(), 2);
+    assert_eq!(custom.positions("hyphenation"), vec![2, 6]);
+    assert_eq!(
+        custom.clone().left(0).right(0).positions("hyphenation"),
+        vec![2, 6]
+    );
+}

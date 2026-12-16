@@ -653,3 +653,27 @@ fn max_value_ordinals_do_not_panic_or_error() {
         assert!(numeral.starts_with("999999999999"), "{lang:?}: {numeral}");
     }
 }
+
+#[test]
+fn output_grid_is_clean_and_non_empty_across_languages_and_forms() {
+    for lang in [Lang::En, Lang::Fr, Lang::De, Lang::Es] {
+        for form in [Form::Cardinal, Form::Ordinal, Form::OrdinalNum] {
+            for value in [
+                0i64, 1, 5, 11, 16, 21, 42, 80, 81, 99, 100, 101, 200, 201, 1000, 1001, 1100, 2000,
+                21000, 71000, 100000, 1000000, 1000001, 2000000, 1000000000, 1000000001,
+            ] {
+                let rendered = num2words(value, lang, form).unwrap();
+                if lang == Lang::Es && form == Form::Ordinal && value == 0 {
+                    assert_eq!(rendered, "", "Spanish zero ordinal is empty by design");
+                    continue;
+                }
+                assert!(!rendered.is_empty(), "{lang:?} {form:?} {value}");
+                assert_eq!(rendered.trim(), rendered, "{lang:?} {form:?} {value}");
+                assert!(
+                    !rendered.contains("  "),
+                    "{lang:?} {form:?} {value}: {rendered}"
+                );
+            }
+        }
+    }
+}

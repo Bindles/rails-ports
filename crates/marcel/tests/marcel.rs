@@ -440,3 +440,63 @@ fn every_truncated_prefix_of_sample_inputs_never_panics() {
         }
     }
 }
+
+#[test]
+fn xml_and_svg_detection_ignores_bom_and_leading_whitespace() {
+    assert_eq!(
+        Marcel::from_bytes(b"\xEF\xBB\xBF<?xml version=\"1.0\"?><root/>").mime_type(),
+        "application/xml"
+    );
+    assert_eq!(
+        Marcel::from_bytes(b"  \n\t<?xml version=\"1.0\"?><root/>").mime_type(),
+        "application/xml"
+    );
+    assert_eq!(
+        Marcel::from_bytes(b"\xEF\xBB\xBF  <?xml version=\"1.0\"?><root/>").mime_type(),
+        "application/xml"
+    );
+    assert_eq!(
+        Marcel::from_bytes(b"  \n<?xml version=\"1.0\"?><svg></svg>").mime_type(),
+        "image/svg+xml"
+    );
+    assert_eq!(
+        Marcel::from_bytes(b"\xEF\xBB\xBF<svg></svg>").mime_type(),
+        "image/svg+xml"
+    );
+    assert_eq!(
+        Marcel::from_bytes_and_name(b"  <?xml version=\"1.0\"?><root/>", "notes.txt").mime_type(),
+        "application/xml"
+    );
+}
+
+#[test]
+fn zip_document_extensions_refine_zip_magic() {
+    let cases = [
+        ("book.epub", "application/epub+zip"),
+        ("app.jar", "application/java-archive"),
+        ("doc.odt", "application/vnd.oasis.opendocument.text"),
+        (
+            "sheet.ods",
+            "application/vnd.oasis.opendocument.spreadsheet",
+        ),
+        (
+            "slides.odp",
+            "application/vnd.oasis.opendocument.presentation",
+        ),
+        (
+            "sheet.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        (
+            "slides.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+    ];
+    for (name, expected) in cases {
+        assert_eq!(
+            Marcel::from_bytes_and_name(b"PK\x03\x04rest", name).mime_type(),
+            expected,
+            "name: {name}"
+        );
+    }
+}

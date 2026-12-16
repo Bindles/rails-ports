@@ -414,6 +414,24 @@ fn display_shows_configuration() {
 }
 
 #[test]
+fn alphanumeric_separator_truncates_on_recorded_words() {
+    // "box office hours" becomes "boxxofficexhours". Truncation must treat
+    // "box" as one word even though the separator is "x".
+    let ordered = Slugify::new()
+        .separator("x")
+        .max_length(10)
+        .save_order(true)
+        .slugify("box office hours");
+    assert_eq!(ordered, "boxxoffice");
+
+    let longest = Slugify::new()
+        .separator("x")
+        .max_length(10)
+        .slugify("box office hours");
+    assert_eq!(longest, "boxxoffice");
+}
+
+#[test]
 fn output_is_always_ascii_without_allow_unicode() {
     let inputs = [
         "Café Münster",

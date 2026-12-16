@@ -2877,3 +2877,51 @@ pub fn apply(document: &Value, patch: &Value) -> Result<Value, PatchError>;
   bounds, move/copy errors, pointer escaping and invalid pointers, test failure,
   atomicity, every parse error and typed round trips.
 
+## Full testing and polish pass clarifications (2026-12-16)
+
+The full testing and polish pass reviewed all 39 Python-port crates. Public API
+signatures are unchanged. These clarifications pin behaviour that earlier
+sections left open or described less strictly:
+
+- `bleach`: numeric character references decode any number of decimal or hex
+  digits (not only 8), with over-range values becoming `U+FFFD`. Protocol
+  checks run on the fully decoded attribute value, closing the
+  `java&#0000000099;cript:` bypass.
+- `feedparser`: RFC 2822 years must be exactly 2 or 4 ASCII digits with no
+  sign; signed or malformed years leave the parsed date as `None`.
+- `dateutil`: `RRule::new` truncates sub-second nanoseconds on `dtstart` so the
+  first occurrence is not skipped. The flexible parser accepts comma decimal
+  separators in named time forms such as `9:30:00,5 PM`.
+- `configparser`: `set` trims option names before lowercasing, matching the
+  documented key rules.
+- `base58`: custom alphabets must contain 58 to 94 printable ASCII characters;
+  longer alphabets return `Base58Error::InvalidAlphabet` with a clear message.
+- `humanize`: very large finite year counts above the `u64` range print the
+  rounded floating-point year count instead of saturating at `u64::MAX`.
+- `isodate`: negative and expanded years format with their full year number
+  instead of zero-padding. `datetime_isoformat` writes minute-granularity
+  offsets and drops any non-zero offset seconds (`+01:01:01` formats as
+  `+01:01`).
+- `itsdangerous` and `fernet`: base64url decoding rejects non-canonical trailing
+  bits instead of accepting alternate encodings of the same value.
+- `glom` and `jsonpointer`: overflowing array indices return an invalid-index
+  error instead of wrapping.
+- `markdown`: blockquote and inline link/emphasis nesting is capped at 64
+  levels to prevent stack overflow on hostile input.
+- `requests`: surrounding URL whitespace is trimmed, but internal Unicode
+  whitespace and control characters are rejected.
+- `jwt`: malformed `typ`/`kid` header values return `InvalidToken` before the
+  algorithm allow-list check, matching the documented decode order.
+- `slugify`: alphanumeric separators no longer split words during truncation.
+- `jsonpatch`: `move` array indices are evaluated after source removal.
+- `filelock`: a zero timeout checks once and returns immediately, including
+  when the lock is free.
+- `jsonschema`: `additionalItems` applies only to a draft-7 tuple `items`.
+  It is ignored when `prefixItems` is present (coexistence with tuple `items`
+  is rejected as `InvalidSchema`), but its boolean/schema shape is still
+  validated. Shape validation errors are pinned by tests.
+- `inflect`, `jsonpatch`, `jsonpointer`, `semver-lite`, `shortuuid`, `tabulate`,
+  `tenacity`, `titlecase`, `transitions`, `werkzeug`: additional regression
+  tests pin separator trimming, escaped keys, builder defaults, saturating
+  waits, callback flags, duplicate transition registration, and Unicode/space
+  redirect percent-encoding.

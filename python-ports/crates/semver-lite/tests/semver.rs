@@ -151,6 +151,47 @@ fn bumps_reset_lower_parts_and_suffixes() {
 }
 
 #[test]
+fn exact_eq_and_error_display_cover_all_fields_and_variants() {
+    fn assert_error<E: std::error::Error + Send + Sync + 'static>() {}
+    assert_error::<SemverError>();
+
+    let release = v("1.2.3");
+    let rc = v("1.2.3-rc.1");
+    assert!(!release.exact_eq(&rc));
+    assert!(!rc.exact_eq(&release));
+    assert_ne!(release, rc);
+    assert!(v("1.2.3").exact_eq(&release));
+
+    // Alphanumeric prerelease identifiers may start with digits or zeros;
+    // only all-numeric identifiers reject leading zeros.
+    let alpha = v("1.2.3-01a.0a.0-1+001");
+    assert_eq!(
+        alpha.pre,
+        vec![
+            Identifier::Alpha("01a".into()),
+            Identifier::Alpha("0a".into()),
+            Identifier::Alpha("0-1".into()),
+        ]
+    );
+    assert_eq!(alpha.build, vec!["001"]);
+    assert_eq!(alpha.to_string(), "1.2.3-01a.0a.0-1+001");
+
+    for error in [
+        SemverError::Empty,
+        SemverError::Whitespace,
+        SemverError::CoreParts,
+        SemverError::InvalidNumber("x".into()),
+        SemverError::LeadingZero("01".into()),
+        SemverError::NumericOverflow("18446744073709551616".into()),
+        SemverError::EmptySuffix,
+        SemverError::EmptyIdentifier,
+        SemverError::InvalidIdentifier("a_b".into()),
+    ] {
+        assert!(!error.to_string().is_empty());
+    }
+}
+
+#[test]
 fn from_str_works_with_collection() {
     let versions: Vec<Version> = ["1.0.0", "1.0.0-rc.1", "0.9.0"]
         .iter()
@@ -161,4 +202,45 @@ fn from_str_works_with_collection() {
     assert_eq!(sorted[0], v("0.9.0"));
     assert_eq!(sorted[1], v("1.0.0-rc.1"));
     assert_eq!(sorted[2], v("1.0.0"));
+}
+
+#[test]
+fn new_and_maximum_values_parse_and_bump() {
+    let version = Version::new(1, 2, 3);
+    assert_eq!(version.to_string(), "1.2.3");
+    assert!(version.pre.is_empty());
+    assert!(version.build.is_empty());
+    assert!(!version.is_prerelease());
+    assert_eq!(version, v("1.2.3"));
+    assert_eq!(version.bump_patch(), Version::new(1, 2, 4));
+    assert_eq!(version.bump_minor(), Version::new(1, 3, 0));
+    assert_eq!(version.bump_major(), Version::new(2, 0, 0));
+
+    let max = format!("{}.{}.{}", u64::MAX, u64::MAX, u64::MAX);
+    let parsed = v(&max);
+    assert_eq!(parsed.major, u64::MAX);
+    assert_eq!(parsed.minor, u64::MAX);
+    assert_eq!(parsed.patch, u64::MAX);
+    assert_eq!(parsed.to_string(), max);
+    assert_eq!(parsed.bump_patch(), parsed);
+
+    let max_pre = v(&format!("1.0.0-{}", u64::MAX));
+    assert_eq!(max_pre.pre, vec![Identifier::Numeric(u64::MAX)]);
+}
+
+#[test]
+fn prerelease_ascii_order_and_exact_equality_fields() {
+    assert!(v("1.0.0-A") < v("1.0.0-a"));
+    assert!(v("1.0.0-B") < v("1.0.0-a"));
+    assert!(v("1.0.0-0") < v("1.0.0-A"));
+    assert!(v("1.0.0-a") < v("1.0.0-a.0"));
+
+    let alpha = v("1.0.0-rc.1+one");
+    let beta = v("1.0.0-rc.1+two");
+    assert_eq!(alpha, beta);
+    assert!(!alpha.exact_eq(&beta));
+    assert!(alpha.exact_eq(&v("1.0.0-rc.1+one")));
+    assert!(!alpha.exact_eq(&v("1.0.0-rc.2+one")));
+    assert_eq!(alpha.build, vec!["one"]);
+    assert_eq!(beta.build, vec!["two"]);
 }

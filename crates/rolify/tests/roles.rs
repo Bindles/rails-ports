@@ -163,3 +163,87 @@ fn invalid_lookup_arguments_return_empty_or_false() {
     assert!(store.subjects_with_role("bad role").is_empty());
     assert!(store.resources_with_role("bad role").is_empty());
 }
+
+#[test]
+fn boundary_lengths_and_trimmed_queries() {
+    let mut store = RoleStore::new();
+    let subject = "s".repeat(200);
+    let role = "r".repeat(100);
+    let resource = Resource::new("c".repeat(200), "i".repeat(300)).unwrap();
+    assert_eq!(store.grant(&subject, &role), Ok(true));
+    assert_eq!(store.grant_on(" alice ", " Editor ", &resource), Ok(true));
+    assert!(store.has_role(&format!(" {subject} "), &role.to_uppercase()));
+    assert!(store.has_role_on(" alice ", "EDITOR", &resource));
+    assert_eq!(store.scoped_roles(" alice ", &resource), vec!["editor"]);
+    assert_eq!(store.all_roles(" alice "), vec!["editor"]);
+
+    assert_eq!(
+        store.grant(&"s".repeat(201), "x"),
+        Err(RoleError::InvalidSubject("s".repeat(201)))
+    );
+    assert_eq!(
+        store.grant("alice", &"r".repeat(101)),
+        Err(RoleError::InvalidRole("r".repeat(101)))
+    );
+    assert!(matches!(
+        Resource::new("c".repeat(201), "1"),
+        Err(RoleError::InvalidResource(_))
+    ));
+    assert!(matches!(
+        Resource::new("C", "i".repeat(301)),
+        Err(RoleError::InvalidResource(_))
+    ));
+}
+
+#[test]
+fn all_roles_deduplicates_and_clear_allows_fresh_grants() {
+    let mut store = RoleStore::new();
+    let article = article();
+    store.grant("alice", "editor").unwrap();
+    store.grant_on("alice", "editor", &article).unwrap();
+    assert_eq!(store.all_roles("alice"), vec!["editor"]);
+    assert_eq!(
+        store.resources_for("alice", "editor"),
+        vec![article.clone()]
+    );
+    assert_eq!(store.revoke("alice", "editor"), Ok(true));
+    assert!(store.has_role_on("alice", "editor", &article));
+    assert_eq!(store.all_roles("alice"), vec!["editor"]);
+    assert_eq!(store.len(), 1);
+    store.clear();
+    assert!(store.is_empty());
+    assert_eq!(store.len(), 0);
+    assert_eq!(store.grant("bob", "admin"), Ok(true));
+}
+
+#[test]
+fn stores_with_different_insertion_order_are_equal() {
+    let mut first = RoleStore::new();
+    first.grant("alice", "admin").unwrap();
+    first.grant_on("bob", "editor", &article()).unwrap();
+    let mut second = RoleStore::new();
+    second.grant_on("bob", "editor", &article()).unwrap();
+    second.grant("alice", "admin").unwrap();
+    assert_eq!(first, second);
+}
+
+#[test]
+fn error_display_messages_are_stable() {
+    let cases = [
+        (RoleError::EmptySubject, "subject must not be empty"),
+        (RoleError::InvalidSubject("x".into()), "invalid subject `x`"),
+        (RoleError::EmptyRole, "role name must not be empty"),
+        (RoleError::InvalidRole("x".into()), "invalid role name `x`"),
+        (
+            RoleError::EmptyResource,
+            "resource class and id must not be empty",
+        ),
+        (
+            RoleError::InvalidResource("x".into()),
+            "invalid resource `x`",
+        ),
+    ];
+    for (error, expected) in cases {
+        assert_eq!(error.to_string(), expected);
+    }
+}

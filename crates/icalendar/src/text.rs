@@ -226,9 +226,13 @@ pub(crate) fn split_unescaped(input: &str, sep: char) -> Vec<String> {
     parts
 }
 
-/// Remove CR/LF so a user-supplied value cannot inject a content line.
+/// Replace control characters with spaces so user-supplied text cannot inject
+/// a content line or embed invisible control bytes.
 pub(crate) fn sanitize_single_line(input: &str) -> String {
-    input.replace(['\r', '\n'], " ")
+    input
+        .chars()
+        .map(|ch| if ch.is_control() { ' ' } else { ch })
+        .collect()
 }
 
 /// Quote a parameter value when it contains reserved characters.

@@ -143,6 +143,12 @@ impl Uploader {
     }
 
     /// Replace unsafe characters with `_` and reject path traversal.
+    ///
+    /// An empty input returns [`UploaderError::EmptyFilename`]. Names equal to
+    /// `.`, or containing `/`, `\\` or any `..` substring, return
+    /// [`UploaderError::InvalidFilename`]. Every other non-ASCII character and
+    /// every other ASCII character outside letters, digits, `.`, `_` and `-`
+    /// is replaced with `_`.
     pub fn sanitize_filename(filename: &str) -> Result<String, UploaderError> {
         if filename.is_empty() {
             return Err(UploaderError::EmptyFilename);
@@ -154,16 +160,14 @@ impl Uploader {
         {
             return Err(UploaderError::InvalidFilename);
         }
-        let cleaned: String = filename
-            .chars()
-            .map(|ch| {
-                if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
-                    ch
-                } else {
-                    '_'
-                }
-            })
-            .collect();
+        let mut cleaned = String::with_capacity(filename.len());
+        for ch in filename.chars() {
+            if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
+                cleaned.push(ch);
+            } else {
+                cleaned.push('_');
+            }
+        }
         if cleaned == "." || cleaned == ".." {
             return Err(UploaderError::InvalidFilename);
         }
@@ -176,11 +180,16 @@ impl Uploader {
     }
 
     /// Relative storage path for a safe filename.
+    ///
+    /// Leading and trailing `/` characters are trimmed from `store_dir`. When
+    /// the directory is empty or contains only `/` characters, the path is
+    /// just `filename`.
     pub fn path(&self, filename: &str) -> String {
-        if self.store_dir.is_empty() {
+        let directory = self.store_dir.trim_matches('/');
+        if directory.is_empty() {
             filename.to_string()
         } else {
-            format!("{}/{}", self.store_dir.trim_matches('/'), filename)
+            format!("{directory}/{filename}")
         }
     }
 
@@ -209,10 +218,12 @@ impl Uploader {
         if file.data.is_empty() {
             return Err(UploaderError::EmptyFile);
         }
-        if version.is_empty()
+        if version.trim().is_empty()
+            || version == "."
             || version.contains('/')
             || version.contains('\\')
             || version.contains("..")
+            || version.chars().any(char::is_control)
         {
             return Err(UploaderError::InvalidFilename);
         }
@@ -222,6 +233,9 @@ impl Uploader {
     }
 
     /// Validate `original` and return its stored bytes, if present.
+    ///
+    /// The original filename is sanitized with the same rules as [`Self::store`],
+    /// so a lookup works with the name before sanitizing as well as after.
     pub fn retrieve<'a, S: Storage>(
         &self,
         storage: &'a S,

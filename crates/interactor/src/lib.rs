@@ -95,7 +95,8 @@ impl Error {
 /// Shared state passed through an interactor and an organizer.
 ///
 /// Values are stored by string key as JSON values. The context also holds the
-/// first/only failure recorded through [`Context::fail`].
+/// most recent failure recorded through [`Context::fail`] or returned by an
+/// [`Organizer`].
 #[derive(Debug, Clone, Default)]
 pub struct Context {
     values: BTreeMap<String, Value>,

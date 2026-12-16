@@ -136,8 +136,13 @@ pub struct RRule {
 
 impl RRule {
     /// Creates an empty rule anchored at `dtstart` (Monday week start,
-    /// `INTERVAL=1`, no frequency, no limits).
+    /// `INTERVAL=1`, no frequency, no limits). Fractional seconds on `dtstart`
+    /// are truncated to whole seconds.
     pub fn new(dtstart: NaiveDateTime) -> RRule {
+        // Recurrences have one-second precision. Normalize the anchor so a
+        // fractional second on `dtstart` never drops an otherwise matching
+        // occurrence at the same whole second.
+        let dtstart = dtstart.with_nanosecond(0).unwrap_or(dtstart);
         RRule {
             dtstart,
             freq: None,

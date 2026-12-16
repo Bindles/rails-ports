@@ -287,8 +287,9 @@ pub fn parse_date(s: &str) -> Result<NaiveDate, IsodateError> {
 
 /// Formats a date as `YYYY-MM-DD`.
 ///
-/// Years `0..=9999` are zero-padded to four digits. Other years (possible with
-/// `chrono::NaiveDate`) use their full signed year number.
+/// Years `0..=9999` are zero-padded to four digits (`0042-03-05`). Other years
+/// (possible with `chrono::NaiveDate`) use their full signed year number with
+/// no extra zero padding (`-1-12-31`, `10000-01-01`).
 ///
 /// ```
 /// use isodate::{date_isoformat, parse_date};
@@ -297,7 +298,12 @@ pub fn parse_date(s: &str) -> Result<NaiveDate, IsodateError> {
 /// assert_eq!(date_isoformat(&date), "2024-02-29");
 /// ```
 pub fn date_isoformat(date: &NaiveDate) -> String {
-    format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
+    let year = date.year();
+    if (0..=9999).contains(&year) {
+        format!("{year:04}-{:02}-{:02}", date.month(), date.day())
+    } else {
+        format!("{year}-{:02}-{:02}", date.month(), date.day())
+    }
 }
 
 /// Parses an ISO 8601 time of day.

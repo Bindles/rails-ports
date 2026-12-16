@@ -288,3 +288,29 @@ fn compatible_skips_empty_available_entries() {
         Some("fr-CA")
     );
 }
+
+#[test]
+fn wildcard_only_matches_after_higher_quality_tags_fail() {
+    let header = AcceptLanguage::parse("fr;q=0.9,en;q=0.8,*;q=0.1");
+    assert_eq!(
+        header.compatible_language_from(&["de", "en"]).as_deref(),
+        Some("en")
+    );
+    assert_eq!(
+        header.compatible_language_from(&["de", "es"]).as_deref(),
+        Some("de")
+    );
+}
+
+#[test]
+fn quality_boundaries_are_inclusive_and_out_of_range_is_zero() {
+    let header = AcceptLanguage::parse("en;q=1.0,fr;q=1.0001,de;q=0.0,es;q=0.0001");
+    assert_eq!(
+        header.user_preferred_languages(),
+        vec!["en".to_string(), "es".to_string()]
+    );
+    assert_eq!(header.languages()[0], lang("en", 1.0));
+    assert_eq!(header.languages()[1], lang("es", 0.0001));
+    assert_eq!(header.languages()[2].quality, 0.0);
+    assert_eq!(header.languages()[3].quality, 0.0);
+}

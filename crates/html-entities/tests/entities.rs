@@ -83,3 +83,20 @@ fn ampersand_edge_cases_do_not_panic_or_loop() {
     assert_eq!(decode("a & b"), "a & b");
     assert_eq!(decode("😀&amp;😀"), "😀&😀");
 }
+
+#[test]
+fn numeric_parsing_edges_and_large_unicode_encoding() {
+    assert_eq!(decode("&#x00000041;&#x00000042"), "AB");
+    assert_eq!(decode("&#xFFFFFFFF;"), "\u{FFFD}");
+    assert_eq!(decode("&#x1FFFFFFFF;"), "&#x1FFFFFFFF;");
+    assert_eq!(decode("&notit; &lt;script&gt;"), "&notit; <script>");
+    assert_eq!(decode("&#x0D;&#10;&#9;"), "\r\n\t");
+    assert_eq!(decode("&#x7F;"), "\u{7f}");
+    assert_eq!(encode_non_ascii("é😀a&b"), "&#xE9;&#x1F600;a&amp;b");
+    let long = "é".repeat(3_000);
+    assert_eq!(encode_non_ascii(&long), "&#xE9;".repeat(3_000));
+    assert_eq!(
+        decode("&amp;&AMP;&lt;&LT;&gt;&GT;&quot;&QUOT;"),
+        "&&<<>>\"\""
+    );
+}

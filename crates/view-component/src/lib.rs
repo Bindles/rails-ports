@@ -125,13 +125,62 @@ impl Component {
     }
 
     /// Replace `{{attributes}}`, `{{content}}` and `{{slot:name}}`.
+    ///
+    /// Substitution is single-pass: placeholder text inside an attribute value,
+    /// the main content or a slot value is emitted literally and is not expanded
+    /// again. Unknown placeholders stay in the output unchanged. Templates are
+    /// trusted markup; attribute names are emitted verbatim, while attribute
+    /// values, slot values and content are HTML escaped.
     pub fn render(&self) -> String {
-        let mut out = self
-            .template
-            .replace("{{attributes}}", &self.attributes.render());
-        out = out.replace("{{content}}", &escape_html(&self.content));
-        for (name, value) in &self.slots {
-            out = out.replace(&format!("{{{{slot:{name}}}}}"), &escape_html(value));
+        let mut out = String::with_capacity(self.template.len());
+        let template = self.template.as_str();
+        let mut index = 0;
+        while index < template.len() {
+            let Some(rest) = template.get(index..) else {
+                break;
+            };
+            let Some(open) = rest.find("{{") else {
+                out.push_str(rest);
+                break;
+            };
+            out.push_str(&rest[..open]);
+            let token_start = index + open + 2;
+            let Some(token_rest) = template.get(token_start..) else {
+                out.push_str("{{");
+                index = token_start;
+                continue;
+            };
+            let Some(close) = token_rest.find("}}") else {
+                out.push_str("{{");
+                index = token_start;
+                continue;
+            };
+            let token = &token_rest[..close];
+            let after = token_start + close + 2;
+            match token {
+                "attributes" => {
+                    out.push_str(&self.attributes.render());
+                    index = after;
+                }
+                "content" => {
+                    out.push_str(&escape_html(&self.content));
+                    index = after;
+                }
+                _ => {
+                    if let Some(name) = token.strip_prefix("slot:") {
+                        if let Some(value) = self.slots.get(name) {
+                            out.push_str(&escape_html(value));
+                            index = after;
+                        } else {
+                            out.push_str("{{");
+                            index = token_start;
+                        }
+                    } else {
+                        out.push_str("{{");
+                        index = token_start;
+                    }
+                }
+            }
         }
         out
     }

@@ -33,7 +33,10 @@
 //!   `-` to append. `remove`, `replace`, `move` and `test` need an existing
 //!   index.
 //! - Moving a value into a child of itself is rejected. Moving a path onto
-//!   itself is a no-op after checking that the source exists.
+//!   itself is a no-op after checking that the source exists. A move resolves
+//!   its destination after removing the source, so array indices follow the
+//!   post-removal array (moving `/list/0` to `/list/2` in a three-item array
+//!   gives `["b", "c", "a"]`).
 //! - A patch document must be a JSON array. JSON Patch cannot remove or test
 //!   the root as a value except where the operation rules allow (add/replace
 //!   and test on `""` work; remove of `""` is rejected).

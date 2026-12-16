@@ -88,9 +88,9 @@ impl Markup {
         &self.0
     }
 
-    /// Escapes `value` and appends it to this `Markup`.
+    /// Escapes `value` and appends it directly to this `Markup` buffer.
     pub fn push_str(&mut self, value: &str) {
-        self.0.push_str(&escape_to_string(value));
+        push_escaped(value, &mut self.0);
     }
 
     /// Appends another `Markup` value verbatim (trusted HTML).
@@ -108,7 +108,9 @@ impl Markup {
     /// assert_eq!(Markup::join(&items, &sep).as_str(), "a&amp;b, <i>c</i>");
     /// ```
     pub fn join(items: &[Markup], sep: &Markup) -> Markup {
-        let mut out = String::new();
+        let total = items.iter().map(|item| item.0.len()).sum::<usize>()
+            + sep.0.len() * items.len().saturating_sub(1);
+        let mut out = String::with_capacity(total);
         for (index, item) in items.iter().enumerate() {
             if index > 0 {
                 out.push_str(&sep.0);
@@ -160,6 +162,13 @@ pub fn escape(value: &str) -> Markup {
 
 fn escape_to_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
+    push_escaped(value, &mut out);
+    out
+}
+
+/// Escape HTML special characters directly into `out` without a temporary
+/// allocation.
+fn push_escaped(value: &str, out: &mut String) {
     for ch in value.chars() {
         match ch {
             '&' => out.push_str("&amp;"),
@@ -170,5 +179,4 @@ fn escape_to_string(value: &str) -> String {
             _ => out.push(ch),
         }
     }
-    out
 }

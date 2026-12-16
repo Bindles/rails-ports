@@ -40,8 +40,8 @@
 //!
 //! Ports the server-side helpers of `turbo-rails`: `Turbo::Streams::TagBuilder`
 //! actions and `turbo_frame_tag`. Template bodies are raw HTML and are never
-//! escaped; attribute values (`target`, `targets`, `id`, `src`) are HTML
-//! escaped.
+//! escaped, so sanitize untrusted content before passing it here; attribute
+//! values (`target`, `targets`, `id`, `src`) are HTML escaped.
 //!
 //! # Limits
 //!
@@ -76,10 +76,11 @@ pub struct TurboRequest {
 
 /// Read Turbo request headers.
 ///
-/// `frame` comes from the `Turbo-Frame` header (trimmed; empty counts as
-/// absent). `stream` is true when any `Accept` header value contains
-/// `text/vnd.turbo-stream.html`, case-insensitively and with parameters
-/// allowed.
+/// `frame` comes from the `Turbo-Frame` header (trimmed; empty or non-UTF-8
+/// counts as absent). `stream` is true when any `Accept` header value contains
+/// the substring `text/vnd.turbo-stream.html`, case-insensitively and with
+/// parameters allowed. Because the match is a substring, a token such as
+/// `text/vnd.turbo-stream.htmlx` also counts as a stream request.
 ///
 /// ```
 /// let headers = http::HeaderMap::new();

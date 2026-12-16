@@ -383,3 +383,13 @@ fn scenario_with_multiple_rules_in_declaration_order() {
         Err(err_for("destroy", "Comment"))
     );
 }
+
+#[test]
+fn nested_conditions_are_safe_for_missing_keys_and_non_objects() {
+    let ability =
+        Ability::new().allow_when("update", "Post", |post| post["owner"]["id"] == json!(1));
+    assert!(!ability.can_record("update", "Post", &json!({})));
+    assert!(!ability.can_record("update", "Post", &json!(null)));
+    assert!(!ability.can_record("update", "Post", &json!({"owner": {"id": 2}})));
+    assert!(ability.can_record("update", "Post", &json!({"owner": {"id": 1}})));
+}

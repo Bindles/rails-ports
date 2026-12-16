@@ -705,3 +705,36 @@ fn set_and_delete_never_change_the_input_on_error() {
     let _ = Path::new("missing").unwrap().set(&json!(5), json!(1));
     assert_eq!(doc, before);
 }
+
+#[test]
+fn overflowing_array_index_is_invalid_not_out_of_range() {
+    let doc = json!({"items": [1, 2]});
+    let huge = "999999999999999999999999999999999999999";
+    let spec = format!("items.{huge}");
+    let path = Path::new(&spec).unwrap();
+
+    let (error_path, segment, message) = path_access(path.get(&doc).unwrap_err());
+    assert_eq!(error_path, spec);
+    assert_eq!(segment, huge);
+    assert_eq!(message, "invalid array index");
+
+    let (_, segment, message) = path_access(path.set(&doc, json!(3)).unwrap_err());
+    assert_eq!(segment, huge);
+    assert_eq!(message, "invalid array index");
+
+    let (_, segment, message) = path_access(path.delete(&doc).unwrap_err());
+    assert_eq!(segment, huge);
+    assert_eq!(message, "invalid array index");
+
+    // An intermediate overflowing segment also reports an invalid index.
+    let nested = format!("items.{huge}.value");
+    let error = Path::new(&nested).unwrap().set(&doc, json!(3)).unwrap_err();
+    let (_, segment, message) = path_access(error);
+    assert_eq!(segment, huge);
+    assert_eq!(message, "invalid array index");
+
+    // An index that fits in usize but is past the end is out of range.
+    let (_, segment, message) = path_access(Path::new("items.99").unwrap().get(&doc).unwrap_err());
+    assert_eq!(segment, "99");
+    assert_eq!(message, "index out of range");
+}

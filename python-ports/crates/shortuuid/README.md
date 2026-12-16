@@ -73,8 +73,10 @@ fn main() {
   digits in either case. Anything else is `InvalidUuid`.
 - **Random ids.** `uuid()` takes 16 bytes from the OS RNG (`getrandom`), sets
   the version 4 nibble and the RFC 4122 variant bits, and encodes the result.
-- **Alphabet rules.** 1 to 57 unique Unicode scalar values. Every error from
-  `with_alphabet` carries a reason in the `InvalidAlphabet` string.
+- **Alphabet rules.** 1 to 57 unique Unicode scalar values. Encoding and
+  decoding work in characters rather than bytes, so non-ASCII alphabets
+  round-trip correctly. Every error from `with_alphabet` carries a reason in
+  the `InvalidAlphabet` string.
 - **Single-character alphabet.** A one-character alphabet encodes every UUID
   as that one character; decoding any run of that character gives the all-zero
   UUID.
@@ -119,8 +121,9 @@ CARGO_TARGET_DIR=/tmp/py-target/shortuuid cargo test -p shortuuid --all-features
 
 The suite covers the pinned default-alphabet vectors, both UUID input forms,
 uppercase hex, zero padding, round trips, custom alphabets (hex, base 26,
-binary, one character, reversed 57 characters), alphabet validation, overflow
-and bad characters, and version 4 shape of generated ids.
+binary, one character, reversed 57 characters and a 24-letter Greek Unicode
+alphabet), alphabet validation, overflow and bad characters, and version 4
+shape of generated ids.
 
 ## License
 

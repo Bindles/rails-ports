@@ -39,7 +39,8 @@ impl Duration {
     /// # Errors
     ///
     /// Returns [`FugitError::InvalidDuration`] for empty input, negative
-    /// values, missing or unknown units, and malformed numbers.
+    /// values, missing or unknown units, malformed numbers, and totals that
+    /// overflow to a non-finite value.
     pub fn parse(input: &str) -> Result<Duration, FugitError> {
         let text = input.trim();
         if text.is_empty() {
@@ -109,6 +110,9 @@ impl Duration {
                 .ok_or_else(|| invalid(input, format!("unknown unit `{unit_text}`")))?;
 
             total += value * multiplier;
+            if !total.is_finite() {
+                return Err(invalid(input, "duration is not finite"));
+            }
             saw_segment = true;
         }
 

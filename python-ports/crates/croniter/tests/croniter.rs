@@ -1000,3 +1000,21 @@ fn sparse_rules_and_subseconds_match_old_contract() {
     let mut prev_exact = cron("0 0 1 1 * 0", dt(2026, 1, 1, 0, 0, 0));
     assert_eq!(prev_exact.get_prev(), Some(dt(2025, 1, 1, 0, 0, 0)));
 }
+
+#[test]
+fn century_leap_years_follow_gregorian_rules() {
+    let mut next = cron("0 0 29 2 *", dt(1897, 1, 1, 0, 0, 0));
+    assert_eq!(next.get_next(), Some(dt(1904, 2, 29, 0, 0, 0)));
+    let mut prev = cron("0 0 29 2 *", dt(1901, 1, 1, 0, 0, 0));
+    assert_eq!(prev.get_prev(), Some(dt(1896, 2, 29, 0, 0, 0)));
+
+    let mut next_2100 = cron("0 0 29 2 *", dt(2097, 1, 1, 0, 0, 0));
+    assert_eq!(next_2100.get_next(), Some(dt(2104, 2, 29, 0, 0, 0)));
+    let mut prev_2000 = cron("0 0 29 2 *", dt(2001, 1, 1, 0, 0, 0));
+    assert_eq!(prev_2000.get_prev(), Some(dt(2000, 2, 29, 0, 0, 0)));
+    assert!(next_2100.matches(dt(2104, 2, 29, 0, 0, 0)));
+    assert!(!next_2100.matches(dt(2100, 2, 28, 0, 0, 0)));
+
+    let c = cron("0 0 * * *", dt(2026, 1, 1, 0, 0, 0));
+    assert!(c.next_times(0).is_empty());
+}

@@ -80,9 +80,10 @@ fn main() {
 
 A key is 32 bytes: the first 16 bytes are the HMAC-SHA256 signing key and the
 last 16 bytes are the AES-128-CBC encryption key. `Fernet::new` decodes
-URL-safe base64 with or without `=` padding; a bad alphabet, bad padding or a
-decoded length other than 32 bytes returns `InvalidKey`. `generate_key`
-produces the padded 44-character form, as Python does.
+URL-safe base64 with or without `=` padding; a bad alphabet, bad padding,
+non-canonical trailing bits or a decoded length other than 32 bytes returns
+`InvalidKey`. `generate_key` produces the padded 44-character form, as Python
+does.
 
 ### Token
 
@@ -100,7 +101,8 @@ After URL-safe base64 decoding, a token is:
   before anything is decrypted.
 - Encoding uses standard URL-safe base64 **with** `=` padding (for example
   73 raw bytes become 100 characters ending in `==`), matching Python's
-  `urlsafe_b64encode`. Decoding accepts both padded and unpadded base64.
+  `urlsafe_b64encode`. Decoding accepts both padded and unpadded base64 and
+  rejects non-canonical trailing bits; keys follow the same strict decoding.
 
 ### Decryption checks
 
@@ -168,11 +170,12 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/fernet cargo test -p fernet --all-features --locked --offline
 ```
 
-19 integration tests plus 2 doctests cover key parsing and generation, round
+20 integration tests plus 2 doctests cover key parsing and generation, round
 trips for lengths 0 to 65,537 and arbitrary binary data, token layout checked
-independently with raw HMAC/AES primitives, base64 padding patterns, the
-Python `cryptography` token and deterministic fixed vector, bit-flip tampering
-at every byte of a token, malformed base64, correctly signed tokens with bad
+independently with raw HMAC/AES primitives, base64 padding patterns,
+non-canonical trailing-bit rejection for keys and tokens, the Python
+`cryptography` token and deterministic fixed vector, bit-flip tampering at
+every byte of a token, malformed base64, correctly signed tokens with bad
 version/length/padding, wrong keys, TTL boundaries, future timestamps, huge
 TTLs, `extract_timestamp`, `decrypt_any_key`, and error formatting.
 

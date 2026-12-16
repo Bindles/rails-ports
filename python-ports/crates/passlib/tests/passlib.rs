@@ -636,3 +636,20 @@ fn errors_display_and_traits() {
         PasslibError::MalformedHash("x".to_owned())
     );
 }
+
+#[test]
+fn upper_round_bound_is_validated_without_hashing() {
+    assert_eq!(
+        needs_update(&with_rounds(SHA256_VECTOR, "100000000")),
+        Err(PasslibError::InvalidRounds(100_000_000))
+    );
+    assert_eq!(
+        needs_update(&with_rounds(SHA512_VECTOR, "99999999999999999999")),
+        Err(PasslibError::InvalidRounds(u32::MAX))
+    );
+    assert_eq!(
+        needs_update(&with_rounds(SHA256_VECTOR, "99999999")),
+        Ok(false)
+    );
+    assert_eq!(needs_update(&with_rounds(SHA512_VECTOR, "1000")), Ok(true));
+}

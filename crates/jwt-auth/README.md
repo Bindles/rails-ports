@@ -60,15 +60,21 @@ fn main() -> Result<(), jwt_auth::JwtError> {
 }
 ```
 
-Revocation and the axum extractor:
+Revocation checks the `jti` claim, so tokens without `jti` cannot be revoked.
+The axum extractor reads a `JwtAuth` extension and a bearer token:
 
 ```rust,ignore
 use axum::{Extension, Router, routing::get};
-use jwt_auth::{AuthenticatedToken, JwtAuth, JwtConfig};
+use jwt_auth::{AuthenticatedToken, JwtAuth, JwtConfig, JwtError};
+use serde_json::json;
 
 let config = JwtConfig::new(b"super-secret-key");
+let token = config
+    .encode(&json!({"sub": "user-1", "jti": "token-1"}))
+    .unwrap();
 let auth = JwtAuth::new(config);
 auth.revoke("token-1", None);
+assert_eq!(auth.verify(&token, 0), Err(JwtError::Revoked));
 
 let app: Router = Router::new()
     .route("/me", get(|token: AuthenticatedToken| async move {

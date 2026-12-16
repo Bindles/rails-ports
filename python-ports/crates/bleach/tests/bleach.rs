@@ -634,3 +634,32 @@ fn allow_lists_and_protocol_decoding_fast_paths() {
         "<a href=\"https://example.com\" title=\"x\">x</a>"
     );
 }
+
+#[test]
+fn long_numeric_entities_are_decoded_and_preserved() {
+    // Text preserves numeric references of any digit length.
+    assert_eq!(clean("&#000000065;"), "&#000000065;");
+    assert_eq!(clean("&#x000000041;"), "&#x000000041;");
+
+    // Attribute values decode the whole reference, including leading zeros.
+    assert_eq!(
+        clean(r#"<a title="&#000000065; &#x000000041; &#0000000000000000000000065;">x</a>"#),
+        "<a title=\"A A A\">x</a>"
+    );
+
+    // Long references cannot hide a disallowed URL scheme.
+    assert_eq!(
+        clean(r#"<a href="java&#0000000099;cript:alert(1)">x</a>"#),
+        "<a>x</a>"
+    );
+    assert_eq!(
+        clean(r#"<a href="&#x00000006a;avascript:alert(1)">x</a>"#),
+        "<a>x</a>"
+    );
+
+    // Out-of-range code points saturate to the replacement character.
+    assert_eq!(
+        clean(r#"<a title="&#99999999999999999999; &#xFFFFFFFFFFFF;">x</a>"#),
+        "<a title=\"\u{fffd} \u{fffd}\">x</a>"
+    );
+}

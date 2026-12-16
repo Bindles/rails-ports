@@ -65,6 +65,7 @@ fn main() -> Result<(), lockbox::LockboxError> {
 | `encrypt_with_context(plaintext, context)` / `decrypt_with_context(ciphertext, context)` | Same, authenticating `context` as AAD. |
 | `blind_index(value)` | HMAC-SHA256 index of the exact value, 64 lowercase hex chars. |
 | `blind_index_normalized(value)` | Index of `value.trim().to_lowercase()`. |
+| `LockboxError` | `InvalidKey`, `InvalidFormat`, `DecryptionFailed`, `Random`, `EncryptionFailed`. |
 
 ## Stored format
 
@@ -82,7 +83,11 @@ v1:<standard base64( nonce[12] || ciphertext || GCM tag[16] )>
 - Every encryption uses a fresh random nonce, so encrypting the same plaintext
   twice gives different ciphertexts.
 - `encrypt("") == Ok("")` and `decrypt("") == Ok("")`. An empty plaintext is
-  not encrypted and carries no context binding.
+  not encrypted and carries no context binding, so
+  `decrypt_with_context("", any_context)` also returns `Ok("")`.
+- `from_base64` requires padded standard base64 that decodes to 32 bytes (44
+  characters with one `=`); unpadded, URL-safe or wrong-length keys return
+  `InvalidKey`.
 
 ## Blind indexes
 

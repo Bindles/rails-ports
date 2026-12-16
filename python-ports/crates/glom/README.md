@@ -81,7 +81,7 @@ Segments are applied left to right:
 |---|---|---|
 | object | any text | literal key lookup, even if numeric (`doc.0` reads key `"0"`) |
 | array | ASCII digits only (`0`, `01`, `12`) | index lookup; leading zeros are allowed |
-| array | anything else (`x`, `-1`, `+1`, `1x`) | `PathAccess` message `"invalid array index"` |
+| array | anything else (`x`, `-1`, `+1`, `1x`) or digits that overflow `usize` | `PathAccess` message `"invalid array index"` |
 | array | index `>= len` | `PathAccess` message `"index out of range"` |
 | object | missing key | `PathAccess` message `"missing key"` |
 | null, bool, number, string | any segment | `PathAccess` message `"expected object or array"` |
@@ -138,7 +138,8 @@ changed.
   addressed.
 - No trimming: whitespace around or inside segments is part of the key.
 - Array indices must be plain ASCII digits; signs, spaces and other numeric
-  spellings are rejected.
+  spellings are rejected. A long digit-only segment that does not fit in
+  `usize` is reported as `"invalid array index"`, not `"index out of range"`.
 - `set` has no default-factory, "skip existing" or "require existing" modes.
 - `get_with_default` returns the default for every access error from `get`.
   Malformed specs still fail earlier, in `Path::new`.
@@ -154,11 +155,11 @@ CARGO_TARGET_DIR=/tmp/py-target/glom cargo test -p glom --all-features --locked 
 ```
 
 The suite covers spec parsing and rejection, object/array/primitive
-traversal, every `PathAccess` message, `get_with_default`, `set` updates,
-inserts, intermediate object creation, numeric keys versus array indices,
-array replace/append and index errors, `TypeMismatch`, delete for keys and
-array items, round trips, unicode and whitespace segments, error displays and
-input immutability.
+traversal, every `PathAccess` message, overflowing array-index digits,
+`get_with_default`, `set` updates, inserts, intermediate object creation,
+numeric keys versus array indices, array replace/append and index errors,
+`TypeMismatch`, delete for keys and array items, round trips, unicode and
+whitespace segments, error displays and input immutability.
 
 ## License
 

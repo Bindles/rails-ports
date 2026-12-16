@@ -48,8 +48,9 @@
 //!   returned unchanged as strings.
 //! - RSS dates use RFC 2822 (optional weekday, named zones `GMT`, `UT`, `EST`,
 //!   `EDT`, `CST`, `CDT`, `MST`, `MDT`, `PST`, `PDT`, or numeric `±HHMM`).
-//!   Atom dates use RFC 3339 with a required offset or `Z`. Unparseable dates
-//!   become `None` and never fail the parse.
+//!   The year must be two or four ASCII digits with no sign. Atom dates use
+//!   RFC 3339 with a required offset or `Z`. Unparseable dates become `None`
+//!   and never fail the parse.
 //!
 //! # Limits
 //!
@@ -993,8 +994,9 @@ fn parse_rfc2822_zone(token: &str) -> Option<i32> {
 /// Weekday is optional (any text before a comma is ignored), named zones
 /// `GMT`, `UT`, `UTC`, `EST`, `EDT`, `CST`, `CDT`, `MST`, `MDT`, `PST` and
 /// `PDT` are accepted, and numeric offsets use `±HHMM`. Seconds are optional.
-/// Dates without a recognised zone, with comments, or with invalid calendar
-/// values return `None`.
+/// The year must be exactly two or four ASCII digits (no sign). Dates without
+/// a recognised zone, with comments, or with invalid calendar values return
+/// `None`.
 fn parse_rfc2822(text: &str) -> Option<DateTime<Utc>> {
     let mut body = text.trim();
     if let Some((_, after_comma)) = body.split_once(',') {
@@ -1012,17 +1014,19 @@ fn parse_rfc2822(text: &str) -> Option<DateTime<Utc>> {
     }
     let day: u32 = tokens[0].parse().ok()?;
     let month = month_from_name(tokens[1])?;
-    let year_raw: i32 = tokens[2].parse().ok()?;
-    let year = match tokens[2].len() {
-        2 => {
-            if year_raw < 50 {
-                2000 + year_raw
-            } else {
-                1900 + year_raw
-            }
+    let year_token = tokens[2];
+    if !matches!(year_token.len(), 2 | 4) || !year_token.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let year_raw: i32 = year_token.parse().ok()?;
+    let year = if year_token.len() == 2 {
+        if year_raw < 50 {
+            2000 + year_raw
+        } else {
+            1900 + year_raw
         }
-        4 => year_raw,
-        _ => return None,
+    } else {
+        year_raw
     };
     let (hour, minute, second) = parse_hms(tokens[3])?;
     let offset_seconds = parse_rfc2822_zone(tokens[4])?;

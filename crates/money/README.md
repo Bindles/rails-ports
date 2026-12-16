@@ -50,8 +50,11 @@ assert_eq!(yen.minor(), 1235);
 | `checked_neg()` / `neg()` | Negation (`checked_neg` reports `i64::MIN` overflow) |
 | `allocate(&[u64])` | Split by ratios without losing a minor unit |
 | `format()` / `format_with(&FormatOptions)` | Symbol, separators, decimals, position, sign placement |
+| `FormatOptions` | Fields `symbol: Option<String>`, `thousands_separator`, `decimal_separator`, `decimal_places: Option<usize>`, `symbol_position: SymbolPosition`, `negative_sign_before: bool`; `Default` uses `,`, `.`, currency exponent, `Before` and `true` |
+| `SymbolPosition::{Before, After}` | Currency symbol before (`$1.00`) or after (`1.00 $`) the number |
 | `parse(input, currency)` | Parse with a known currency; accepts its symbol/code, sign, parentheses, `,` thousands |
 | `parse_with_currency(input)` | Detect ISO code or unambiguous symbol, then parse |
+| `MoneyError` | `CurrencyMismatch`, `Overflow`, `DivisionByZero`, `InvalidAmount`, `InvalidRatio`, `MissingRate`, `InvalidRate`, `UnknownCurrency`, `InvalidFormat` |
 | `ExchangeRates` | `set_rate`, `rate` (direct or inverse), `convert` with half-away-from-zero rounding |
 | `Serialize` / `Deserialize` | `{"minor": 1234, "currency": "USD"}` |
 
@@ -68,7 +71,9 @@ assert_eq!(yen.minor(), 1235);
   the sign first (`-$5.00`).
 - Extra fractional digits round half away from zero (`12.345` USD is `1235`
   minor units). Fractional digits beyond the first discarded digit do not
-  change the result (`12.3449` is `1234`).
+  change the result (`12.3449` is `1234`). Fraction rounding uses checked
+  arithmetic, so an input that overflows `i128` or `i64` while rounding
+  returns `InvalidAmount` instead of panicking.
 - `Currency::ALL_CURRENCIES` is not called `ALL` because `ALL` is the ISO code
   of the Albanian Lek (`Currency::ALL`).
 - `Money::neg()` uses wrapping primitive negation on the single `i64::MIN`

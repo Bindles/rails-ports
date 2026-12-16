@@ -58,12 +58,14 @@ The crate has no file or network I/O: `Message::parse` takes raw bytes.
 ## Behaviour notes
 
 - **Headers**: the header block ends at the first blank line. Folded lines
-  (starting with space or tab) are joined with one space. A line without `:`
-  (or with whitespace in the header name) is `MalformedHeader`.
+  (starting with space or tab) are joined with one space; empty continuation
+  lines are ignored. Duplicate headers are kept in order: `get` returns the
+  first value and `all` returns every value. A line without `:` (or with
+  whitespace in the header name) is `MalformedHeader`.
 - **Encoded words**: `B`/`Q` (case-insensitive), adjacent encoded words
   separated only by whitespace are joined without the whitespace, malformed
-  encoded words stay literal. Charsets: UTF-8, US-ASCII, ISO-8859-1,
-  Windows-1252; any other charset falls back to lossy UTF-8.
+  encoded words stay literal. Charsets: UTF-8, US-ASCII (decoded as lossy
+  UTF-8), ISO-8859-1, Windows-1252; any other charset falls back to lossy UTF-8.
 - **Addresses**: comments are stripped, quoted display names are unescaped,
   RFC 2047 display names are decoded, and group syntax (`Team: a@x, b@x;`) is
   handled best-effort by dropping the group label and keeping the members.
@@ -71,8 +73,9 @@ The crate has no file or network I/O: `Message::parse` takes raw bytes.
   repeated whitespace are tolerated. An unparseable date yields `None` and
   never fails the message.
 - **Content-Type**: media type normalized to lowercase; quoted parameter
-  values are unescaped; missing or invalid type falls back to `text/plain`.
-  `charset` is lowercased; text parts without a charset default to
+  values are unescaped; missing or invalid type (empty part, extra `/` or
+  control characters) falls back to `text/plain` while still parsing valid
+  parameters. `charset` is lowercased; text parts without a charset default to
   `us-ascii`. `filename` comes from `Content-Disposition` and falls back to
   the Content-Type `name` parameter; RFC 2047 filenames are decoded.
 - **Multipart**: recursive splitting on the boundary parameter; a missing

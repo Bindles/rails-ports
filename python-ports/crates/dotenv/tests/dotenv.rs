@@ -382,3 +382,28 @@ fn helper_map_is_sorted() {
     let keys: Vec<&str> = m.keys().map(String::as_str).collect();
     assert_eq!(keys, vec!["a", "b"]);
 }
+
+#[test]
+fn multiline_quotes_normalize_crlf_and_preserve_lone_cr() {
+    let env = parse("DOUBLE=\"line1\r\nline2\"\r\nSINGLE='x\r\ny'\r\n");
+    assert_eq!(env["DOUBLE"], "line1\nline2");
+    assert_eq!(env["SINGLE"], "x\ny");
+
+    // A lone CR is not a line separator and stays literal inside quotes.
+    let env = parse("A=\"a\rb\"\nB=val\rC=2");
+    assert_eq!(env["A"], "a\rb");
+    assert_eq!(env["B"], "val\rC=2");
+}
+
+#[test]
+fn empty_comment_forms_and_uppercase_export() {
+    let env = parse("A= # comment\nB=#literal\nC=\t# tab comment\nD=");
+    assert_eq!(env["A"], "");
+    assert_eq!(env["B"], "#literal");
+    assert_eq!(env["C"], "");
+    assert_eq!(env["D"], "");
+
+    // `export` is recognized only in lowercase.
+    let err = parse_str("EXPORT FOO=bar\n").unwrap_err();
+    assert!(is_malformed_at(&err, 1));
+}

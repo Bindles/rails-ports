@@ -14,7 +14,7 @@
 //!     Some("Bonjour")
 //! );
 //! ```
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// Storage backend for translated attributes.
 pub trait Backend {
@@ -31,38 +31,52 @@ pub trait Backend {
 /// In-memory translation table keyed by id, locale and attribute.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MemoryBackend {
-    entries: HashMap<(u64, String, String), String>,
+    entries: HashMap<u64, HashMap<String, HashMap<String, String>>>,
 }
 
 impl Backend for MemoryBackend {
     fn read(&self, id: u64, locale: &str, attribute: &str) -> Option<String> {
-        self.entries
-            .get(&(id, locale.to_string(), attribute.to_string()))
-            .cloned()
+        self.entries.get(&id)?.get(locale)?.get(attribute).cloned()
     }
 
     fn write(&mut self, id: u64, locale: &str, attribute: &str, value: &str) {
-        self.entries.insert(
-            (id, locale.to_string(), attribute.to_string()),
-            value.to_string(),
-        );
+        self.entries
+            .entry(id)
+            .or_default()
+            .entry(locale.to_string())
+            .or_default()
+            .insert(attribute.to_string(), value.to_string());
     }
 
     fn delete(&mut self, id: u64, locale: &str, attribute: &str) -> bool {
-        self.entries
-            .remove(&(id, locale.to_string(), attribute.to_string()))
-            .is_some()
+        let Some(locales) = self.entries.get_mut(&id) else {
+            return false;
+        };
+        let Some(attributes) = locales.get_mut(locale) else {
+            return false;
+        };
+        let removed = attributes.remove(attribute).is_some();
+        if attributes.is_empty() {
+            locales.remove(locale);
+        }
+        if locales.is_empty() {
+            self.entries.remove(&id);
+        }
+        removed
     }
 
     fn locales(&self, id: u64) -> Vec<String> {
-        let mut locales: Vec<String> = Vec::new();
-        for (entry_id, locale, _) in self.entries.keys() {
-            if *entry_id == id && !locales.contains(locale) {
-                locales.push(locale.clone());
-            }
-        }
-        locales.sort();
-        locales
+        self.entries
+            .get(&id)
+            .map(|locales| {
+                locales
+                    .keys()
+                    .cloned()
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -87,16 +101,21 @@ impl std::fmt::Display for MobilityError {
 impl std::error::Error for MobilityError {}
 
 /// Translated attributes with a default locale and fallback order.
+///
+/// `Mobility` defaults to [`MemoryBackend`], so `Mobility` and
+/// `Mobility<MemoryBackend>` name the same type. Pass another [`Backend`]
+/// implementation to [`Mobility::with_backend`] to store translations
+/// elsewhere.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Mobility {
-    backend: MemoryBackend,
+pub struct Mobility<B = MemoryBackend> {
+    backend: B,
     /// Locale used last when no requested or fallback translation exists.
     pub default_locale: String,
     /// Fallback locales checked in order before the default locale.
     pub fallbacks: Vec<String>,
 }
 
-impl Mobility {
+impl Mobility<MemoryBackend> {
     /// Create an empty in-memory store with the given default locale.
     pub fn new(default_locale: &str) -> Self {
         Self {
@@ -105,9 +124,11 @@ impl Mobility {
             fallbacks: Vec::new(),
         }
     }
+}
 
-    /// Wrap an existing in-memory backend with the given default locale.
-    pub fn with_backend(backend: MemoryBackend, default_locale: &str) -> Self {
+impl<B: Backend> Mobility<B> {
+    /// Wrap an existing backend with the given default locale.
+    pub fn with_backend(backend: B, default_locale: &str) -> Self {
         Self {
             backend,
             default_locale: default_locale.to_string(),

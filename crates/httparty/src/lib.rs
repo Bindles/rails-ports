@@ -109,12 +109,19 @@ impl Client {
     }
 
     /// Add or replace a header sent with each request, and return the client.
+    ///
+    /// Header names are stored exactly as given. Use the same spelling when
+    /// replacing a header through this builder.
     pub fn header(mut self, key: &str, value: &str) -> Self {
         self.headers.insert(key.to_string(), value.to_string());
         self
     }
 
     /// Set basic authentication credentials and return the client.
+    ///
+    /// Each request gets `Authorization: Basic <base64(user:password)>`.
+    /// This replaces any default header named `Authorization` in any letter
+    /// case for that request.
     pub fn basic_auth(mut self, user: &str, password: &str) -> Self {
         self.basic_auth = Some((user.to_string(), password.to_string()));
         self
@@ -142,7 +149,16 @@ impl Client {
     }
 
     /// Send a request with a method and optional body, following redirects up to the limit.
-    /// A `303` redirect switches the next request to `GET` and drops the body.
+    ///
+    /// Status codes `301`, `302`, `303`, `307` and `308` are redirects. A `303`
+    /// redirect switches the next request to `GET` and drops the body; the
+    /// other redirect codes keep the method and body. The `Location` header is
+    /// matched without regard to case, surrounding whitespace is trimmed, and
+    /// a missing or empty value returns [`HttpError::MissingLocation`].
+    ///
+    /// The redirect check runs before the location lookup: once the limit is
+    /// reached, another redirect returns [`HttpError::TooManyRedirects`] even
+    /// when that response has no usable `Location` header.
     pub fn request(
         &self,
         transport: &dyn Transport,
@@ -158,6 +174,7 @@ impl Client {
             let mut headers = self.headers.clone();
             if let Some((user, password)) = &self.basic_auth {
                 let token = base64(format!("{user}:{password}").as_bytes());
+                headers.retain(|key, _| !key.eq_ignore_ascii_case("authorization"));
                 headers.insert("Authorization".to_string(), format!("Basic {token}"));
             }
             let request = Request {
@@ -177,9 +194,10 @@ impl Client {
                 .headers
                 .iter()
                 .find(|(key, _)| key.eq_ignore_ascii_case("location"))
-                .map(|(_, value)| value.clone())
+                .map(|(_, value)| value.trim())
+                .filter(|value| !value.is_empty())
                 .ok_or(HttpError::MissingLocation)?;
-            current_url = location;
+            current_url = location.to_string();
             if response.status == 303 {
                 current_method = "GET".to_string();
                 current_body = None;
@@ -191,12 +209,11 @@ impl Client {
 
 fn base64(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
-        let mut bytes = chunk.iter().copied();
-        let first = u32::from(bytes.next().unwrap_or(0));
-        let second = u32::from(bytes.next().unwrap_or(0));
-        let third = u32::from(bytes.next().unwrap_or(0));
+        let first = u32::from(chunk[0]);
+        let second = u32::from(*chunk.get(1).unwrap_or(&0));
+        let third = u32::from(*chunk.get(2).unwrap_or(&0));
         let block = (first << 16) | (second << 8) | third;
         out.push(char::from(TABLE[((block >> 18) & 63) as usize]));
         out.push(char::from(TABLE[((block >> 12) & 63) as usize]));

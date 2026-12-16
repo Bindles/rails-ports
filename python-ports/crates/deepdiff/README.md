@@ -118,6 +118,9 @@ Examples: `root['b']: 1 => 2`, `root['c']: added 5`,
   shifting later elements left.
 - `Changed`: the target key or index must already exist (`PathNotFound`
   otherwise).
+- The old value stored in `Changed.old`, and the value stored in `Removed`,
+  are descriptive only: `patch` does not verify them against the input.
+  `Added` on an object replaces an existing key with its stored value.
 - Parent traversal through a missing key or index gives `PathNotFound` with
   the full diff path. A segment that meets the wrong container kind gives
   `TypeMismatch` whose `path` is the container path reached so far (for
@@ -134,6 +137,36 @@ Examples: `root['b']: 1 => 2`, `root['c']: added 5`,
   out-of-order array removals. Use the diff list produced by `diff` (or diffs
   ordered the same way) for array shrink operations.
 
+## Examples
+
+```rust
+use deepdiff::{patch, Diff, DiffKind};
+use serde_json::json;
+
+let old = json!({"count": 1, "obsolete": true});
+let diffs = vec![
+    Diff {
+        path: "root['count']".to_string(),
+        kind: DiffKind::Changed { old: json!(1), new: json!(2) },
+    },
+    Diff {
+        path: "root['obsolete']".to_string(),
+        kind: DiffKind::Removed(json!(true)),
+    },
+];
+assert_eq!(patch(&old, &diffs).unwrap(), json!({"count": 2}));
+
+let err = patch(
+    &old,
+    &[Diff {
+        path: "root['missing']".to_string(),
+        kind: DiffKind::Removed(json!(null)),
+    }],
+)
+.unwrap_err();
+assert_eq!(err.to_string(), "path not found: root['missing']");
+```
+
 ## Tests
 
 From the repository root:
@@ -147,8 +180,8 @@ CARGO_TARGET_DIR=/tmp/py-target/deepdiff cargo test -p deepdiff --all-features -
 The suite covers equal values, every kind of change, object key ordering and
 Display strings, array growth/shrink ordering, number equality, key escaping,
 complex diff/patch round trips, root replacement, explicit add/remove/change
-patches, every `PatchError` case, malformed paths, edited diffs and Unicode
-keys.
+patches, stale payload values, every `PatchError` case, malformed paths,
+edited diffs and Unicode keys.
 
 ## License
 

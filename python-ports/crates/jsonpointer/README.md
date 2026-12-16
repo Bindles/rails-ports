@@ -65,7 +65,7 @@ assert_eq!(parse("/a~1b/m~0n").unwrap(), vec!["a/b".to_string(), "m~n".to_string
 
 - **Pointer syntax.** The empty string points to the whole document. Every other pointer must start with `/`. Tokens are split on `/`, so `"/"` is one empty token (the empty object key), `"//"` is two empty tokens, and `"/a//b"` contains an empty middle token. `~0` and `~1` unescape in a single pass, so `~01` becomes `~1`, not `/`.
 - **Object lookup.** Object tokens are exact, case-sensitive strings. Missing keys return `NotFound`. Unicode keys work directly (`"/café/日本"`).
-- **Array indices.** Tokens must be ASCII digits with no leading zeros except `0`. `01`, `-`, empty tokens, signs and non-digits return `NotIndex` on lookup. A syntactically valid index at or past the array length returns `IndexOutOfBounds`. The `-` token is accepted only as the final token of `set`, where it appends.
+- **Array indices.** Tokens must be ASCII digits with no leading zeros except `0`. `01`, `-`, empty tokens, signs and non-digits return `NotIndex` on lookup. A digit string that overflows `usize` also returns `NotIndex` (for `resolve`, `set` and `remove`), while an index that fits but is at or past the array length returns `IndexOutOfBounds`. The `-` token is accepted only as the final token of `set`, where it appends.
 - **Set semantics.** `set` clones the input document. The empty pointer replaces the whole document. Object members are inserted or replaced. Array elements are replaced only at an existing index; `-` appends. Missing intermediate objects, arrays, keys or indices return an error; `set` never creates intermediate containers.
 - **Remove semantics.** `remove` clones the document, checks the path, removes an object member or an array element (shifting later elements left) and returns both the new document and the removed value. A missing member, bad index, out-of-bounds index, scalar traversal or root removal returns an error. The original document is unchanged in every case.
 - **Traversal errors.** Walking a token through a string, number, boolean or null returns `NotContainer`. A bad escape returns `InvalidEscape` before any lookup. Error display text includes the pointer or token for logs.
@@ -87,7 +87,7 @@ cd python-ports
 cargo test -p jsonpointer --all-features --locked --offline
 ```
 
-The suite covers the RFC 6901 example document, Unicode keys, token parsing and escapes, every resolve error, set add/replace/append/root and failure cases, remove object/array/root and failure cases, and input immutability.
+The suite covers the RFC 6901 example document, Unicode keys, empty and escaped keys, token parsing and escapes, every resolve error, overflowing array indices, set add/replace/append/root and failure cases, remove object/array/root and failure cases, and input immutability.
 
 ## License
 

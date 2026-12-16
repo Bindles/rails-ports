@@ -63,6 +63,12 @@
 //!   a cell. Extra cells in a body row are dropped and missing cells are
 //!   filled with empty strings.
 //! - No smart punctuation, no code highlighting and no HTML sanitizing.
+//! - Nesting is capped at 64 levels for blockquotes and for inline link labels
+//!   and emphasis. Deeper markers are rendered as escaped literal text instead
+//!   of recursing, so untrusted input cannot exhaust the stack.
+
+/// Maximum recursive nesting depth for blockquotes and inline containers.
+const MAX_NESTING_DEPTH: usize = 64;
 
 /// Converts Markdown to HTML.
 ///
@@ -108,6 +114,10 @@ impl Markdown {
     }
 
     fn render_blocks(&self, lines: &[&str]) -> String {
+        self.render_blocks_depth(lines, 0)
+    }
+
+    fn render_blocks_depth(&self, lines: &[&str], depth: usize) -> String {
         let mut blocks: Vec<String> = Vec::new();
         let mut i = 0;
         while i < lines.len() {
@@ -167,7 +177,7 @@ impl Markdown {
                 continue;
             }
 
-            if blockquote_content(line).is_some() {
+            if depth < MAX_NESTING_DEPTH && blockquote_content(line).is_some() {
                 let mut inner: Vec<&str> = Vec::new();
                 let mut j = i;
                 while j < lines.len() {
@@ -178,7 +188,7 @@ impl Markdown {
                         break;
                     }
                 }
-                let rendered = self.render_blocks(&inner);
+                let rendered = self.render_blocks_depth(&inner, depth + 1);
                 if rendered.is_empty() {
                     blocks.push("<blockquote>\n</blockquote>".to_string());
                 } else {
@@ -862,6 +872,21 @@ fn render_inline(input: &str) -> String {
     render_inline_chars(&chars)
 }
 
+/// Escape inline text without parsing more markup, preserving valid entities.
+fn render_plain_inline(s: &[char]) -> String {
+    let mut out = String::new();
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == '&' && entity_end(s, i).is_some() {
+            out.push('&');
+        } else {
+            push_text_char(s[i], &mut out);
+        }
+        i += 1;
+    }
+    out
+}
+
 fn count_run(s: &[char], start: usize, ch: char) -> usize {
     let mut count = 0;
     while start + count < s.len() && s[start + count] == ch {
@@ -1151,6 +1176,13 @@ fn parse_inline_html(s: &[char], start: usize) -> Option<(usize, String)> {
 }
 
 fn render_inline_chars(s: &[char]) -> String {
+    render_inline_chars_depth(s, 0)
+}
+
+fn render_inline_chars_depth(s: &[char], depth: usize) -> String {
+    if depth >= MAX_NESTING_DEPTH {
+        return render_plain_inline(s);
+    }
     let mut out = String::new();
     let mut i = 0;
     while i < s.len() {
@@ -1222,7 +1254,7 @@ fn render_inline_chars(s: &[char]) -> String {
                     out.push('"');
                 }
                 out.push('>');
-                out.push_str(&render_inline_chars(label));
+                out.push_str(&render_inline_chars_depth(label, depth + 1));
                 out.push_str("</a>");
                 i = consumed;
                 continue;
@@ -1260,7 +1292,7 @@ fn render_inline_chars(s: &[char]) -> String {
                         out.push('<');
                         out.push_str(tag);
                         out.push('>');
-                        out.push_str(&render_inline_chars(inner));
+                        out.push_str(&render_inline_chars_depth(inner, depth + 1));
                         out.push_str("</");
                         out.push_str(tag);
                         out.push('>');

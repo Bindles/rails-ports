@@ -148,7 +148,11 @@ impl Doorkeeper {
         Self::default()
     }
 
-    /// Register a client. Empty ids, redirect URI lists, scope lists or duplicate ids fail with [`OAuthError::InvalidClient`].
+    /// Register a client.
+    ///
+    /// A blank id, an empty redirect URI list, an empty scope list, any blank
+    /// redirect URI or scope entry, or a duplicate id returns
+    /// [`OAuthError::InvalidClient`]. An empty secret registers a public client.
     pub fn register_client(
         &mut self,
         id: &str,
@@ -156,7 +160,12 @@ impl Doorkeeper {
         redirect_uris: &[&str],
         scopes: &[&str],
     ) -> Result<Client, OAuthError> {
-        if id.is_empty() || redirect_uris.is_empty() || scopes.is_empty() {
+        if id.trim().is_empty()
+            || redirect_uris.is_empty()
+            || scopes.is_empty()
+            || redirect_uris.iter().any(|uri| uri.trim().is_empty())
+            || scopes.iter().any(|scope| scope.trim().is_empty())
+        {
             return Err(OAuthError::InvalidClient);
         }
         if self.clients.contains_key(id) {
@@ -179,8 +188,10 @@ impl Doorkeeper {
 
     /// Issue a single-use authorization code valid for 600 time units.
     ///
-    /// The redirect URI must be registered, scopes must be allowed for the
-    /// client, and `resource_owner_id` and any PKCE challenge must be non-empty.
+    /// The redirect URI must match a registered URI exactly and scopes must be
+    /// a non-empty subset of the client scopes. A blank `resource_owner_id` or
+    /// a blank PKCE challenge returns [`OAuthError::InvalidGrant`]. Expiry uses
+    /// saturating addition so very large `now` values cannot overflow.
     #[allow(clippy::too_many_arguments)]
     pub fn authorize(
         &mut self,
@@ -206,7 +217,9 @@ impl Doorkeeper {
         {
             return Err(OAuthError::InvalidScope);
         }
-        if resource_owner_id.is_empty() || code_challenge == Some("") {
+        if resource_owner_id.trim().is_empty()
+            || code_challenge.is_some_and(|challenge| challenge.trim().is_empty())
+        {
             return Err(OAuthError::InvalidGrant);
         }
         self.counter += 1;
@@ -216,7 +229,7 @@ impl Doorkeeper {
             redirect_uri: redirect_uri.to_string(),
             scopes: scopes.iter().map(|scope| (*scope).to_string()).collect(),
             resource_owner_id: Some(resource_owner_id.to_string()),
-            expires_at: now + CODE_TTL_SECONDS,
+            expires_at: now.saturating_add(CODE_TTL_SECONDS),
             used: false,
             code_challenge: code_challenge.map(str::to_string),
         };
@@ -227,7 +240,10 @@ impl Doorkeeper {
     /// Exchange a single-use authorization code for a bearer token pair.
     ///
     /// Checks client credentials, redirect URI, expiry and plain PKCE when a
-    /// challenge was recorded. Reuse returns [`OAuthError::InvalidGrant`].
+    /// challenge was recorded. Reuse, an unknown code, a client or redirect
+    /// mismatch, or a missing or wrong verifier return
+    /// [`OAuthError::InvalidGrant`]. Expiry is checked before the code is
+    /// marked used; an expired code returns [`OAuthError::Expired`].
     #[allow(clippy::too_many_arguments)]
     pub fn exchange_code(
         &mut self,
@@ -307,6 +323,12 @@ impl Doorkeeper {
     }
 
     /// Rotate a refresh token into a new token pair and revoke the old access token.
+    ///
+    /// The client credentials must match the client that owns the token.
+    /// Refresh records use the same lifetime as the access token issued with
+    /// them, so a refresh attempt at or after `expires_at` returns
+    /// [`OAuthError::Expired`]. Reusing an already rotated refresh token
+    /// returns [`OAuthError::Revoked`].
     pub fn refresh(
         &mut self,
         refresh_token: &str,
@@ -353,7 +375,11 @@ impl Doorkeeper {
         }
     }
 
-    /// Return active token details, or an error for unknown, revoked or expired tokens.
+    /// Return active token details.
+    ///
+    /// Returns [`OAuthError::InvalidGrant`] for an unknown token,
+    /// [`OAuthError::Revoked`] for a revoked token and [`OAuthError::Expired`]
+    /// when `now` is at or past the token expiry.
     pub fn introspect(&self, token: &str, now: u64) -> Result<TokenInfo, OAuthError> {
         let record = self.tokens.get(token).ok_or(OAuthError::InvalidGrant)?;
         if record.revoked {
@@ -385,7 +411,7 @@ impl Doorkeeper {
             client_id: client_id.to_string(),
             resource_owner_id: resource_owner_id.map(str::to_string),
             scopes: scopes.to_vec(),
-            expires_at: now + TOKEN_TTL_SECONDS,
+            expires_at: now.saturating_add(TOKEN_TTL_SECONDS),
             revoked: false,
             refresh_token: Some(refresh_token.clone()),
         };

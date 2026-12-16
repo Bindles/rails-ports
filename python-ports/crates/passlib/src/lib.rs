@@ -117,24 +117,6 @@ impl Variant {
             Variant::Sha512 => SHA512_CHECKSUM_LEN,
         }
     }
-
-    fn hmac(self, key: &[u8], data: &[u8]) -> Vec<u8> {
-        match self {
-            Variant::Sha256 => {
-                // HMAC accepts keys of any length, so this cannot fail.
-                let mut mac = Hmac::<Sha256>::new_from_slice(key)
-                    .expect("HMAC-SHA256 accepts keys of any length");
-                mac.update(data);
-                mac.finalize().into_bytes().to_vec()
-            }
-            Variant::Sha512 => {
-                let mut mac = Hmac::<Sha512>::new_from_slice(key)
-                    .expect("HMAC-SHA512 accepts keys of any length");
-                mac.update(data);
-                mac.finalize().into_bytes().to_vec()
-            }
-        }
-    }
 }
 
 struct ParsedHash {
@@ -250,27 +232,42 @@ fn parse_hash(variant: Variant, hash: &str) -> Result<ParsedHash, PasslibError> 
 }
 
 /// PBKDF2-HMAC (RFC 8018) with the variant's digest, producing `dk_len` bytes.
+///
+/// The keyed HMAC state is initialized once per block and cloned for each
+/// iteration, so the inner loop allocates no temporary vectors.
 fn pbkdf2(variant: Variant, password: &[u8], salt: &[u8], rounds: u32, dk_len: usize) -> Vec<u8> {
-    let h_len = variant.checksum_len();
-    let blocks = dk_len.div_ceil(h_len);
-    let mut output = Vec::with_capacity(blocks * h_len);
-    for block_index in 1..=blocks as u32 {
-        let mut first_input = Vec::with_capacity(salt.len() + 4);
-        first_input.extend_from_slice(salt);
-        first_input.extend_from_slice(&block_index.to_be_bytes());
-
-        let mut u = variant.hmac(password, &first_input);
-        let mut t = u.clone();
-        for _ in 1..rounds {
-            u = variant.hmac(password, &u);
-            for (accumulator, byte) in t.iter_mut().zip(u.iter()) {
-                *accumulator ^= *byte;
+    macro_rules! run {
+        ($digest:ty) => {{
+            // HMAC accepts keys of any length, so `new_from_slice` cannot fail.
+            let base = <Hmac<$digest> as Mac>::new_from_slice(password)
+                .expect("HMAC accepts keys of any length");
+            let h_len = variant.checksum_len();
+            let blocks = dk_len.div_ceil(h_len);
+            let mut output = Vec::with_capacity(blocks * h_len);
+            for block_index in 1..=blocks as u32 {
+                let mut mac = base.clone();
+                mac.update(salt);
+                mac.update(&block_index.to_be_bytes());
+                let mut u = mac.finalize().into_bytes();
+                let mut t = u.clone();
+                for _ in 1..rounds {
+                    let mut mac = base.clone();
+                    mac.update(&u);
+                    u = mac.finalize().into_bytes();
+                    for (accumulator, byte) in t.iter_mut().zip(u.iter()) {
+                        *accumulator ^= *byte;
+                    }
+                }
+                output.extend_from_slice(&t);
             }
-        }
-        output.extend_from_slice(&t);
+            output.truncate(dk_len);
+            output
+        }};
     }
-    output.truncate(dk_len);
-    output
+    match variant {
+        Variant::Sha256 => run!(Sha256),
+        Variant::Sha512 => run!(Sha512),
+    }
 }
 
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {

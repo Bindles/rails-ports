@@ -35,15 +35,17 @@
 //! 4. Lowercase the text unless `lowercase(false)` was set.
 //! 5. Keep Unicode alphanumeric characters (ASCII alphanumerics when Unicode
 //!    is not allowed). Each run of removed characters becomes one separator.
-//!    Leading and trailing separators are never emitted.
+//!    Leading and trailing separators are never emitted. The contiguous
+//!    alphanumeric runs are recorded as words.
 //! 6. Truncate to `max_length` characters (`0` means unlimited). With
 //!    `word_boundary(false)` the slug is hard-cut and trailing separators are
 //!    removed. With word boundaries (the default), whole words that fit in
-//!    the budget are kept. `save_order(true)` keeps a greedy left-to-right
-//!    prefix of words; `save_order(false)` picks the longest words that fit
-//!    first (equal-length words: the later word is tried first), then puts
-//!    the kept words back in their original order. When no word fits, the
-//!    first word is hard-cut to `max_length`.
+//!    the budget are kept using the recorded runs, so a separator that also
+//!    appears inside a word cannot split it. `save_order(true)` keeps a greedy
+//!    left-to-right prefix of words; `save_order(false)` picks the longest
+//!    words that fit first (equal-length words: the later word is tried
+//!    first), then puts the kept words back in their original order. When no
+//!    word fits, the first word is hard-cut to `max_length`.
 //!
 //! # Limits
 //!
@@ -210,38 +212,48 @@ impl Slugify {
         }
 
         // 5. Keep alphanumerics; every run of dropped characters becomes one
-        //    separator.
-        let mut slug = String::new();
-        let mut pending_separator = false;
-        for ch in text.chars() {
+        //    separator. Record byte ranges into `text` so truncation never
+        //    splits a word when the separator text also appears inside a word,
+        //    without allocating an owned string per word.
+        let mut ranges: Vec<(usize, usize)> = Vec::new();
+        let mut start: Option<usize> = None;
+        let mut end = 0usize;
+        for (index, ch) in text.char_indices() {
             let keep = if self.allow_unicode {
                 ch.is_alphanumeric()
             } else {
                 ch.is_ascii_alphanumeric()
             };
             if keep {
-                if pending_separator && !slug.is_empty() && !self.separator.is_empty() {
-                    slug.push_str(&self.separator);
+                if start.is_none() {
+                    start = Some(index);
                 }
-                pending_separator = false;
-                slug.push(ch);
-            } else {
-                pending_separator = true;
+                end = index + ch.len_utf8();
+            } else if let Some(begin) = start.take() {
+                ranges.push((begin, end));
             }
         }
-
-        if slug.is_empty() {
+        if let Some(begin) = start {
+            ranges.push((begin, end));
+        }
+        if ranges.is_empty() {
             return String::new();
         }
+
+        let words: Vec<&str> = ranges
+            .iter()
+            .map(|&(begin, end)| &text[begin..end])
+            .collect();
+        let slug = words.join(self.separator.as_str());
 
         // 6. Truncate.
         if self.max_length == 0 || slug.chars().count() <= self.max_length {
             return slug;
         }
-        self.truncate(&slug)
+        self.truncate(&slug, &words)
     }
 
-    fn truncate(&self, slug: &str) -> String {
+    fn truncate(&self, slug: &str, words_filtered: &[&str]) -> String {
         let max = self.max_length;
         let separator = self.separator.as_str();
 
@@ -251,12 +263,12 @@ impl Slugify {
             return cut;
         }
 
-        let words: Vec<&str> = if separator.is_empty() {
-            vec![slug]
+        let single = [slug];
+        let words: &[&str] = if separator.is_empty() {
+            // With no separator the slug behaves as one word.
+            &single
         } else {
-            slug.split(separator)
-                .filter(|word| !word.is_empty())
-                .collect()
+            words_filtered
         };
         if words.is_empty() {
             return String::new();

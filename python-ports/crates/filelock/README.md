@@ -70,8 +70,8 @@ best-effort basis.
   - `timeout == Some(d)`: polls `File::try_lock()` and sleeps for
     `poll_interval` (capped at the remaining time) between attempts. Once `d`
     has elapsed without success it returns `FileLockError::Timeout { path,
-    timeout: d }`. `Some(Duration::ZERO)` makes one attempt and returns
-    immediately on conflict.
+    timeout: d }`. `Some(Duration::ZERO)` makes one attempt: it acquires a
+    free lock immediately and returns `Timeout` at once on conflict.
   - `acquire_timeout(Some(d))` overrides the configured timeout for that call
     only; `acquire_timeout(None)` blocks.
 - **Re-entrancy.** Calling `acquire` or `acquire_timeout` on a handle that
@@ -139,10 +139,11 @@ CARGO_TARGET_DIR=/tmp/py-target/filelock cargo test -p filelock --all-features -
 
 The tests use unique temporary directories and cover acquire/release/
 re-acquire, re-entrant acquire, timeout errors with path and timeout, zero
-timeout, release on drop, independent paths, nested parent creation, builder
-configuration and the 1 ms poll clamp, timeout override, blocking acquire with
-a background thread, unlock-when-unlocked, error cases, and preservation of
-existing file content.
+timeout on both free and held locks, release on drop, independent paths,
+nested parent creation, builder configuration and the 1 ms poll clamp, timeout
+override, blocking acquire with a background thread, unlock-when-unlocked,
+error cases with preserved I/O error sources, and preservation of existing
+file content.
 
 ## License
 

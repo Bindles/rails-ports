@@ -390,3 +390,35 @@ fn existing_file_content_is_preserved() {
     lock.release().expect("release");
     assert_eq!(fs::read(&path).expect("read lock file"), b"keep me intact");
 }
+
+#[test]
+fn zero_timeout_acquires_free_lock_and_io_errors_keep_their_source() {
+    let dir = TempDir::new("zero-free");
+    let path = dir.path.join("free.lock");
+    let mut lock = FileLock::new(&path)
+        .timeout(Some(Duration::ZERO))
+        .poll_interval(Duration::from_millis(5));
+    lock.acquire()
+        .expect("zero timeout must still acquire an unlocked file");
+    assert!(lock.is_locked());
+    lock.release().expect("release");
+
+    // Io errors keep the underlying std::io::Error as their source.
+    let bad_path = dir.path.join("dir-at-path");
+    fs::create_dir(&bad_path).expect("create dir at lock path");
+    let err = FileLock::new(&bad_path)
+        .timeout(Some(Duration::ZERO))
+        .acquire()
+        .expect_err("directory at lock path must fail");
+    match &err {
+        FileLockError::Io { path, source } => {
+            assert_eq!(path, &bad_path);
+            assert!(!source.to_string().is_empty());
+            assert!(std::error::Error::source(&err).is_some());
+        }
+        other => panic!("expected Io, got {other:?}"),
+    }
+    let text = err.to_string();
+    assert!(text.contains("I/O error"));
+    assert!(text.contains("dir-at-path"));
+}

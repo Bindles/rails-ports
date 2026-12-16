@@ -472,6 +472,72 @@ fn malformed_tokens_are_invalid_not_panics() {
     );
 }
 
+fn non_canonical_last_char(encoded: &str) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let bytes = encoded.as_bytes();
+    let index = bytes
+        .iter()
+        .rposition(|&byte| byte != b'=')
+        .expect("encoded text has a data character");
+    let value = ALPHABET
+        .iter()
+        .position(|&byte| byte == bytes[index])
+        .expect("valid base64url alphabet");
+    // Canonical inputs for these payload lengths end in a character whose low
+    // padding bits are zero; setting one creates a non-canonical encoding that
+    // decodes to the same bytes.
+    assert_eq!(
+        value & 1,
+        0,
+        "canonical input must have a zero trailing bit"
+    );
+    let mut out = bytes.to_vec();
+    out[index] = ALPHABET[value | 1];
+    String::from_utf8(out).expect("alphabet is ASCII")
+}
+
+#[test]
+fn non_canonical_base64url_trailing_bits_are_rejected() {
+    let fernet = fernet_0_31();
+
+    // 32-byte key -> base64url ends with one `=` and has two padding bits.
+    let bad_key = non_canonical_last_char(KEY_0_31);
+    assert!(matches!(
+        Fernet::new(&bad_key),
+        Err(FernetError::InvalidKey(_))
+    ));
+    let unpadded_key = KEY_0_31.trim_end_matches('=');
+    let bad_unpadded_key = non_canonical_last_char(unpadded_key);
+    assert!(matches!(
+        Fernet::new(&bad_unpadded_key),
+        Err(FernetError::InvalidKey(_))
+    ));
+
+    // 73-byte token -> base64url ends with `==` and has four padding bits.
+    let token = fernet.encrypt_at(b"x", 1_700_000_000).unwrap();
+    assert!(token.ends_with("=="));
+    let bad_token = non_canonical_last_char(&token);
+    assert_eq!(
+        fernet.decrypt_at(&bad_token, None, 0),
+        Err(FernetError::InvalidToken)
+    );
+    assert_eq!(
+        fernet.extract_timestamp(&bad_token),
+        Err(FernetError::InvalidToken)
+    );
+
+    let unpadded_token = token.trim_end_matches('=');
+    let bad_unpadded_token = non_canonical_last_char(unpadded_token);
+    assert_eq!(
+        fernet.decrypt_at(&bad_unpadded_token, None, 0),
+        Err(FernetError::InvalidToken)
+    );
+    assert_eq!(
+        fernet.extract_timestamp(&bad_unpadded_token),
+        Err(FernetError::InvalidToken)
+    );
+}
+
 #[test]
 fn crafted_tokens_with_valid_mac_but_bad_structure_are_rejected() {
     let fernet = fernet_0_31();

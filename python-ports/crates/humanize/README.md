@@ -71,6 +71,8 @@ fn main() {
     formatting (ties-to-even, like Python's format). The unit is the largest
     one not greater than the value, so `1000.0` (decimal) is `"1.0 kB"`,
     `1024.0` (decimal) is `"1.0 kB"` and `1024.0` (binary) is `"1.0 KiB"`.
+    Values above the largest unit keep `YB` or `YiB` and grow numerically:
+    `1e30` decimal is `"1000000.0 YB"`, and binary is `"827180.6 YiB"`.
   - Negative values keep a leading `-`; `-1` is `"-1 Byte"`. A value that
     rounds to zero bytes is printed unsigned (`-0.4` -> `"0 Bytes"`, and
     `-0.0` -> `"0 Bytes"`).
@@ -97,7 +99,9 @@ fn main() {
   seconds gives `"60 minutes"` and `86_399` seconds gives `"24 hours"`.
   The day bands are literal: 1.5 days (129,600 s) is still `"a day"`, and
   45 days (3,888,000 s) is still `"a month"`; counting starts at 172,800 s
-  (`"2 days"`) and 5,184,000 s (`"2 months"`).
+  (`"2 days"`) and 5,184,000 s (`"2 months"`). Very large finite values above
+  the `u64` year count (for example `1e40` seconds) print the rounded
+  floating-point year count instead of saturating at `u64::MAX`.
 - `naturaltime(seconds)` returns `"now"` when `|seconds| < 1`. Positive values
   become `"in " + naturaldelta(seconds)`, negative values become
   `naturaldelta(seconds) + " ago"`.
@@ -135,10 +139,11 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/humanize cargo test -p humanize --all-features --locked --offline
 ```
 
-The suite (21 integration tests plus 8 doctests) covers `intcomma` grouping,
+The suite (23 integration tests plus 8 doctests) covers `intcomma` grouping,
 `intword` scales and rounding, ordinal suffixes, `apnumber`, decimal and
-binary byte sizes, `naturaldelta` ranges, `naturaltime` phrases and non-finite
-inputs.
+binary byte sizes (including ties-to-even and values above `YB`/`YiB`),
+`naturaldelta` ranges (including very large finite values), `naturaltime`
+phrases and non-finite inputs.
 
 ## License
 

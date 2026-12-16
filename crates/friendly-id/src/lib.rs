@@ -338,7 +338,9 @@ impl SlugHistory {
     /// Generates and records a unique slug for `id`.
     ///
     /// All current and historical slugs are treated as taken, so a historical
-    /// slug is never reused by a new record.
+    /// slug is never reused by a new record. Calling `create` for an `id` that
+    /// already exists replaces its current slug; earlier slugs stay resolvable
+    /// through [`SlugHistory::find`].
     pub fn create(&mut self, id: u64, text: &str) -> String {
         let taken: Vec<String> = self.history.keys().cloned().collect();
         let slug = self.slugger.unique(text, &taken);

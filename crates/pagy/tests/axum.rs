@@ -133,3 +133,12 @@ fn page_query_default_methods() {
     let pagy: Pagy = q.into_pagy(0, 20).unwrap();
     assert!(pagy.empty());
 }
+
+#[tokio::test]
+async fn numeric_overflow_and_whitespace_values_fall_back_or_trim() {
+    let (_, body) = get_body(app(), "/items?page=4294967296&per=4294967296").await;
+    assert_eq!(body, "page=1 per=20 last=5 from=1 to=20");
+
+    let (_, body) = get_body(app(), "/items?page=+3+&per=+7+").await;
+    assert_eq!(body, "page=3 per=7 last=14 from=15 to=21");
+}

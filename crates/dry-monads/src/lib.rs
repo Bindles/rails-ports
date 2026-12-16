@@ -179,7 +179,8 @@ impl<T, E> DryResult<T, E> {
 pub fn collect_results<T, E>(
     items: impl IntoIterator<Item = DryResult<T, E>>,
 ) -> DryResult<Vec<T>, E> {
-    let mut values = Vec::new();
+    let items = items.into_iter();
+    let mut values = Vec::with_capacity(items.size_hint().0);
     for item in items {
         match item {
             DryResult::Ok(value) => values.push(value),

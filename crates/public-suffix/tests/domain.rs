@@ -342,3 +342,77 @@ fn domain_too_long() {
 fn domain_len(host: &str) -> usize {
     host.len()
 }
+
+#[test]
+fn label_boundaries_and_hyphen_rules() {
+    let label63 = "a".repeat(63);
+    let host = format!("{label63}.com");
+    let d = parsed(&host);
+    assert_eq!(d.tld(), "com");
+    assert_eq!(d.sld(), label63);
+    assert_eq!(d.domain(), Some(host.as_str()));
+    assert_eq!(d.trd(), "");
+
+    let label64 = "b".repeat(64);
+    assert_eq!(
+        Domain::parse(&format!("{label64}.com")),
+        Err(PublicSuffixError::LabelTooLong)
+    );
+    assert_eq!(
+        Domain::parse("-bad.com"),
+        Err(PublicSuffixError::InvalidLabel("-bad".to_string()))
+    );
+    assert_eq!(
+        Domain::parse("bad-.com"),
+        Err(PublicSuffixError::InvalidLabel("bad-".to_string()))
+    );
+    assert_eq!(
+        Domain::parse(".example.com"),
+        Err(PublicSuffixError::InvalidLabel(String::new()))
+    );
+    assert_eq!(
+        Domain::parse("a..example.com"),
+        Err(PublicSuffixError::InvalidLabel(String::new()))
+    );
+    assert_eq!(
+        Domain::parse("a_b.example.com"),
+        Err(PublicSuffixError::InvalidCharacters)
+    );
+    assert_eq!(
+        Domain::parse("a\u{0000}b.example.com"),
+        Err(PublicSuffixError::InvalidCharacters)
+    );
+}
+
+#[test]
+fn equality_hashing_and_error_display() {
+    let first = parsed("WWW.Example.COM.");
+    let second = parsed("www.example.com");
+    assert_eq!(first, second);
+    let mut set = std::collections::HashSet::new();
+    assert!(set.insert(first.clone()));
+    assert!(!set.insert(second));
+    assert_eq!(first.to_string(), "www.example.com");
+
+    assert_eq!(PublicSuffixError::Empty.to_string(), "domain is empty");
+    assert_eq!(
+        PublicSuffixError::LabelTooLong.to_string(),
+        "domain label is longer than 63 bytes"
+    );
+    assert_eq!(
+        PublicSuffixError::DomainTooLong.to_string(),
+        "domain is longer than 253 bytes"
+    );
+    assert_eq!(
+        PublicSuffixError::InvalidCharacters.to_string(),
+        "invalid character in domain"
+    );
+    assert_eq!(
+        PublicSuffixError::InvalidLabel("bad".to_string()).to_string(),
+        "invalid domain label: \"bad\""
+    );
+    assert_eq!(
+        PublicSuffixError::Idna("bad".to_string()).to_string(),
+        "invalid internationalized domain name: bad"
+    );
+}

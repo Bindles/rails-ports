@@ -205,16 +205,23 @@ fn quote_value(value: &str) -> String {
     let needs_quotes = value.is_empty()
         || value
             .chars()
-            .any(|ch| ch.is_whitespace() || matches!(ch, '"' | '=' | '\\'));
+            .any(|ch| ch.is_whitespace() || ch.is_control() || matches!(ch, '"' | '=' | '\\'));
     if !needs_quotes {
         return value.to_string();
     }
-    let mut out = String::from("\"");
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
     for ch in value.chars() {
         match ch {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if ch.is_control() => {
+                use std::fmt::Write as _;
+                let _ = write!(out, "\\u{:04x}", ch as u32);
+            }
             other => out.push(other),
         }
     }

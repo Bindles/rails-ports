@@ -581,6 +581,47 @@ fn build_accepts_empty_machine_without_events() {
 }
 
 #[test]
+fn empty_initial_state_is_rejected_and_duplicate_event_without_from_keeps_transitions() {
+    let err = match StateMachine::<()>::builder("").build() {
+        Err(error) => error,
+        Ok(_) => panic!("empty initial state must fail"),
+    };
+    assert!(
+        matches!(err, StateMachineError::Builder(ref message) if message.contains("initial state"))
+    );
+    assert!(err.to_string().contains("invalid state machine"));
+
+    let machine = StateMachine::<()>::builder("a")
+        .state("b")
+        .event("go", &["a"], "b")
+        .event("go", &[], "a")
+        .build()
+        .unwrap();
+    let mut instance = machine.instance();
+    instance.fire("go", &()).unwrap();
+    assert_eq!(instance.state(), "b");
+}
+
+#[test]
+fn instance_creation_runs_no_callbacks() {
+    let log = Log::default();
+    let machine = {
+        let before_all = log.clone();
+        let enter = log.clone();
+        StateMachine::<()>::builder("draft")
+            .state("published")
+            .event("publish", &["draft"], "published")
+            .before_all(move |_, _| before_all.push("before_all"))
+            .on_enter("draft", move |_, _| enter.push("enter:draft"))
+            .build()
+            .unwrap()
+    };
+    let _instance1 = machine.instance();
+    let _instance2 = machine.instance();
+    assert!(log.entries().is_empty());
+}
+
+#[test]
 fn error_display_messages_include_context() {
     let unknown = StateMachineError::UnknownEvent("go".to_string());
     assert_eq!(unknown.to_string(), "unknown event `go`");

@@ -733,6 +733,39 @@ fn midnight_end_ranges() {
 }
 
 #[test]
+fn error_display_messages_include_the_bad_value() {
+    let time = Config::default()
+        .workday(Weekday::Mon, &[("25:00", "26:00")])
+        .unwrap_err();
+    assert!(matches!(time, WorkingHoursError::InvalidTime(_)));
+    assert!(time.to_string().contains("25:00"));
+    let range = Config::default()
+        .workday(Weekday::Mon, &[("17:00", "09:00")])
+        .unwrap_err();
+    assert!(range.to_string().contains("invalid range"));
+    let holiday = Config::default().annual_holiday(2, 30).unwrap_err();
+    assert!(holiday.to_string().contains("02-30"));
+}
+
+#[test]
+fn whitespace_in_times_is_trimmed_and_chrono_edges_do_not_panic() {
+    let config = Config::default()
+        .workday(Weekday::Mon, &[(" 9:00 ", " 10:00 ")])
+        .unwrap();
+    let wh = WorkingHours::new(config);
+    assert!(wh.is_working_time(dt(2026, 12, 14, 9, 30, 0)));
+    assert!(!wh.is_working_time(dt(2026, 12, 14, 10, 0, 0)));
+
+    let min = NaiveDateTime::MIN;
+    let max = NaiveDateTime::MAX;
+    assert!(!wh.is_working_time(max));
+    assert_eq!(wh.next_working_time(max), None);
+    assert_eq!(wh.subtract_working_seconds(min, 0), None);
+    assert!(wh.add_working_seconds(min, 0).is_some());
+    assert_eq!(wh.working_seconds_between(max, min), 0);
+}
+
+#[test]
 fn config_accessor_clone_and_default_impl() {
     let config = Config::new();
     assert_eq!(config, Config::default());

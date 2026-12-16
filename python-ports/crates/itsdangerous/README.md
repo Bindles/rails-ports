@@ -64,13 +64,16 @@ fn main() -> Result<(), ItsdangerousError> {
   `=` padding. `Signer::signature` returns it; `Signer::sign` returns
   `<value>.<signature>`.
 - Verification decodes the provided signature and compares it with the
-  expected MAC without an early exit (constant-time comparison).
+  expected MAC without an early exit (constant-time comparison). Base64url
+  decoding is strict: padding and non-canonical encodings with non-zero
+  trailing bits are rejected as `BadSignature`.
 - `Signer::sign` and `TimestampSigner::sign_at` accept only UTF-8 values
   without `.`. `unsign` splits at the last dot.
 - Timestamps are non-negative Unix seconds (`i64`), stored as 8 big-endian
   bytes in unpadded base64url. `sign_at` returns
   `<value>.<timestamp_b64>.<signature>`, where the signature covers
-  `value.timestamp_b64`.
+  `value.timestamp_b64`. A non-canonical timestamp encoding with non-zero
+  trailing bits fails with `BadSignature`, even when its signature is valid.
 - `unsign_at(signed, now, max_age)`: `age = now - timestamp` (saturating).
   With `Some(max)`, the value is valid while `age <= max` and returns
   `Expired { age, max_age }` when `age > max`. `None` skips the age check.
@@ -132,10 +135,11 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/itsdangerous cargo test -p itsdangerous --all-features --locked --offline
 ```
 
-The suite (30 integration tests plus 5 doctests) covers SHA-1/SHA-256/SHA-512
-vectors, unpadded base64url encoding, tampering, key/salt/digest mismatches,
-timestamps and TTL boundaries, URL-safe JSON serializers, load errors, the
-system-clock path and error formatting.
+The suite (31 integration tests plus 5 doctests) covers SHA-1/SHA-256/SHA-512
+vectors, unpadded base64url encoding, non-canonical trailing-bit rejection for
+signatures and timestamps, tampering, key/salt/digest mismatches, timestamps
+and TTL boundaries, URL-safe JSON serializers, load errors, the system-clock
+path and error formatting.
 
 ## License
 

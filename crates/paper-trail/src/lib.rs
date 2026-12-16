@@ -201,8 +201,10 @@ impl MemoryStore {
 
 impl Store for MemoryStore {
     fn insert(&mut self, version: NewVersion) -> Result<Version, TrailError> {
-        let id = if self.next_id < 1 { 1 } else { self.next_id };
-        self.next_id = id.saturating_add(1);
+        let id = self.next_id.max(1);
+        self.next_id = id
+            .checked_add(1)
+            .ok_or_else(|| TrailError::Store("version id overflow".to_owned()))?;
         let saved = Version {
             id,
             item_type: version.item_type,
@@ -487,5 +489,32 @@ impl<S: Store> Tracker<S> {
             Some(version) => Ok(version.object),
             None => Err(TrailError::NotFound(id)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn insert_reports_id_overflow_instead_of_reusing_ids() {
+        let mut store = MemoryStore::new();
+        store.next_id = i64::MAX;
+        let version = NewVersion {
+            item_type: "Post".to_owned(),
+            item_id: "1".to_owned(),
+            event: Event::Create,
+            object: json!({"title": "Draft"}),
+            changes: Changes::new(),
+            created_at: Utc::now(),
+        };
+
+        assert_eq!(
+            store.insert(version),
+            Err(TrailError::Store("version id overflow".to_owned()))
+        );
+        assert!(store.is_empty());
+        assert!(store.all().is_empty());
     }
 }

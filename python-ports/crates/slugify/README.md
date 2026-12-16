@@ -63,6 +63,7 @@ fn main() {
 | `.stopwords(&[&str])` | Replace the stopword list. Case-insensitive whole-token matching. |
 | `.slugify(&str) -> String` | Run the pipeline. |
 | `slugify(&str) -> String` | Free function: `Slugify::new().slugify(text)`. |
+| `Display for Slugify` | Compact summary of separator, flags, max length, stopword count and replacement count. |
 
 ## Behaviour
 
@@ -78,8 +79,12 @@ Pipeline, in order:
 5. Keep Unicode alphanumeric characters (`allow_unicode(true)`) or ASCII
    alphanumerics (default). Every run of dropped characters becomes one
    separator; leading and trailing separators are never emitted. An empty or
-   punctuation-only input gives `""`.
+   punctuation-only input gives `""`. The contiguous alphanumeric runs are
+   recorded as words.
 6. Truncate when `max_length > 0` and the slug is longer than the limit.
+   Word-boundary truncation uses the recorded word runs, so a separator that
+   also appears inside a word (for example `separator("x")`) never splits a
+   word or drops characters.
    - `word_boundary(false)`: hard-cut to `max_length` characters and remove
      trailing separators.
    - `word_boundary(true)`, `save_order(true)`: scan words left to right,
@@ -137,7 +142,8 @@ CARGO_TARGET_DIR=/tmp/py-target/slugify cargo test -p slugify --all-features --l
 
 The suite covers every pinned example, all builder options, replacement
 chains, stopword handling, Unicode and emoji transliteration, separators,
-truncation edge cases and doctests.
+truncation edge cases including alphanumeric separators that overlap words,
+configuration `Display` output and doctests.
 
 ## License
 

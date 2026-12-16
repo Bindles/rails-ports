@@ -23,8 +23,10 @@
 //!
 //! - Pointers follow RFC 6901. URI fragment identifiers (`#/foo`) are not
 //!   accepted; pass the decoded pointer text instead.
-//! - Array tokens are decimal indices without leading zeros except `0`. The
-//!   `-` token appends only in [`set`]; it is not resolved by [`resolve`].
+//! - Array tokens are decimal indices without leading zeros except `0`. A
+//!   digit-only token that does not fit in `usize` returns
+//!   [`PointerError::NotIndex`]. The `-` token appends only in [`set`]; it is
+//!   not resolved by [`resolve`].
 //! - [`set`] adds or replaces object members and replaces existing array
 //!   elements. It does not create missing intermediate containers.
 //! - [`remove`] cannot remove the root document.

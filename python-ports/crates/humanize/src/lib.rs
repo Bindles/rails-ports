@@ -203,7 +203,8 @@ pub fn apnumber(value: i64) -> String {
 /// bytes with no decimals: `"1 Byte"` for one byte, `"N Bytes"` otherwise.
 /// Larger values are printed with one decimal place. Negative values keep a
 /// leading `-`, except values that round to zero bytes (`-0.4` gives
-/// `"0 Bytes"`).
+/// `"0 Bytes"`). Values above the largest unit (`YB` or `YiB`) keep that unit
+/// and grow numerically, for example `1e30` decimal gives `"1000000.0 YB"`.
 ///
 /// # Examples
 ///
@@ -286,7 +287,9 @@ fn round_count(value: f64) -> u64 {
 ///
 /// Minutes, hours, days, months and years are rounded half away from zero at
 /// their division. Because the thresholds are fixed, `3599` seconds gives
-/// `"60 minutes"` and `86_399` seconds gives `"24 hours"`.
+/// `"60 minutes"` and `86_399` seconds gives `"24 hours"`. Very large finite
+/// inputs above the `u64` range print their rounded floating-point year count
+/// without saturating at `u64::MAX`.
 ///
 /// # Examples
 ///
@@ -369,11 +372,11 @@ pub fn naturaldelta(seconds: f64) -> String {
         return "a year".to_string();
     }
 
-    let years = round_count(secs / 31_536_000.0);
-    if years == 1 {
+    let years = (secs / 31_536_000.0).round();
+    if years == 1.0 {
         "a year".to_string()
     } else {
-        format!("{years} years")
+        format!("{years:.0} years")
     }
 }
 

@@ -130,9 +130,12 @@ fn main() {
   apostrophe as a word break (`don't stop` -> `Don't Stop`), while upstream's
   regex gives `Don'T Stop`, and digits keep ordinal suffixes lowercase
   (`2ND PART` -> `2nd Part`).
-- `parameterize` transliterates with `deunicode` instead of Python's NFKD/ASCII
+-   `parameterize` transliterates with `deunicode` instead of Python's NFKD/ASCII
   stripping, so it handles more scripts (`ß` -> `ss`, `Æ` -> `AE`), and it
   treats every non-alphanumeric run (including `-` and `_`) as a separator.
+  Leading and trailing separator text is trimmed literally, so an alphanumeric
+  separator also trims matching slug letters at the edges: `parameterize(" a ",
+  "a")` is `""` and `parameterize("xray", "x")` is `"ray"`.
 - `police` and `news` are treated as uncountable in both directions (upstream
   pluralizes `police` to `polices`). `data` is not uncountable: pluralizing
   `data` keeps `data` through the regular rule, and singularizing gives `datum`.
@@ -159,10 +162,11 @@ cd python-ports
 CARGO_TARGET_DIR=/tmp/py-target/inflect cargo test -p inflect --all-features --locked --offline
 ```
 
-The suite (17 integration tests plus 12 doctests) covers regular and irregular
+The suite (19 integration tests plus 12 doctests) covers regular and irregular
 plurals and singulars, uncountables, case preservation, round trips,
 `camelize`, `underscore`, `dasherize`, `humanize`, `titleize`, `tableize`,
-`classify`, `ordinalize` and `parameterize`.
+`classify`, `ordinalize` and `parameterize`, including multi-byte and
+multi-character separators.
 
 ## License
 

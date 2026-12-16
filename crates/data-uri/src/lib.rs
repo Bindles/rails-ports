@@ -34,7 +34,9 @@
 //!   `key=value` parameters with trimmed, lowercased keys. `charset` is stored
 //!   separately and lowercased; other parameters keep their order (duplicates
 //!   are kept). Quoted values are unquoted.
-//! - Base64 data ignores ASCII whitespace and accepts missing padding.
+//! - Base64 data ignores ASCII whitespace and accepts missing or partial
+//!   padding. Excess, misplaced or otherwise malformed padding returns
+//!   [`DataUriError::InvalidBase64`].
 //!   Non-base64 data is percent-decoded (`%XX`); any other byte is kept.
 //! - [`DataUri::to_uri`] emits `data:<type>[;charset=..][;params][;base64],`
 //!   followed by standard padded base64, or by bytes percent-encoded except
@@ -436,11 +438,20 @@ fn decode_base64(raw: &str) -> Result<Vec<u8>, DataUriError> {
         return Ok(bytes);
     }
 
-    let mut unpadded: &[u8] = &cleaned;
-    while let Some(rest) = unpadded.strip_suffix(b"=") {
-        unpadded = rest;
+    let padding = cleaned
+        .iter()
+        .rev()
+        .take_while(|&&byte| byte == b'=')
+        .count();
+    if padding > 2 {
+        return Err(DataUriError::InvalidBase64);
     }
-    if unpadded.contains(&b'=') {
+    let unpadded = &cleaned[..cleaned.len() - padding];
+    if unpadded.contains(&b'=') || unpadded.len() % 4 == 1 {
+        return Err(DataUriError::InvalidBase64);
+    }
+    let expected_padding = (4 - (unpadded.len() % 4)) % 4;
+    if padding > expected_padding {
         return Err(DataUriError::InvalidBase64);
     }
 

@@ -69,7 +69,7 @@ assert_eq!(apply(&doc, &raw).unwrap(), json!({
   - `add` inserts or replaces an object member, inserts into an array at an index from `0` through the array length, or appends with `-`. An absent target object is not created.
   - `remove` deletes an existing object member or array element; later array elements shift left. Removing the root is rejected.
   - `replace` requires the target to exist and replaces object members or existing array elements; the root can be replaced.
-  - `move` removes the value at `from` and adds it at `path`, with `path` resolved after the removal. Moving a path onto itself is a no-op after checking that the source exists. Moving a value into one of its own descendants is rejected.
+  - `move` removes the value at `from` and adds it at `path`, with `path` resolved after the removal. Array indices therefore follow the post-removal array: moving `/list/0` to `/list/2` in `["a", "b", "c"]` gives `["b", "c", "a"]`. Moving a path onto itself is a no-op after checking that the source exists. Moving a value into one of its own descendants is rejected.
   - `copy` clones the value at `from` and adds it at `path`. The clone is independent of the source.
   - `test` compares the resolved value with `value` using `serde_json::Value` equality and fails with `TestFailed` on a mismatch. Object member order does not matter.
 - **Pointers.** Paths use RFC 6901 pointer syntax implemented inside this crate. Tokens escape `~` as `~0` and `/` as `~1`. A non-empty pointer must start with `/`. Object tokens are exact; array tokens are decimal without leading zeros except `0`, and `-` is accepted only as the final `add` token.
@@ -95,7 +95,7 @@ cd python-ports
 cargo test -p jsonpatch --all-features --locked --offline
 ```
 
-The suite covers every operation, root add/replace/test/remove, array index and append rules, nested paths, pointer escaping and invalid pointers, test success and failure, move and copy errors, failure atomicity, all parse errors and typed patch round trips.
+The suite covers every operation, root add/replace/test/remove, array index and append rules (including post-removal indices for `move` inside arrays), nested paths, pointer escaping and invalid pointers, ignored extra operation members, `null` values, test success and failure, move and copy errors, failure atomicity, all parse errors and typed patch round trips.
 
 ## License
 

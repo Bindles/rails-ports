@@ -1251,3 +1251,35 @@ fn decoded_token_is_cloneable_and_debuggable() {
     assert!(debug.contains("DecodedToken"));
     assert!(debug.contains("HS256"));
 }
+
+#[test]
+fn malformed_typ_and_kid_win_over_algorithm_allowlist() {
+    // The documented decode order checks header strings in step 1, so a bad
+    // `typ` or `kid` is InvalidToken even when `alg` is not allow-listed or
+    // missing.
+    for header in [
+        r#"{"alg":"HS512","typ":7}"#,
+        r#"{"alg":"HS512","kid":null,"typ":"JWT"}"#,
+        r#"{"typ":[],"kid":{}}"#,
+        r#"{"alg":"none","typ":"JWT","kid":1}"#,
+    ] {
+        let token = raw_token(header, r#"{"sub":"u1"}"#, KEY, Algorithm::HS256);
+        assert_eq!(
+            decode(&token, KEY, &[Algorithm::HS256]),
+            Err(JwtError::InvalidToken),
+            "header={header}"
+        );
+    }
+    // With header strings valid, the allow-list check still wins over bad
+    // claims and signature segments.
+    let token = raw_token(
+        r#"{"alg":"HS512","typ":"JWT","kid":"k"}"#,
+        "not json",
+        KEY,
+        Algorithm::HS256,
+    );
+    assert_eq!(
+        decode(&token, KEY, &[Algorithm::HS256]),
+        Err(JwtError::InvalidAlgorithm)
+    );
+}

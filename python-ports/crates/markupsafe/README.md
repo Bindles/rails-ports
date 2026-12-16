@@ -51,9 +51,9 @@ fn main() {
 | `Markup::escape(&str)` | Escapes untrusted text and wraps it. |
 | `Markup::escape_silent(Option<&str>)` | `Some(s)` -> `Markup::escape(s)`, `None` -> empty `Markup`. |
 | `Markup::as_str(&self)` | The HTML as `&str`. |
-| `Markup::push_str(&mut self, &str)` | Escapes the text and appends it. |
+| `Markup::push_str(&mut self, &str)` | Escapes the text and appends it directly to the buffer (no temporary string). |
 | `Markup::push_markup(&mut self, &Markup)` | Appends trusted HTML verbatim. |
-| `Markup::join(&[Markup], &Markup)` | Joins items with a trusted separator. |
+| `Markup::join(&[Markup], &Markup)` | Joins items with a trusted separator, preallocating the exact output size. |
 | `Markup::len(&self)` / `is_empty(&self)` | Byte length / emptiness of the HTML content. |
 | `Markup::into_string(self)` | Consumes the wrapper and returns the HTML `String`. |
 | `escape(&str) -> Markup` | Free function equivalent to `Markup::escape`. |
@@ -103,8 +103,9 @@ CARGO_TARGET_DIR=/tmp/py-target/markupsafe cargo test -p markupsafe --all-featur
 ```
 
 The suite covers every escaped character, one-pass escaping, double-escaping
-behaviour, `escape_silent`, `new`, `push_str`, `push_markup`, `join`, lengths,
-`Display`, `AsRef`, `into_string` and ordering.
+behaviour, `escape_silent`, `new`, `push_str`, `push_markup`, repeated
+appends, `join` (including large joins and edge cases), lengths, `Display`,
+`AsRef`, `into_string` and ordering.
 
 ## License
 

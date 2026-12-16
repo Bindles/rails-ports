@@ -52,11 +52,11 @@ assert!(policy.validate("Correct-Horse-9-Battery").is_ok());
 
 | Item | Purpose |
 |---|---|
-| `PasswordPolicy` | Public policy fields and consuming builder setters for every rule |
+| `PasswordPolicy` | Public policy fields and consuming builder setters: `min_length`, `max_length`, `require_lowercase`, `require_uppercase`, `require_number`, `require_symbol`, `reject_common`, `max_consecutive_repeats`, `reject_sequences`, `min_unique_chars` |
 | `PasswordPolicy::new()` / `Default` | Defaults: 12–128 chars, lower/upper/number required, symbol optional, common/sequence checks on, max repeat 3, min unique 6 |
 | `PasswordPolicy::validate(&str)` | Collects all failures in contract order, or returns `PasswordScore` |
 | `PasswordScore` | Newtype over `u8` (`0..=4`); `value()`, `Display`, ordering |
-| `PasswordError` | One failed check; `Display` and `std::error::Error` |
+| `PasswordError` | One failed check: `TooShort { min, actual }`, `TooLong { max, actual }`, `MissingLowercase`, `MissingUppercase`, `MissingNumber`, `MissingSymbol`, `CommonPassword`, `TooFewUniqueChars { min, actual }`, `ConsecutiveRepeat { max }`, `SequentialRun`; `Display` and `std::error::Error` |
 | `PasswordErrors` | All failed checks in order; `errors()`, `len()`, `is_empty()`, `contains()`, `Display`, `std::error::Error` |
 | `COMMON_PASSWORDS` | Public built-in blocklist (60+ entries) matched exactly after lowercasing |
 
@@ -88,7 +88,8 @@ assert!(policy.validate("Correct-Horse-9-Battery").is_ok());
 ## Divergences and limits
 
 - It is not an entropy estimator, dictionary cracker or breach-list lookup; the
-  common list is a small built-in blocklist.
+  common list is a small built-in blocklist. Every entry in `COMMON_PASSWORDS`
+  is lowercase ASCII so that exact matching after `to_lowercase()` can reach it.
 - ASCII letters/digits define the three main classes; Unicode letters count as
   symbols. There are no locale-specific rules.
 - No regex or custom predicate hooks; use the public fields or builder setters
@@ -99,6 +100,10 @@ assert!(policy.validate("Correct-Horse-9-Battery").is_ok());
 ```sh
 cargo test -p strong-password --all-features --locked --offline
 ```
+
+The suite covers defaults and builders, all class rules, Unicode lengths,
+length and repeat boundaries, sequence detection, common-list matching and
+invariants, error ordering, score boundaries and error display.
 
 ## License
 
