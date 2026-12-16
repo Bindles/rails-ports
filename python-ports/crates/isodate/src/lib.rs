@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! ISO 8601 date, time, datetime, duration and interval parsing and formatting,
 //! shaped like the Python `isodate` package.
 //!

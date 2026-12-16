@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! CORS policy core shaped like the rack-cors gem.
 //!
 //! ```
@@ -21,12 +22,19 @@
 /// One resource rule: a path pattern and its CORS settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
+    /// Exact path or path prefix ending in `*`.
     pub path: String,
+    /// Allowed origins; `*` matches any origin.
     pub origins: Vec<String>,
+    /// Allowed HTTP methods, stored in uppercase.
     pub methods: Vec<String>,
+    /// Allowed request headers for preflight requests.
     pub headers: Vec<String>,
+    /// Response headers exposed to browser code.
     pub expose: Vec<String>,
+    /// Whether to allow credentials in CORS requests.
     pub credentials: bool,
+    /// Optional preflight cache duration in seconds.
     pub max_age: Option<u64>,
 }
 
@@ -45,21 +53,25 @@ impl Resource {
         }
     }
 
+    /// Allow one exact origin.
     pub fn origin(mut self, origin: &str) -> Self {
         self.origins.push(origin.to_string());
         self
     }
 
+    /// Allow any origin with `*`.
     pub fn origin_any(mut self) -> Self {
         self.origins.push("*".to_string());
         self
     }
 
+    /// Add one allowed HTTP method, normalised to uppercase.
     pub fn method(mut self, method: &str) -> Self {
         self.methods.push(method.to_ascii_uppercase());
         self
     }
 
+    /// Add several allowed HTTP methods, normalised to uppercase.
     pub fn methods(mut self, methods: &[&str]) -> Self {
         for method in methods {
             self.methods.push(method.to_ascii_uppercase());
@@ -67,21 +79,26 @@ impl Resource {
         self
     }
 
+    /// Allow one request header on preflight requests.
     pub fn header(mut self, header: &str) -> Self {
         self.headers.push(header.to_string());
         self
     }
 
+    /// Expose one response header to browser code.
     pub fn expose(mut self, header: &str) -> Self {
         self.expose.push(header.to_string());
         self
     }
 
+    /// Set whether credentials are allowed.
+    /// With a wildcard origin, credentials cause the request origin to be echoed.
     pub fn credentials(mut self, credentials: bool) -> Self {
         self.credentials = credentials;
         self
     }
 
+    /// Cache preflight results for `seconds` seconds.
     pub fn max_age(mut self, seconds: u64) -> Self {
         self.max_age = Some(seconds);
         self
@@ -91,14 +108,20 @@ impl Resource {
 /// A CORS request to evaluate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorsRequest {
+    /// Request origin header, or `None` when absent.
     pub origin: Option<String>,
+    /// HTTP method of the actual request, or `OPTIONS` for preflight.
     pub method: String,
+    /// Request path used to match resource rules.
     pub path: String,
+    /// Requested method on a preflight request.
     pub preflight_method: Option<String>,
+    /// Request headers listed in a preflight request.
     pub requested_headers: Vec<String>,
 }
 
 impl CorsRequest {
+    /// Create a normal CORS request with an origin, method and path.
     pub fn new(method: &str, path: &str, origin: &str) -> Self {
         Self {
             origin: Some(origin.to_string()),
@@ -109,6 +132,7 @@ impl CorsRequest {
         }
     }
 
+    /// Create an `OPTIONS` preflight request for `requested_method`.
     pub fn preflight(origin: &str, path: &str, requested_method: &str) -> Self {
         Self {
             origin: Some(origin.to_string()),
@@ -119,11 +143,13 @@ impl CorsRequest {
         }
     }
 
+    /// Add a requested header to a preflight request.
     pub fn requested_header(mut self, header: &str) -> Self {
         self.requested_headers.push(header.to_string());
         self
     }
 
+    /// Remove the origin from the request so the origin check rejects it.
     pub fn without_origin(mut self) -> Self {
         self.origin = None;
         self
@@ -133,11 +159,14 @@ impl CorsRequest {
 /// Headers to add to the response.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CorsResponse {
+    /// Response headers to add, in order.
     pub headers: Vec<(String, String)>,
+    /// Whether this response is for a preflight request.
     pub preflight: bool,
 }
 
 impl CorsResponse {
+    /// Find a response header by case-insensitive name.
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -149,9 +178,13 @@ impl CorsResponse {
 /// Reasons a request is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CorsError {
+    /// No resource rule matched the request path.
     NoResource,
+    /// The origin was missing or not allowed.
     DisallowedOrigin,
+    /// The requested method was not allowed.
     DisallowedMethod,
+    /// A requested header was not allowed.
     DisallowedHeader,
 }
 
@@ -175,15 +208,19 @@ pub struct CorsPolicy {
 }
 
 impl CorsPolicy {
+    /// Create an empty policy with no resource rules.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Append a resource rule; earlier matching rules take priority.
     pub fn resource(mut self, resource: Resource) -> Self {
         self.resources.push(resource);
         self
     }
 
+    /// Evaluate a request and return the CORS headers to add.
+    /// Rejects missing origins, unmatched paths, disallowed methods and headers.
     pub fn evaluate(&self, request: &CorsRequest) -> Result<CorsResponse, CorsError> {
         let origin = request
             .origin

@@ -32,6 +32,7 @@
 //!   segment.
 //! - AVIF reads the first `ispe` box under `meta`/`iprp`/`ipco`.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::fmt;
 use std::path::Path;
@@ -41,15 +42,25 @@ use thiserror::Error;
 /// Image container formats understood by [`FastImage`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageFormat {
+    /// Portable Network Graphics (PNG).
     Png,
+    /// Graphics Interchange Format (GIF).
     Gif,
+    /// JPEG image.
     Jpeg,
+    /// WebP image.
     Webp,
+    /// Windows bitmap (BMP).
     Bmp,
+    /// Tagged Image File Format (TIFF).
     Tiff,
+    /// Windows icon or cursor (ICO).
     Ico,
+    /// Scalable Vector Graphics (SVG).
     Svg,
+    /// Adobe Photoshop document (PSD).
     Psd,
+    /// AV1 Image File Format (AVIF).
     Avif,
 }
 
@@ -80,9 +91,13 @@ impl fmt::Display for ImageFormat {
 /// What [`FastImage`] found in the header.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageInfo {
+    /// Detected container format.
     pub format: ImageFormat,
+    /// Image width in pixels.
     pub width: u32,
+    /// Image height in pixels.
     pub height: u32,
+    /// True when the header reports more than one frame or an animation marker.
     pub animated: bool,
     /// JPEG EXIF orientation (1..=8), when present.
     pub orientation: Option<u8>,
@@ -91,12 +106,16 @@ pub struct ImageInfo {
 /// Errors returned by [`FastImage`].
 #[derive(Debug, Error)]
 pub enum FastImageError {
+    /// The bytes do not match a supported image signature.
     #[error("unknown image format")]
     UnknownFormat,
+    /// The input ended before the required header fields were complete.
     #[error("truncated image data")]
     Truncated,
+    /// The header parsed but contained an invalid value, such as a zero dimension.
     #[error("invalid image data: {0}")]
     Invalid(&'static str),
+    /// Reading from a path failed.
     #[error("i/o error: {0}")]
     Io(#[from] std::io::Error),
 }

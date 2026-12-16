@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Cron expression parsing and iteration shaped like Python's `croniter`.
 //!
 //! Supports 5-field expressions (`minute hour day-of-month month day-of-week`),

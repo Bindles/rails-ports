@@ -39,6 +39,7 @@
 //! - Rules are immutable once built; clone an `Ability` before adding more
 //!   rules to branch from a shared base.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::sync::Arc;
 

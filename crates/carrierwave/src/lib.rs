@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! File uploader core shaped like the carrierwave gem.
 //!
 //! ```
@@ -17,12 +18,16 @@ use std::collections::HashMap;
 /// A file supplied by a caller before it is stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UploadedFile {
+    /// Original filename supplied by the caller.
     pub filename: String,
+    /// Raw bytes of the uploaded file.
     pub data: Vec<u8>,
+    /// Optional MIME content type supplied by the caller.
     pub content_type: Option<String>,
 }
 
 impl UploadedFile {
+    /// Create a file with a filename and raw bytes; the content type starts as `None`.
     pub fn new(filename: &str, data: impl Into<Vec<u8>>) -> Self {
         Self {
             filename: filename.to_string(),
@@ -31,6 +36,7 @@ impl UploadedFile {
         }
     }
 
+    /// Set the optional MIME content type for this file.
     pub fn with_content_type(mut self, content_type: &str) -> Self {
         self.content_type = Some(content_type.to_string());
         self
@@ -40,25 +46,35 @@ impl UploadedFile {
 /// Image transform recorded for a version. The core stores bytes unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Transform {
+    /// Resize to the given width and height in pixels.
     Resize(u32, u32),
+    /// Crop to the given width and height in pixels.
     Crop(u32, u32),
+    /// Rotate clockwise by the given degrees.
     Rotate(u32),
 }
 
 /// Result of storing one file or version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredFile {
+    /// Final filename used in storage.
     pub filename: String,
+    /// Relative storage path, including the store directory.
     pub path: String,
+    /// Public URL returned by the storage backend.
     pub url: String,
+    /// Image transform recorded for this version, if any.
     pub transform: Option<Transform>,
 }
 
 /// Errors returned by uploader operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UploaderError {
+    /// The filename is empty.
     EmptyFilename,
+    /// The filename contains a path separator, traversal segment or unsafe value.
     InvalidFilename,
+    /// The uploaded file contains no bytes.
     EmptyFile,
 }
 
@@ -76,9 +92,13 @@ impl std::error::Error for UploaderError {}
 
 /// Pluggable storage backend, keyed by relative path such as `avatars/a.png`.
 pub trait Storage {
+    /// Store bytes at `path` and return the public URL.
     fn store(&mut self, path: &str, data: &[u8]) -> Result<String, UploaderError>;
+    /// Return the stored bytes for `path`, or `None` when absent.
     fn retrieve(&self, path: &str) -> Option<&[u8]>;
+    /// Delete the file at `path` and return whether it existed.
     fn delete(&mut self, path: &str) -> bool;
+    /// Build the public URL for `path`.
     fn url(&self, path: &str) -> String;
 }
 
@@ -110,10 +130,12 @@ impl Storage for MemoryStorage {
 /// Uploader with a store directory, filename rules and named versions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Uploader {
+    /// Directory prefix used for stored files.
     pub store_dir: String,
 }
 
 impl Uploader {
+    /// Create an uploader that stores files under `store_dir`.
     pub fn new(store_dir: impl Into<String>) -> Self {
         Self {
             store_dir: store_dir.into(),
@@ -148,6 +170,7 @@ impl Uploader {
         Ok(cleaned)
     }
 
+    /// Sanitize an original filename using the default filename rules.
     pub fn filename(&self, original: &str) -> Result<String, UploaderError> {
         Self::sanitize_filename(original)
     }
@@ -161,6 +184,7 @@ impl Uploader {
         }
     }
 
+    /// Sanitize and store a file, rejecting empty files or unsafe names.
     pub fn store<S: Storage>(
         &self,
         storage: &mut S,
@@ -173,6 +197,8 @@ impl Uploader {
         self.store_named(storage, &filename, &file.data, None)
     }
 
+    /// Store a transformed version under a filename derived from `version`.
+    /// Rejects empty files, unsafe filenames and invalid version names.
     pub fn store_version<S: Storage>(
         &self,
         storage: &mut S,
@@ -195,6 +221,7 @@ impl Uploader {
         self.store_named(storage, &versioned, &file.data, Some(transform))
     }
 
+    /// Validate `original` and return its stored bytes, if present.
     pub fn retrieve<'a, S: Storage>(
         &self,
         storage: &'a S,
@@ -204,6 +231,7 @@ impl Uploader {
         Ok(storage.retrieve(&self.path(&filename)))
     }
 
+    /// Validate `original`, delete its stored file and report whether it existed.
     pub fn remove<S: Storage>(
         &self,
         storage: &mut S,
@@ -213,6 +241,7 @@ impl Uploader {
         Ok(storage.delete(&self.path(&filename)))
     }
 
+    /// Validate `original` and return its public storage URL.
     pub fn url<S: Storage>(&self, storage: &S, original: &str) -> Result<String, UploaderError> {
         let filename = Self::sanitize_filename(original)?;
         Ok(storage.url(&self.path(&filename)))

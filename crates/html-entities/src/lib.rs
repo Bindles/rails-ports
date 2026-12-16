@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! HTML named and numeric entity encoding and decoding shaped like the
 //! [`htmlentities`](https://github.com/threedaymonk/htmlentities) gem.
 //!

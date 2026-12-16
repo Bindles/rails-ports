@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Counter caches shaped like counter_culture.
 //!
 //! ```
@@ -17,11 +18,14 @@ use std::collections::HashMap;
 /// One counter column and an optional condition on the child record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CounterConfig {
+    /// Name of the counter column.
     pub column: String,
+    /// Optional `(attribute, value)` condition a child record must match.
     pub condition: Option<(String, String)>,
 }
 
 impl CounterConfig {
+    /// Create a config for `column` with no child-record condition.
     pub fn new(column: &str) -> Self {
         Self {
             column: column.to_string(),
@@ -29,6 +33,7 @@ impl CounterConfig {
         }
     }
 
+    /// Only count child records whose `attribute` equals `value`.
     pub fn condition(mut self, attribute: &str, value: &str) -> Self {
         self.condition = Some((attribute.to_string(), value.to_string()));
         self
@@ -38,12 +43,16 @@ impl CounterConfig {
 /// A child record with a parent id and attributes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
+    /// Identifier of the child record.
     pub id: u64,
+    /// Parent identifier this record counts toward.
     pub parent_id: Option<u64>,
+    /// Key-value attributes used by counter conditions.
     pub attrs: Vec<(String, String)>,
 }
 
 impl Record {
+    /// Create a record linked to `parent_id` with no attributes.
     pub fn new(id: u64, parent_id: u64) -> Self {
         Self {
             id,
@@ -52,11 +61,13 @@ impl Record {
         }
     }
 
+    /// Add an attribute used to match counter conditions.
     pub fn attr(mut self, key: &str, value: &str) -> Self {
         self.attrs.push((key.to_string(), value.to_string()));
         self
     }
 
+    /// Return the first attribute value for `key`, if present.
     pub fn attr_value(&self, key: &str) -> Option<&str> {
         self.attrs
             .iter()
@@ -68,8 +79,11 @@ impl Record {
 /// Counter cache errors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CounterError {
+    /// No counter config exists for the column, or none matches a record.
     UnknownColumn(String),
+    /// A record has no parent id to update.
     MissingParent,
+    /// A decrement would make the counter negative.
     Underflow,
 }
 
@@ -93,14 +107,17 @@ pub struct CounterCache {
 }
 
 impl CounterCache {
+    /// Create an empty counter cache with no configs.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Register one counter column config.
     pub fn add_config(&mut self, config: CounterConfig) {
         self.configs.push(config);
     }
 
+    /// Increment `column` for `parent_id` and return the new count.
     pub fn increment(&mut self, column: &str, parent_id: u64) -> Result<i64, CounterError> {
         self.ensure_column(column)?;
         let value = self
@@ -111,6 +128,8 @@ impl CounterCache {
         Ok(*value)
     }
 
+    /// Decrement `column` for `parent_id` and return the new count.
+    /// Returns `Underflow` when the count is already zero.
     pub fn decrement(&mut self, column: &str, parent_id: u64) -> Result<i64, CounterError> {
         self.ensure_column(column)?;
         if self.count(column, parent_id) == 0 {
@@ -124,6 +143,7 @@ impl CounterCache {
         Ok(*value)
     }
 
+    /// Return the current count for `column` and `parent_id`, defaulting to zero.
     pub fn count(&self, column: &str, parent_id: u64) -> i64 {
         self.counts
             .get(&(column.to_string(), parent_id))

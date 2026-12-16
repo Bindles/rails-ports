@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! RSS 2.0 and Atom 1.0 feed parsing shaped like Python's `feedparser` package.
 //!
 //! [`parse`] takes a complete XML document and returns a [`Feed`] with its

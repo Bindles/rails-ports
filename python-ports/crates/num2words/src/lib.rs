@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Convert numbers to words in English, French, German and Spanish.
 //!
 //! This crate ports the integer cardinal, ordinal and ordinal-numeral

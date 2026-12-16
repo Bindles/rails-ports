@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Accept-Language header parsing and language negotiation.
 //!
 //! A small port of the `http_accept_language` Ruby gem: parse an

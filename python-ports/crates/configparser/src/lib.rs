@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! INI parsing and writing shaped like Python's standard-library
 //! `configparser` (strict mode, `DEFAULT` inheritance, `BasicInterpolation`).
 //!

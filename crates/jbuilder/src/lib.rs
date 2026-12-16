@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! JSON object builder shaped like the jbuilder gem.
 //!
 //! ```
@@ -15,11 +16,17 @@
 /// A JSON value used by [`Jbuilder`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
+    /// JSON `null`.
     Null,
+    /// JSON boolean value.
     Bool(bool),
+    /// Signed 64-bit JSON integer.
     Int(i64),
+    /// JSON string value.
     Str(String),
+    /// Ordered JSON array of values.
     Array(Vec<Value>),
+    /// Ordered JSON object as key/value pairs; duplicate keys stay in place.
     Object(Vec<(String, Value)>),
 }
 
@@ -97,6 +104,7 @@ pub struct Jbuilder {
 }
 
 impl Jbuilder {
+    /// Create an empty JSON object builder.
     pub fn new() -> Self {
         Self::default()
     }
@@ -110,40 +118,48 @@ impl Jbuilder {
         }
     }
 
+    /// Set a string key and return the builder, replacing an existing key in place.
     pub fn str(mut self, key: &str, value: impl Into<String>) -> Self {
         self.set(key, Value::Str(value.into()));
         self
     }
 
+    /// Set a signed 64-bit integer key and return the builder.
     pub fn int(mut self, key: &str, value: i64) -> Self {
         self.set(key, Value::Int(value));
         self
     }
 
+    /// Set a boolean key and return the builder.
     pub fn bool(mut self, key: &str, value: bool) -> Self {
         self.set(key, Value::Bool(value));
         self
     }
 
+    /// Set a JSON null key and return the builder.
     pub fn null(mut self, key: &str) -> Self {
         self.set(key, Value::Null);
         self
     }
 
+    /// Set an array key from the given values and return the builder.
     pub fn array(mut self, key: &str, items: Vec<Value>) -> Self {
         self.set(key, Value::Array(items));
         self
     }
 
+    /// Nest another builder as an object value and return the builder.
     pub fn object(mut self, key: &str, nested: Jbuilder) -> Self {
         self.set(key, nested.build());
         self
     }
 
+    /// Convert the builder into its JSON object value.
     pub fn build(self) -> Value {
         Value::Object(self.pairs)
     }
 
+    /// Render the current object as compact JSON, keeping key insertion order.
     pub fn render(&self) -> String {
         Value::Object(self.pairs.clone()).to_json()
     }

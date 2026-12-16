@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Cross-process file locking with timeout and polling, shaped like the Python
 //! `filelock` package.
 //!

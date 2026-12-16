@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Data URI parsing and building.
 //!
 //! A small port of the `data_uri` Ruby gem: parse

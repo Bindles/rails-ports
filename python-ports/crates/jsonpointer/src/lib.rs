@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! RFC 6901 JSON Pointer resolution and editing shaped like Python's
 //! [`jsonpointer`](https://github.com/stefankoegl/python-json-pointer) package.
 //!

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Signed values, timestamps and timed URL-safe serializers shaped like
 //! [itsdangerous](https://palletsprojects.com/p/itsdangerous/).
 //!

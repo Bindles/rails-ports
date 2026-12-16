@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Human-friendly periodic job scheduling shaped like Python's `schedule`.
 //!
 //! Jobs run on a UTC clock. A [`Scheduler`] holds jobs, tells you when the

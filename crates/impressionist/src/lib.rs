@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Impression tracking shaped like the impressionist gem.
 //!
 //! ```
@@ -15,10 +16,15 @@
 /// One viewed impression.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Impression {
+    /// Identifier of the viewed record, compared exactly.
     pub impressionable: String,
+    /// Optional user identifier for the viewer.
     pub user: Option<String>,
+    /// Optional IP address of the viewer.
     pub ip: Option<String>,
+    /// Optional request hash used when no user or IP is available.
     pub request_hash: Option<String>,
+    /// Opaque timestamp chosen by the caller.
     pub created_at: u64,
 }
 
@@ -29,6 +35,7 @@ pub struct Tracker {
 }
 
 impl Tracker {
+    /// Create an empty tracker.
     pub fn new() -> Self {
         Self::default()
     }
@@ -81,6 +88,7 @@ impl Tracker {
         seen.len()
     }
 
+    /// Count views of one record by a specific user.
     pub fn count_by_user(&self, impressionable: &str, user: &str) -> usize {
         self.impressions
             .iter()
@@ -106,6 +114,7 @@ impl Tracker {
         }
     }
 
+    /// Return all impressions for one record in insertion order.
     pub fn impressions(&self, impressionable: &str) -> Vec<&Impression> {
         self.impressions
             .iter()

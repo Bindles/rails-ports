@@ -522,6 +522,17 @@ def _facts(r: dict, as_html: bool) -> list[tuple[str, str]]:
         facts.append(("Tests", f"{r['test_count']} test functions across {code('src/')} and {code('tests/')}; files: {files}; {where}: {code(r['test_command'])}."))
         outline = " · ".join(esc(h) for h in r["readme_sections"]) if r["readme_sections"] else "README sections linked above"
         facts.append(("README outline", outline + "."))
+        if r["is_workspace"]:
+            facts.append(
+                (
+                    "Rustdoc coverage",
+                    "every public item documented; "
+                    + code("#![warn(missing_docs)]")
+                    + " enabled; strict "
+                    + code("cargo doc")
+                    + " passes."
+                )
+            )
     elif mk == "workspace":
         facts.append(("Manifest", f"version {code(r['version'])} · MSRV {code(r['msrv'])} · license {esc(r['license'])}."))
         members = code_list(r["workspace_members"])
@@ -560,6 +571,11 @@ def render_markdown(records: list[dict]) -> str:
         "`python3 tools/sync_workspace.py` to regenerate it. The same records "
         f"render on the site at <{CATALOG_URL}>; the concise table view is at "
         f"<{pc.SITE_URL}/map>.",
+        "",
+        f"All {s['workspace']} workspace crates document every public item with Rust doc "
+        "comments, enable `#![warn(missing_docs)]`, and pass strict rustdoc checks "
+        "(`RUSTDOCFLAGS=\"-D warnings\" cargo doc --no-deps --workspace "
+        "--all-features --locked --offline`) in both workspaces.",
         "",
         "## Summary",
         "",
@@ -861,7 +877,7 @@ def render_body_html(records: list[dict]) -> str:
     <p class="sub">All {s['total']} ports in one place: {s['rails']} Rails gems, {s['python']} Python packages, {s['earlier']} earlier Rust crates and the ironauth Go auth port. Pending standalone repositories stay on the same list, with their workspace source, target name and ready documentation.</p>
     <div class="callout">
       <strong>One list for every port, stragglers included.</strong>
-      The master list below has one row per port, the pending table gathers the {s['pending']} standalone repositories still waiting for GitHub's repository limit, and the detailed records list each port's source, documentation, manifest metadata, tests and README outline. Also see the concise <a href="/map">port map</a>, the <a href="/docs/">guide index</a>, the <a href="/blog/">blog index</a>, and the repository copy at <a href="{CATALOG_REPO_URL}">docs/PORT_CATALOG.md</a>.
+      The master list below has one row per port, the pending table gathers the {s['pending']} standalone repositories still waiting for GitHub's repository limit, and the detailed records list each port's source, documentation, manifest metadata, tests and README outline. All {s['workspace']} workspace crates document every public item with Rust doc comments, enable <code>#![warn(missing_docs)]</code>, and pass strict rustdoc checks in both workspaces. Also see the concise <a href="/map">port map</a>, the <a href="/docs/">guide index</a>, the <a href="/blog/">blog index</a>, and the repository copy at <a href="{CATALOG_REPO_URL}">docs/PORT_CATALOG.md</a>.
     </div>
     <div class="cards">
       <div class="card"><span class="kicker">Total entries</span><strong>{s['total']} ports</strong><p>{s['rails']} Rails · {s['python']} Python · {s['earlier']} earlier Rust · 1 Go auth.</p></div>

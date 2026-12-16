@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! URL-friendly slugs shaped like Python's `python-slugify` package.
 //!
 //! The crate exposes a small builder, [`Slugify`], and a convenience function,

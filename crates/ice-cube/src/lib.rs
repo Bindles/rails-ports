@@ -61,6 +61,7 @@
 //!   `Monthly`; `day_of_year` is rejected outside `Yearly`.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::fmt;
 
@@ -76,12 +77,19 @@ use chrono::{
 /// A day of the week. Weeks start on Monday.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Weekday {
+    /// Monday, the first day of an ice-cube week.
     Mon,
+    /// Tuesday.
     Tue,
+    /// Wednesday.
     Wed,
+    /// Thursday.
     Thu,
+    /// Friday.
     Fri,
+    /// Saturday.
     Sat,
+    /// Sunday.
     Sun,
 }
 
@@ -165,12 +173,19 @@ impl fmt::Display for Weekday {
 /// How often a [`Rule`] repeats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Frequency {
+    /// Repeat every second.
     Secondly,
+    /// Repeat every minute.
     Minutely,
+    /// Repeat every hour.
     Hourly,
+    /// Repeat every day.
     Daily,
+    /// Repeat every week, with weeks starting on Monday.
     Weekly,
+    /// Repeat every month on the same day of month.
     Monthly,
+    /// Repeat every year on the same month and day.
     Yearly,
 }
 

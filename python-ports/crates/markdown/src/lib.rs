@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Markdown to HTML conversion shaped like Python-Markdown's core syntax.
 //!
 //! [`Markdown`] is a small builder; [`to_html`] is a shortcut with default

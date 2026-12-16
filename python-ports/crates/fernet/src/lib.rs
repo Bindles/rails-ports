@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Authenticated symmetric tokens shaped like Python's
 //! `cryptography.fernet.Fernet` (the Fernet specification).
 //!

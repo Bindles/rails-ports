@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! HTML-safe strings shaped like Python's [MarkupSafe](https://pypi.org/project/MarkupSafe/).
 //!
 //! [`Markup`] holds trusted HTML: it is never escaped again when displayed,

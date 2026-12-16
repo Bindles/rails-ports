@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Human-readable formatting for numbers, byte sizes and time deltas.
 //!
 //! This crate ports the formatting helpers of the Python

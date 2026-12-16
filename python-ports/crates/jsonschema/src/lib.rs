@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! JSON Schema validation for a practical draft 7 / 2020-12 keyword subset,
 //! shaped like the Python `jsonschema` package.
 //!

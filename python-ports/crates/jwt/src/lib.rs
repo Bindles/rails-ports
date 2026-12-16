@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! JSON Web Tokens (JWS compact serialization) with HMAC algorithms, shaped
 //! like the PyJWT package.
 //!

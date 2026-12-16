@@ -86,6 +86,7 @@
 //! [`blueprinter`]: https://github.com/procore-oss/blueprinter
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::sync::Arc;
 

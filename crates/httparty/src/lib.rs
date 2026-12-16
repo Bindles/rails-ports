@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! HTTP client core shaped like the httparty gem.
 //!
 //! Requests go through a [`Transport`] trait, so tests can run without a
@@ -33,30 +34,41 @@ use std::collections::HashMap;
 /// An outgoing HTTP request.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Request {
+    /// HTTP method such as `GET` or `POST`.
     pub method: String,
+    /// Destination URL for this request attempt.
     pub url: String,
+    /// Request headers, including any generated basic auth header.
     pub headers: HashMap<String, String>,
+    /// Optional request body.
     pub body: Option<String>,
 }
 
 /// An incoming HTTP response.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Response {
+    /// HTTP status code.
     pub status: u16,
+    /// Response headers.
     pub headers: HashMap<String, String>,
+    /// Response body as text.
     pub body: String,
 }
 
 /// Pluggable HTTP transport.
 pub trait Transport {
+    /// Send one request and return its response or a transport error.
     fn send(&self, request: &Request) -> Result<Response, HttpError>;
 }
 
 /// Errors returned by the client.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HttpError {
+    /// The transport reported a failure with a message.
     Network(String),
+    /// The redirect limit was reached before a final response.
     TooManyRedirects,
+    /// A redirect response had no `Location` header.
     MissingLocation,
 }
 
@@ -87,6 +99,7 @@ impl Default for Client {
 }
 
 impl Client {
+    /// Create a client with no default headers, no basic auth and a redirect limit of 5.
     pub fn new() -> Self {
         Self {
             headers: HashMap::new(),
@@ -95,25 +108,30 @@ impl Client {
         }
     }
 
+    /// Add or replace a header sent with each request, and return the client.
     pub fn header(mut self, key: &str, value: &str) -> Self {
         self.headers.insert(key.to_string(), value.to_string());
         self
     }
 
+    /// Set basic authentication credentials and return the client.
     pub fn basic_auth(mut self, user: &str, password: &str) -> Self {
         self.basic_auth = Some((user.to_string(), password.to_string()));
         self
     }
 
+    /// Set the maximum number of redirects to follow and return the client.
     pub fn max_redirects(mut self, max_redirects: usize) -> Self {
         self.max_redirects = max_redirects;
         self
     }
 
+    /// Send a `GET` request through the transport.
     pub fn get(&self, transport: &dyn Transport, url: &str) -> Result<Response, HttpError> {
         self.request(transport, "GET", url, None)
     }
 
+    /// Send a `POST` request with a text body through the transport.
     pub fn post(
         &self,
         transport: &dyn Transport,
@@ -123,6 +141,8 @@ impl Client {
         self.request(transport, "POST", url, Some(body.to_string()))
     }
 
+    /// Send a request with a method and optional body, following redirects up to the limit.
+    /// A `303` redirect switches the next request to `GET` and drops the body.
     pub fn request(
         &self,
         transport: &dyn Transport,

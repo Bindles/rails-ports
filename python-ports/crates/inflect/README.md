@@ -168,7 +168,7 @@ plurals and singulars, uncountables, case preservation, round trips,
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/inflect
+[port-repo]: https://github.com/Bindles/inflect
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inflect
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/inflect-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

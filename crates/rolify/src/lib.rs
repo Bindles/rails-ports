@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Global and resource-scoped role assignments shaped like the
 //! [`rolify`](https://github.com/RolifyCommunity/rolify) gem.
 //!

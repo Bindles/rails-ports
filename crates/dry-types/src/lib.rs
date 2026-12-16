@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Typed coercions and constraints shaped like the dry-types gem.
 //!
 //! ```
@@ -12,14 +13,23 @@
 /// Errors returned by coercions and constraints.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeError {
+    /// The trimmed input is empty.
     Blank,
+    /// The input is not a valid signed 64-bit integer.
     NotAnInteger,
+    /// The input cannot be parsed as a floating-point number.
     NotAFloat,
+    /// The input is not one of the accepted boolean words or digits.
     NotABoolean,
+    /// The parsed float is `NaN`, positive infinity, or negative infinity.
     NotFinite,
+    /// The string has fewer characters than the required minimum.
     TooShort(usize),
+    /// The string has more characters than the allowed maximum.
     TooLong(usize),
+    /// The integer is smaller than the required minimum.
     TooSmall(i64),
+    /// The integer is larger than the allowed maximum.
     TooLarge(i64),
 }
 

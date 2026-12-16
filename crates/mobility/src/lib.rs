@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Translated attributes shaped like the mobility gem.
 //!
 //! ```
@@ -17,9 +18,13 @@ use std::collections::HashMap;
 
 /// Storage backend for translated attributes.
 pub trait Backend {
+    /// Read the stored value for one record, locale and attribute.
     fn read(&self, id: u64, locale: &str, attribute: &str) -> Option<String>;
+    /// Store or replace a value for one record, locale and attribute.
     fn write(&mut self, id: u64, locale: &str, attribute: &str, value: &str);
+    /// Remove a translation and return whether a value existed.
     fn delete(&mut self, id: u64, locale: &str, attribute: &str) -> bool;
+    /// Return all locales that have a translation for the record.
     fn locales(&self, id: u64) -> Vec<String>;
 }
 
@@ -64,7 +69,9 @@ impl Backend for MemoryBackend {
 /// Translation errors for empty keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MobilityError {
+    /// The locale argument was an empty string.
     EmptyLocale,
+    /// The attribute argument was an empty string.
     EmptyAttribute,
 }
 
@@ -83,11 +90,14 @@ impl std::error::Error for MobilityError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mobility {
     backend: MemoryBackend,
+    /// Locale used last when no requested or fallback translation exists.
     pub default_locale: String,
+    /// Fallback locales checked in order before the default locale.
     pub fallbacks: Vec<String>,
 }
 
 impl Mobility {
+    /// Create an empty in-memory store with the given default locale.
     pub fn new(default_locale: &str) -> Self {
         Self {
             backend: MemoryBackend::default(),
@@ -96,6 +106,7 @@ impl Mobility {
         }
     }
 
+    /// Wrap an existing in-memory backend with the given default locale.
     pub fn with_backend(backend: MemoryBackend, default_locale: &str) -> Self {
         Self {
             backend,
@@ -112,6 +123,9 @@ impl Mobility {
         self
     }
 
+    /// Store a translation after rejecting an empty locale or attribute.
+    ///
+    /// Empty values are allowed. Failed validation does not change the backend.
     pub fn write(
         &mut self,
         id: u64,
@@ -129,6 +143,7 @@ impl Mobility {
         Ok(())
     }
 
+    /// Read a translation for exactly the requested locale, without fallbacks.
     pub fn read(&self, id: u64, locale: &str, attribute: &str) -> Option<String> {
         self.backend.read(id, locale, attribute)
     }
@@ -149,6 +164,7 @@ impl Mobility {
         None
     }
 
+    /// Remove a translation and return whether one was present.
     pub fn delete(&mut self, id: u64, locale: &str, attribute: &str) -> bool {
         self.backend.delete(id, locale, attribute)
     }

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Meta tag builder shaped like the meta-tags gem.
 //!
 //! ```
@@ -29,45 +30,54 @@ pub struct MetaTags {
 }
 
 impl MetaTags {
+    /// Create an empty metadata set.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Set the page title used by `full_title` and `render`.
     pub fn title(mut self, title: &str) -> Self {
         self.title = Some(title.to_string());
         self
     }
 
+    /// Set the site name appended as `Title | Site` when a title exists.
     pub fn site_name(mut self, name: &str) -> Self {
         self.site_name = Some(name.to_string());
         self
     }
 
+    /// Set the meta description text.
     pub fn description(mut self, description: &str) -> Self {
         self.description = Some(description.to_string());
         self
     }
 
+    /// Set the canonical document URL.
     pub fn canonical(mut self, url: &str) -> Self {
         self.canonical = Some(url.to_string());
         self
     }
 
+    /// Replace the keyword list, joined with `, ` when rendered.
     pub fn keywords(mut self, keywords: &[&str]) -> Self {
         self.keywords = keywords.iter().map(|word| (*word).to_string()).collect();
         self
     }
 
+    /// Set the robots directive value.
     pub fn robots(mut self, robots: &str) -> Self {
         self.robots = Some(robots.to_string());
         self
     }
 
+    /// Add an Open Graph property or replace its value in place.
     pub fn open_graph(mut self, property: &str, value: &str) -> Self {
         set_pair(&mut self.open_graph, property, value);
         self
     }
 
+    /// Add a Twitter card tag or replace its value in place.
     pub fn twitter(mut self, name: &str, value: &str) -> Self {
         set_pair(&mut self.twitter, name, value);
         self

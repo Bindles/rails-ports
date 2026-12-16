@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Retry loops with stop and wait policies shaped like Python's `tenacity`.
 //!
 //! [`retry_with_sleep`] is the testable core: it reports every planned sleep

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Finite state machines with triggers, guards and callbacks, shaped like
 //! Python's `transitions` package.
 //!

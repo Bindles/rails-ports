@@ -59,6 +59,7 @@
 //! - The optional `axum` feature provides a bearer-token extractor only; it
 //!   does not implement login, refresh tokens or scope checks.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::collections::BTreeMap;
 use std::fmt;

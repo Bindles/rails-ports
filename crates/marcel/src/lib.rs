@@ -26,6 +26,7 @@
 //! - Text detection understands HTML, SVG and generic XML at the start of the
 //!   data. Plain text without a known extension is `application/octet-stream`.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 /// Default MIME type when nothing matches.
 pub const DEFAULT_MIME_TYPE: &str = "application/octet-stream";

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Service objects and organizers shaped like Ruby's
 //! [interactor](https://github.com/collectiveidea/interactor) gem.
 //!

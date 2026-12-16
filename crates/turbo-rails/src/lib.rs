@@ -55,6 +55,7 @@
 //!   `request_id`/`scroll` attributes of Turbo 8 are not exposed.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use http::HeaderMap;
 

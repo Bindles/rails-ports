@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! OAuth 2 provider core shaped like the doorkeeper gem.
 //!
 //! Clients, scopes, authorization codes, bearer tokens, refresh tokens and
@@ -26,13 +27,18 @@ const TOKEN_TTL_SECONDS: u64 = 3_600;
 /// A registered OAuth 2 client application.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Client {
+    /// Client identifier used for registration and token requests.
     pub id: String,
+    /// Client secret; an empty string marks a public client.
     pub secret: String,
+    /// Registered redirect URIs that authorization requests must match.
     pub redirect_uris: Vec<String>,
+    /// Scopes this client is allowed to request.
     pub scopes: Vec<String>,
 }
 
 impl Client {
+    /// Return `true` when the client has a non-empty secret.
     pub fn is_confidential(&self) -> bool {
         !self.secret.is_empty()
     }
@@ -41,33 +47,51 @@ impl Client {
 /// A successful token endpoint response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenResponse {
+    /// Bearer access token value issued by the provider.
     pub access_token: String,
+    /// Token type label, always `Bearer`.
     pub token_type: String,
+    /// Access token lifetime in seconds.
     pub expires_in: u64,
+    /// Refresh token value, if one was issued.
     pub refresh_token: Option<String>,
+    /// Space-separated scopes granted to the access token.
     pub scope: String,
 }
 
 /// Active token details returned by introspection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenInfo {
+    /// Identifier of the client that owns the token.
     pub client_id: String,
+    /// Resource owner tied to the token, when the grant included one.
     pub resource_owner_id: Option<String>,
+    /// Scopes granted to the token.
     pub scopes: Vec<String>,
+    /// Expiry timestamp in the provider's time units.
     pub expires_at: u64,
+    /// Revocation flag; active tokens returned by introspection are not revoked.
     pub revoked: bool,
 }
 
 /// Errors returned by the provider.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OAuthError {
+    /// Client is missing, duplicated or has invalid registration fields.
     InvalidClient,
+    /// Client is not permitted to use the requested grant type.
     UnauthorizedClient,
+    /// Redirect URI does not match a registered URI.
     InvalidRedirectUri,
+    /// Requested scope is empty or not allowed for the client.
     InvalidScope,
+    /// Authorization code is unknown, already used or does not match the request.
     InvalidGrant,
+    /// Refresh token is unknown or belongs to another client.
     InvalidRefreshToken,
+    /// Authorization code or token has expired.
     Expired,
+    /// Token or refresh record has been revoked.
     Revoked,
 }
 
@@ -119,10 +143,12 @@ pub struct Doorkeeper {
 }
 
 impl Doorkeeper {
+    /// Create an empty provider with no clients, codes or tokens.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Register a client. Empty ids, redirect URI lists, scope lists or duplicate ids fail with [`OAuthError::InvalidClient`].
     pub fn register_client(
         &mut self,
         id: &str,
@@ -146,10 +172,15 @@ impl Doorkeeper {
         Ok(client)
     }
 
+    /// Look up a registered client by id.
     pub fn client(&self, id: &str) -> Option<&Client> {
         self.clients.get(id)
     }
 
+    /// Issue a single-use authorization code valid for 600 time units.
+    ///
+    /// The redirect URI must be registered, scopes must be allowed for the
+    /// client, and `resource_owner_id` and any PKCE challenge must be non-empty.
     #[allow(clippy::too_many_arguments)]
     pub fn authorize(
         &mut self,
@@ -193,6 +224,10 @@ impl Doorkeeper {
         Ok(code)
     }
 
+    /// Exchange a single-use authorization code for a bearer token pair.
+    ///
+    /// Checks client credentials, redirect URI, expiry and plain PKCE when a
+    /// challenge was recorded. Reuse returns [`OAuthError::InvalidGrant`].
     #[allow(clippy::too_many_arguments)]
     pub fn exchange_code(
         &mut self,
@@ -238,6 +273,9 @@ impl Doorkeeper {
         ))
     }
 
+    /// Issue a token pair for a confidential client using the client credentials grant.
+    ///
+    /// An empty scope list grants all client scopes; unknown scopes return [`OAuthError::InvalidScope`].
     pub fn client_credentials(
         &mut self,
         client_id: &str,
@@ -268,6 +306,7 @@ impl Doorkeeper {
         Ok(self.issue_token(&client.id, None, &granted, now))
     }
 
+    /// Rotate a refresh token into a new token pair and revoke the old access token.
     pub fn refresh(
         &mut self,
         refresh_token: &str,
@@ -304,6 +343,7 @@ impl Doorkeeper {
         ))
     }
 
+    /// Revoke a known access token and return `true`; unknown tokens return `false`.
     pub fn revoke(&mut self, token: &str) -> bool {
         if let Some(record) = self.tokens.get_mut(token) {
             record.revoked = true;
@@ -313,6 +353,7 @@ impl Doorkeeper {
         }
     }
 
+    /// Return active token details, or an error for unknown, revoked or expired tokens.
     pub fn introspect(&self, token: &str, now: u64) -> Result<TokenInfo, OAuthError> {
         let record = self.tokens.get(token).ok_or(OAuthError::InvalidGrant)?;
         if record.revoked {

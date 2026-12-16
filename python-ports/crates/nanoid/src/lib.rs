@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Compact, URL-safe random identifiers shaped like the Python `nanoid` package.
 //!
 //! The default alphabet has 64 URL-safe characters and the default id length is

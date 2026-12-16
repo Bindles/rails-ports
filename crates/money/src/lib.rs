@@ -51,6 +51,7 @@
 //! - Serde represents a `Money` as `{"minor": 1234, "currency": "USD"}`.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 mod currency;
 

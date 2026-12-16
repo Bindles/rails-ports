@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Short, ambiguity-free UUID encodings shaped like the Python `shortuuid` package.
 //!
 //! A UUID is a 128-bit number. `shortuuid` prints it as a base-N number using

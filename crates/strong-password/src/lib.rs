@@ -31,6 +31,7 @@
 //! - Scoring is a small deterministic function of length and class count; it is
 //!   not an entropy estimator.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 mod common;
 

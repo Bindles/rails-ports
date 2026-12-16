@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! RFC 6902 JSON Patch parsing and application shaped like Python's
 //! [`jsonpatch`](https://github.com/stefankoegl/python-json-patch) package.
 //!

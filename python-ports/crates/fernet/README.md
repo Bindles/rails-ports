@@ -180,7 +180,7 @@ TTLs, `extract_timestamp`, `decrypt_any_key`, and error formatting.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/fernet
+[port-repo]: https://github.com/Bindles/fernet
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fernet
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/fernet-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Semantic Versioning 2.0.0 parsing, display and precedence comparison shaped
 //! like Python's [`semver`](https://github.com/python-semver/python-semver)
 //! package.

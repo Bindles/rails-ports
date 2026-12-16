@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Structured diffs and patches for JSON values, shaped like Python's
 //! [`deepdiff`](https://pypi.org/project/deepdiff/).
 //!

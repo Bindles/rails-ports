@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Liang hyphenation patterns and Hunspell `.dic` parsing, shaped like
 //! `pyphen`.
 //!

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Base58 encoding and decoding shaped like Python's
 //! [`base58`](https://github.com/keis/base58) package.
 //!

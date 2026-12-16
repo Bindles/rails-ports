@@ -1,3 +1,4 @@
+#![warn(missing_docs)]
 //! Run the example app: `cargo run -p axum-gemstack`.
 
 use std::net::SocketAddr;

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Slice-based iteration helpers shaped like Python's `more-itertools`.
 //!
 //! Every function takes a slice and returns owned `Vec` values, so the helpers

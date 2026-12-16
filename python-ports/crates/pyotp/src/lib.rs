@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! # pyotp
 //!
 //! Rust port of [PyOTP](https://pypi.org/project/pyotp/): HOTP (RFC 4226) and

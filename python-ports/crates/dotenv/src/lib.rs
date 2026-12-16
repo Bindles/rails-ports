@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! `.env` parsing shaped like Python's `python-dotenv` package.
 //!
 //! The crate parses dotenv text into a [`BTreeMap`] of variables. It handles

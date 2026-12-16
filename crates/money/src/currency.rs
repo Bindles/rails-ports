@@ -11,7 +11,10 @@ macro_rules! currencies {
         #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum Currency {
-            $($variant),+
+            $(
+                #[doc = concat!("The ", $name, " (ISO ", $code, ").")]
+                $variant
+            ),+
         }
 
         impl Currency {

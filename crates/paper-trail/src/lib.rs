@@ -47,6 +47,7 @@
 //!   or validate ids, item types or actions.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::collections::{BTreeMap, BTreeSet};
 

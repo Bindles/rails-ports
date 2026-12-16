@@ -143,7 +143,7 @@ doctests.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/pyphen
+[port-repo]: https://github.com/Bindles/pyphen
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyphen
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyphen-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

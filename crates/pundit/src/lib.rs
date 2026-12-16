@@ -78,6 +78,7 @@
 //! - Action and record values are passed through unchanged; empty action strings
 //!   are legal and are given to the policy.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 /// A policy backed by a closure over [`serde_json::Value`] records.
 ///

@@ -52,6 +52,7 @@
 //!   the gem's default list.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::collections::HashSet;
 use std::fmt;

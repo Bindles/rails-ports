@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Dot-path access to nested JSON values, shaped like Python's
 //! [`glom`](https://pypi.org/project/glom/).
 //!

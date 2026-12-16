@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Smart title casing shaped like Python `titlecase` 2.4.1.
 //!
 //! The crate keeps the default New York Times small-word list, small words

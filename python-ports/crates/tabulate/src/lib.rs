@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Plain-text and HTML tables with headers, alignment and numeric detection,
 //! shaped like Python's `tabulate` package.
 //!

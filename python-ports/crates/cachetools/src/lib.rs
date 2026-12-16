@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Bounded in-memory caches shaped like the Python `cachetools` package.
 //!
 //! Six cache types share one inherent API: [`FifoCache`], [`LruCache`],

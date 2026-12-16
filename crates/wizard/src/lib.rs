@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! In-memory wizard step tracking shaped like the
 //! [`wicked`](https://github.com/zombocom/wicked) gem.
 //!

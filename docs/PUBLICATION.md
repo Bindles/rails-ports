@@ -4,10 +4,10 @@ The publication set covers all 80 catalog crates across the two
 workspaces plus 26 extra Rails ports. Every catalog crate has a
 README, full guide, how-and-why post, deterministic source archive and a row in
 the Bindles map; every live standalone repository also carries an MIT license
-and CI/sync workflows. As of 16 December 2026, 66 of
+and CI/sync workflows. As of 16 December 2026, 74 of
 the 80 catalog standalone repositories are live on GitHub: 41
-Rails crates and Python `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `humanize`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`. The other 14 catalog standalone
-repositories (0 Rails, 14 Python) are pending
+Rails crates and Python `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`. The other 6 catalog standalone
+repositories (0 Rails, 6 Python) are pending
 GitHub's limit of 10 new repositories per UTC hour. In addition, 6
 extra standalone Rails repositories are live and 20 extra
 Rails crates live in the `rails-ports` workspace awaiting standalone repositories.
@@ -100,8 +100,8 @@ original names:
 
 ## Python ports (39)
 
-Live: `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `humanize`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`. Pending (rate-limited; target URL): the other 14
-crates; they are listed under [Pending standalone repositories](#pending-standalone-repositories-34).
+Live: `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`. Pending (rate-limited; target URL): the other 6
+crates; they are listed under [Pending standalone repositories](#pending-standalone-repositories-26).
 
 | Crate | Repository | Guide | How and why |
 |---|---|---|---|
@@ -115,11 +115,11 @@ crates; they are listed under [Pending standalone repositories](#pending-standal
 | `deepdiff` | [deepdiff](https://github.com/Bindles/deepdiff) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/deepdiff) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/deepdiff-how-and-why) |
 | `dotenv` | [dotenv-rs](https://github.com/Bindles/dotenv-rs) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dotenv) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dotenv-how-and-why) |
 | `feedparser` | [feedparser](https://github.com/Bindles/feedparser) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/feedparser) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/feedparser-how-and-why) |
-| `fernet` | [fernet](https://github.com/Bindles/fernet) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/fernet)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fernet) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/fernet-how-and-why) |
-| `filelock` | [filelock](https://github.com/Bindles/filelock) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/filelock)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/filelock) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/filelock-how-and-why) |
-| `glom` | [glom](https://github.com/Bindles/glom) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/glom)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/glom) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/glom-how-and-why) |
+| `fernet` | [fernet](https://github.com/Bindles/fernet) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fernet) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/fernet-how-and-why) |
+| `filelock` | [filelock](https://github.com/Bindles/filelock) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/filelock) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/filelock-how-and-why) |
+| `glom` | [glom](https://github.com/Bindles/glom) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/glom) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/glom-how-and-why) |
 | `humanize` | [humanize](https://github.com/Bindles/humanize) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/humanize) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/humanize-how-and-why) |
-| `inflect` | [inflect](https://github.com/Bindles/inflect) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/inflect)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inflect) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/inflect-how-and-why) |
+| `inflect` | [inflect](https://github.com/Bindles/inflect) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inflect) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/inflect-how-and-why) |
 | `isodate` | [isodate](https://github.com/Bindles/isodate) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/isodate) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/isodate-how-and-why) |
 | `itsdangerous` | [itsdangerous](https://github.com/Bindles/itsdangerous) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/itsdangerous) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/itsdangerous-how-and-why) |
 | `jsonpatch` | [jsonpatch](https://github.com/Bindles/jsonpatch) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jsonpatch) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jsonpatch-how-and-why) |
@@ -129,11 +129,11 @@ crates; they are listed under [Pending standalone repositories](#pending-standal
 | `markdown` | [markdown](https://github.com/Bindles/markdown) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/markdown) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/markdown-how-and-why) |
 | `markupsafe` | [markupsafe](https://github.com/Bindles/markupsafe) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/markupsafe) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/markupsafe-how-and-why) |
 | `more-itertools` | [more-itertools](https://github.com/Bindles/more-itertools) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/more-itertools) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/more-itertools-how-and-why) |
-| `nanoid` | [nanoid](https://github.com/Bindles/nanoid) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/nanoid)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/nanoid) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/nanoid-how-and-why) |
+| `nanoid` | [nanoid](https://github.com/Bindles/nanoid) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/nanoid) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/nanoid-how-and-why) |
 | `num2words` | [num2words](https://github.com/Bindles/num2words) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/num2words)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/num2words) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/num2words-how-and-why) |
-| `passlib` | [passlib](https://github.com/Bindles/passlib) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/passlib)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/passlib) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/passlib-how-and-why) |
-| `pyotp` | [pyotp](https://github.com/Bindles/pyotp) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/pyotp)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyotp) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyotp-how-and-why) |
-| `pyphen` | [pyphen](https://github.com/Bindles/pyphen) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/pyphen)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyphen) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyphen-how-and-why) |
+| `passlib` | [passlib](https://github.com/Bindles/passlib) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/passlib) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/passlib-how-and-why) |
+| `pyotp` | [pyotp](https://github.com/Bindles/pyotp) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyotp) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyotp-how-and-why) |
+| `pyphen` | [pyphen](https://github.com/Bindles/pyphen) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyphen) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyphen-how-and-why) |
 | `requests` | [requests](https://github.com/Bindles/requests) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/requests) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/requests-how-and-why) |
 | `schedule` | [schedule](https://github.com/Bindles/schedule) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/schedule) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/schedule-how-and-why) |
 | `semver-lite` | [semver-lite](https://github.com/Bindles/semver-lite) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/semver-lite) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/semver-lite-how-and-why) |
@@ -145,9 +145,9 @@ crates; they are listed under [Pending standalone repositories](#pending-standal
 | `transitions` | [transitions](https://github.com/Bindles/transitions) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/transitions)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/transitions) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/transitions-how-and-why) |
 | `werkzeug` | [werkzeug](https://github.com/Bindles/werkzeug) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/werkzeug) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/werkzeug-how-and-why) |
 
-## Pending standalone repositories (34)
+## Pending standalone repositories (26)
 
-The 14 pending catalog crates have a standalone repository tree
+The 6 pending catalog crates have a standalone repository tree
 (README, MIT license, CI/sync workflows), source archive, guide, how-and-why
 post and map entry ready. The 20 top-20 Rails workspace crates
 have a README, tests, guide, how-and-why post and source archive in
@@ -155,15 +155,7 @@ have a README, tests, guide, how-and-why post and source archive in
 crates. GitHub limits new repository creation per hour, so all of these are
 queued for a later window.
 
-- `fernet` (python) — target [fernet](https://github.com/Bindles/fernet) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/fernet)
-- `filelock` (python) — target [filelock](https://github.com/Bindles/filelock) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/filelock)
-- `glom` (python) — target [glom](https://github.com/Bindles/glom) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/glom)
-- `inflect` (python) — target [inflect](https://github.com/Bindles/inflect) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/inflect)
-- `nanoid` (python) — target [nanoid](https://github.com/Bindles/nanoid) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/nanoid)
 - `num2words` (python) — target [num2words](https://github.com/Bindles/num2words) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/num2words)
-- `passlib` (python) — target [passlib](https://github.com/Bindles/passlib) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/passlib)
-- `pyotp` (python) — target [pyotp](https://github.com/Bindles/pyotp) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/pyotp)
-- `pyphen` (python) — target [pyphen](https://github.com/Bindles/pyphen) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/pyphen)
 - `shortuuid` (python) — target [shortuuid](https://github.com/Bindles/shortuuid) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/shortuuid)
 - `slugify` (python) — target [slugify](https://github.com/Bindles/slugify) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/slugify)
 - `tenacity` (python) — target [tenacity](https://github.com/Bindles/tenacity) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/tenacity)

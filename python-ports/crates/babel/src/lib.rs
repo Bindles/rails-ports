@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Locale-aware number, currency, date and time formatting shaped like Babel.
 //!
 //! This is a focused port of Babel's core number and date formatting for five
@@ -36,10 +37,15 @@ use thiserror::Error;
 /// One of the five locales supported by this focused Babel port.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Locale {
+    /// English (United States), tag `en_US`.
     EnUs,
+    /// German (Germany), tag `de_DE`.
     DeDe,
+    /// French (France), tag `fr_FR`.
     FrFr,
+    /// Spanish (Spain), tag `es_ES`.
     EsEs,
+    /// Japanese (Japan), tag `ja_JP`.
     JaJp,
 }
 
@@ -85,9 +91,13 @@ impl Locale {
 /// Built-in date, time and datetime format width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Format {
+    /// Short date or time form, such as `4/1/07` or `3:30 PM`.
     Short,
+    /// Medium form, such as `Apr 1, 2007`.
     Medium,
+    /// Long form with the full month name.
     Long,
+    /// Full form with the weekday and full date.
     Full,
 }
 

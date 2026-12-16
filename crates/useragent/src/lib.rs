@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! User-agent parsing shaped like the useragent gem.
 //!
 //! ```
@@ -17,24 +18,35 @@
 /// Result of parsing one user-agent string.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UserAgent {
+    /// Detected browser name, such as `Chrome`, or `Other` when no rule matches.
     pub browser: String,
+    /// Version that follows the matched browser token, when one is present.
     pub browser_version: Option<String>,
+    /// Detected operating system name, or `Other` when it is unknown.
     pub os: String,
+    /// Operating system version parsed from the matching platform token.
     pub os_version: Option<String>,
+    /// Device class such as `Desktop`, `iPhone`, or `Bot`; `Other` if unknown.
     pub device: String,
+    /// True when the input contains one of the built-in bot markers.
     pub bot: bool,
 }
 
 /// One browser token rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
+    /// Literal substring to find in the user-agent string.
     pub token: String,
+    /// Browser name assigned when `token` matches.
     pub browser: String,
+    /// Optional OS name that overrides the built-in OS detection.
     pub os: Option<String>,
+    /// Optional device class that overrides the built-in device detection.
     pub device: Option<String>,
 }
 
 impl Rule {
+    /// Create a rule that maps `token` to `browser` without OS or device overrides.
     pub fn new(token: &str, browser: &str) -> Self {
         Self {
             token: token.to_string(),
@@ -44,11 +56,13 @@ impl Rule {
         }
     }
 
+    /// Set the OS name reported when this rule matches.
     pub fn os(mut self, os: &str) -> Self {
         self.os = Some(os.to_string());
         self
     }
 
+    /// Set the device class reported when this rule matches.
     pub fn device(mut self, device: &str) -> Self {
         self.device = Some(device.to_string());
         self
@@ -69,6 +83,7 @@ impl Default for Parser {
 }
 
 impl Parser {
+    /// Create a parser with the built-in browser rules and bot markers.
     pub fn new() -> Self {
         Self {
             rules: vec![
@@ -92,6 +107,11 @@ impl Parser {
         self
     }
 
+    /// Parse one user-agent string into browser, OS, device and bot fields.
+    ///
+    /// Bot markers take precedence over browser rules and clear the browser
+    /// version. Custom rules are tested before built-in rules, and unknown
+    /// values fall back to `Other`.
     pub fn parse(&self, input: &str) -> UserAgent {
         let lower = input.to_ascii_lowercase();
         let bot = self.bots.iter().any(|token| lower.contains(token));

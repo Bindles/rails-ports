@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! `dateutil`: relative deltas, flexible date parsing and RFC 5545 recurrence
 //! rules, shaped like the core of python-dateutil.
 //!

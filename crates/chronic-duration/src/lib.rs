@@ -45,6 +45,7 @@
 //! - Negative fractions smaller than half a millisecond format as `0s`.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use thiserror::Error;
 

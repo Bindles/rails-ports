@@ -32,6 +32,7 @@
 //! - No external dependencies, no `unsafe`, no panics on user input.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::collections::HashSet;
 use std::fmt;

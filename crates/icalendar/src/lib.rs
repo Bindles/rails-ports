@@ -50,6 +50,7 @@
 //!   preserved verbatim with their escape sequences intact.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 mod parser;
 mod text;

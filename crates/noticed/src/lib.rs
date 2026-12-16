@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Notification delivery pipeline shaped like the noticed gem.
 //!
 //! ```
@@ -26,27 +27,39 @@ use std::collections::HashMap;
 /// One stored in-app notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notification {
+    /// Stable notification identifier assigned by the notifier.
     pub id: u64,
+    /// Recipient key the notification was sent to.
     pub recipient: String,
+    /// Notification kind label such as a dotted event name.
     pub kind: String,
+    /// Arbitrary delivery parameters supplied with the notification.
     pub params: HashMap<String, String>,
+    /// Time the notification was read, or `None` while unread.
     pub read_at: Option<u64>,
+    /// Optional grouping key copied from the `grouping` parameter.
     pub grouping: Option<String>,
 }
 
 /// A delivery channel for a notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Channel {
+    /// Record the notification in the in-app store only.
     InApp,
+    /// Queue an email delivery to the given address.
     Email(String),
 }
 
 /// Errors returned while creating a notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeError {
+    /// Recipient was empty or whitespace only.
     UnknownRecipient,
+    /// Notification kind was empty or whitespace only.
     EmptyKind,
+    /// No delivery channels were supplied.
     NoChannels,
+    /// Email address does not have the required `local@domain.tld` shape.
     InvalidEmail(String),
 }
 
@@ -73,6 +86,7 @@ pub struct Notifier {
 }
 
 impl Notifier {
+    /// Create an empty in-memory notifier.
     pub fn new() -> Self {
         Self::default()
     }
@@ -122,6 +136,7 @@ impl Notifier {
         Ok(id)
     }
 
+    /// Return all notifications for `recipient` in creation order.
     pub fn notifications(&self, recipient: &str) -> Vec<&Notification> {
         self.notifications
             .iter()
@@ -129,6 +144,7 @@ impl Notifier {
             .collect()
     }
 
+    /// Count unread notifications for `recipient`.
     pub fn unread_count(&self, recipient: &str) -> usize {
         self.notifications
             .iter()
@@ -147,6 +163,7 @@ impl Notifier {
         false
     }
 
+    /// Return notifications for `recipient` whose grouping key equals `grouping`.
     pub fn grouped(&self, recipient: &str, grouping: &str) -> Vec<&Notification> {
         self.notifications
             .iter()
@@ -156,6 +173,7 @@ impl Notifier {
             .collect()
     }
 
+    /// Return the channels recorded for notification `id` in delivery order.
     pub fn deliveries(&self, id: u64) -> Vec<&Channel> {
         self.deliveries
             .iter()

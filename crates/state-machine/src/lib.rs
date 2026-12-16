@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! State machines shaped like Ruby's [AASM](https://github.com/aasm/aasm) gem.
 //!
 //! A machine is built from an initial state, named states, events with one or

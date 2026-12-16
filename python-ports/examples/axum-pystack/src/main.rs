@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
+//! Demo server binary that runs the axum-pystack example router on `127.0.0.1:3000`.
 
 use std::process::ExitCode;
 

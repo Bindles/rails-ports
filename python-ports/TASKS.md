@@ -288,9 +288,10 @@ Backlog count: 88 open items, plus 4 items delivered in Wave 7 (`jsonpatch`,
 `jsonpointer`, `base58`, `semver-lite`).
 
 - **Publication pass** — site pages, archives, guides and how-and-why posts
-  are ready for all 39 crates; 25 standalone GitHub
-  repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `humanize`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`) are live and 14 are pending GitHub's limit of
-  10 new repositories per UTC hour. Every crate is on the unified catalog at
-  `../docs/PORT_CATALOG.md`. The shared site now has
+  are ready for all 39 crates; 33 standalone GitHub
+  repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`) are live and 6 are pending GitHub's limit of
+  10 new repositories per UTC hour. Every crate documents every public item
+  with rustdoc and enables `#![warn(missing_docs)]`. Every crate is on the
+  unified catalog at `../docs/PORT_CATALOG.md`. The shared site now has
   231 pages including `/catalog`; map README, workspace docs and
   `docs/PUBLICATION.md` are synced. See `../docs/PUBLICATION.md`.

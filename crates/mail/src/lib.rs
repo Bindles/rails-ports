@@ -25,6 +25,7 @@
 //! and unknown charsets fall back to lossy UTF-8.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 mod address;
 mod encoding;

@@ -63,6 +63,7 @@
 //!   exposed separately.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 const UNCOUNTABLES: &[&str] = &[
     "equipment",

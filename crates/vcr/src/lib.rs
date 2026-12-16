@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! HTTP record and replay shaped like the vcr gem.
 //!
 //! ```
@@ -20,13 +21,18 @@ use std::collections::HashMap;
 /// A recorded HTTP request.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Request {
+    /// HTTP method such as `GET` or `POST`.
     pub method: String,
+    /// Request URI compared during matching.
     pub uri: String,
+    /// Optional request body.
     pub body: Option<String>,
+    /// Request headers keyed by header name.
     pub headers: HashMap<String, String>,
 }
 
 impl Request {
+    /// Create a request with no body and no headers.
     pub fn new(method: &str, uri: &str) -> Self {
         Self {
             method: method.to_string(),
@@ -36,11 +42,13 @@ impl Request {
         }
     }
 
+    /// Set the request body.
     pub fn body(mut self, body: &str) -> Self {
         self.body = Some(body.to_string());
         self
     }
 
+    /// Set one request header, replacing any existing value for that name.
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.insert(name.to_string(), value.to_string());
         self
@@ -50,12 +58,16 @@ impl Request {
 /// A recorded HTTP response.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Response {
+    /// HTTP status code.
     pub status: u16,
+    /// Response body text.
     pub body: String,
+    /// Response headers keyed by header name.
     pub headers: HashMap<String, String>,
 }
 
 impl Response {
+    /// Create a response with no headers.
     pub fn new(status: u16, body: &str) -> Self {
         Self {
             status,
@@ -64,6 +76,7 @@ impl Response {
         }
     }
 
+    /// Set one response header, replacing any existing value for that name.
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.insert(name.to_string(), value.to_string());
         self
@@ -73,36 +86,49 @@ impl Response {
 /// Request fields compared during replay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Matcher {
+    /// Compare HTTP methods, ignoring ASCII case.
     Method,
+    /// Compare request URIs exactly.
     Uri,
+    /// Compare optional request bodies exactly.
     Body,
+    /// Compare complete header maps exactly.
     Headers,
 }
 
 /// How a recorder may add new interactions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecordMode {
+    /// Allow one recording only when the cassette is empty.
     Once,
+    /// Append each new recording to the cassette.
     NewEpisodes,
+    /// Disable recording.
     None,
+    /// Clear earlier interactions before storing a new recording.
     All,
 }
 
 /// One request and its response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Interaction {
+    /// Request side of the interaction.
     pub request: Request,
+    /// Response returned for the request during replay.
     pub response: Response,
 }
 
 /// A named list of interactions.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Cassette {
+    /// Cassette name.
     pub name: String,
+    /// Stored interactions in insertion order.
     pub interactions: Vec<Interaction>,
 }
 
 impl Cassette {
+    /// Create an empty cassette with the given name.
     pub fn new(name: &str) -> Self {
         Self {
             name: name.to_string(),
@@ -110,10 +136,12 @@ impl Cassette {
         }
     }
 
+    /// Return the number of stored interactions.
     pub fn len(&self) -> usize {
         self.interactions.len()
     }
 
+    /// Return true when the cassette has no stored interactions.
     pub fn is_empty(&self) -> bool {
         self.interactions.is_empty()
     }
@@ -122,9 +150,18 @@ impl Cassette {
 /// Errors returned by replay and recording.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VcrError {
-    NoMatch { method: String, uri: String },
+    /// No stored interaction matched the request.
+    NoMatch {
+        /// HTTP method of the unmatched request.
+        method: String,
+        /// URI of the unmatched request.
+        uri: String,
+    },
+    /// Every interaction that matches the request has already been replayed.
     Exhausted,
+    /// Recording was attempted in [`RecordMode::None`].
     RecordingDisabled,
+    /// Recording was attempted in [`RecordMode::Once`] after an earlier recording.
     AlreadyRecorded,
 }
 
@@ -188,10 +225,12 @@ impl Recorder {
         self
     }
 
+    /// Return the stored cassette.
     pub fn cassette(&self) -> &Cassette {
         &self.cassette
     }
 
+    /// Return how many stored interactions have not been replayed yet.
     pub fn remaining(&self) -> usize {
         self.used.iter().filter(|used| !**used).count()
     }

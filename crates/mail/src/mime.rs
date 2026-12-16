@@ -7,12 +7,19 @@ use crate::{decode_encoded_words, Headers, MailError};
 /// A leaf body part with its headers and decoding helpers.
 #[derive(Debug, Clone)]
 pub struct Part {
+    /// Parsed headers for this leaf part.
     pub headers: Headers,
+    /// Lowercase media type, defaulting to `text/plain` when absent or invalid.
     pub content_type: String,
+    /// Lowercase charset parameter, when the part specifies one.
     pub charset: Option<String>,
+    /// Raw `Content-Transfer-Encoding` value, when present.
     pub content_transfer_encoding: Option<String>,
+    /// Raw `Content-Disposition` value, when present.
     pub content_disposition: Option<String>,
+    /// Decoded attachment filename from disposition or the Content-Type `name` parameter.
     pub filename: Option<String>,
+    /// Raw `Content-ID` value, when present.
     pub content_id: Option<String>,
     /// Raw body bytes of this leaf part, before transfer decoding.
     pub body: Vec<u8>,

@@ -7,7 +7,9 @@ use crate::encoding::decode_encoded_words;
 /// A single mailbox: optional display name plus the bare address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
+    /// Optional decoded display name, without surrounding quotes.
     pub name: Option<String>,
+    /// Bare mailbox address without angle brackets.
     pub address: String,
 }
 

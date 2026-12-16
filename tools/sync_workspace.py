@@ -121,10 +121,12 @@ repositories. The other {n['pending']} standalone catalog repositories are
 queued behind GitHub's repository creation limit; their READMEs, source
 archives, guides and how-and-why posts are ready, and each pending catalog
 crate has a standalone repository tree with an MIT license and CI workflows
-waiting for its repository. The {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem
-crates also live in this workspace under `crates/<name>` with READMEs, tests,
-guides, posts and source archives, and their standalone repositories are also
-pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
+waiting for its repository. All {len(crates) + len(pc.TOP20_RAILS_CRATES)} workspace
+crates document every public item with Rust doc comments and enable
+`#![warn(missing_docs)]`; strict rustdoc checks pass in both workspaces. The
+{len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem crates also live in this workspace
+under `crates/<name>` with READMEs, tests, guides, posts and source archives, and
+their standalone repositories are also pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
 list of every port, pending stragglers included, plus the
 [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/),
@@ -167,7 +169,8 @@ def update_python_readme(crates: list[dict]):
     published = f"""**Publication:** site guides, how-and-why posts and source archives exist
 for all {n['python']} crates. On GitHub, {n['live_python']} standalone Python
 repositories ({live_names}) are live; the other {pending} are pending GitHub's limit
-of 10 new repositories per UTC hour. Every crate is on the
+of 10 new repositories per UTC hour. Every Python crate documents every public
+item with Rust doc comments and enables `#![warn(missing_docs)]`. Every crate is on the
 [unified port catalog](../docs/PORT_CATALOG.md) with its status and details.
 See the [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/) and
@@ -206,7 +209,9 @@ def update_tasks(crates: list[dict]):
         "  repository creation limit. Every crate has a README, MIT license, CI or\n"
         "  workspace tests, source archive, guide and how-and-why post; static site\n"
         f"  updated to {site_page_count(crates)} pages with `/map` and `/catalog`; unified\n"
-        "  catalog generated at `docs/PORT_CATALOG.md`; map README, release checklist and\n"
+        "  catalog generated at `docs/PORT_CATALOG.md`; every workspace crate documents\n"
+        "  every public item with rustdoc and enables `#![warn(missing_docs)]`; strict\n"
+        "  rustdoc checks pass in both workspaces; map README, release checklist and\n"
         "  scorecard synced. See `docs/PUBLICATION.md`.\n"
     )
     if "**Publication pass**" in text:
@@ -231,8 +236,9 @@ def update_tasks(crates: list[dict]):
         "- **Publication pass** — site pages, archives, guides and how-and-why posts\n"
         f"  are ready for all {n['python']} crates; {n['live_python']} standalone GitHub\n"
         f"  repositories ({live_names}) are live and {pending} are pending GitHub's limit of\n"
-        "  10 new repositories per UTC hour. Every crate is on the unified catalog at\n"
-        "  `../docs/PORT_CATALOG.md`. The shared site now has\n"
+        "  10 new repositories per UTC hour. Every crate documents every public item\n"
+        "  with rustdoc and enables `#![warn(missing_docs)]`. Every crate is on the\n"
+        "  unified catalog at `../docs/PORT_CATALOG.md`. The shared site now has\n"
         f"  {site_page_count(crates)} pages including `/catalog`; map README, workspace docs and\n"
         "  `docs/PUBLICATION.md` are synced. See `../docs/PUBLICATION.md`.\n"
     )

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! PBKDF2 password hashing and verification shaped like passlib's
 //! `pbkdf2_sha256` and `pbkdf2_sha512` handlers.
 //!

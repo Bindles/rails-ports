@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Enum attributes shaped like the enumerize gem.
 //!
 //! ```
@@ -16,8 +17,11 @@
 /// One named value of an enum attribute.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumValue {
+    /// Name used by predicates and lookups.
     pub name: String,
+    /// Stored value associated with the name.
     pub value: String,
+    /// Display label, defaulting to the name when not set.
     pub label: String,
 }
 
@@ -28,6 +32,7 @@ pub struct Enumerize {
 }
 
 impl Enumerize {
+    /// Create an empty enum attribute definition.
     pub fn new() -> Self {
         Self::default()
     }
@@ -42,22 +47,27 @@ impl Enumerize {
         self
     }
 
+    /// Return all defined values in insertion order.
     pub fn values(&self) -> &[EnumValue] {
         &self.values
     }
 
+    /// Find the first value with the given name.
     pub fn from_name(&self, name: &str) -> Option<&EnumValue> {
         self.values.iter().find(|entry| entry.name == name)
     }
 
+    /// Find the first value with the given stored value.
     pub fn from_value(&self, value: &str) -> Option<&EnumValue> {
         self.values.iter().find(|entry| entry.value == value)
     }
 
+    /// Return true when `value` is defined.
     pub fn valid_value(&self, value: &str) -> bool {
         self.from_value(value).is_some()
     }
 
+    /// Return the label for a stored value, if defined.
     pub fn label(&self, value: &str) -> Option<&str> {
         self.from_value(value).map(|entry| entry.label.as_str())
     }
