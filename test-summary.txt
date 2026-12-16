@@ -1,0 +1,29 @@
+exit=101
+test record_modes_control_new_interactions ... FAILED
+test matchers_and_header_filters_apply ... FAILED
+failures:
+---- record_modes_control_new_interactions stdout ----
+thread 'record_modes_control_new_interactions' (6503) panicked at crates/vcr/tests/basic.rs:60:5:
+  left: 2
+ right: 1
+---- matchers_and_header_filters_apply stdout ----
+thread 'matchers_and_header_filters_apply' (6502) panicked at crates/vcr/tests/basic.rs:115:40:
+failures:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p vcr --test basic`
+test crates/omniauth/src/lib.rs - (line 7) ... FAILED
+failures:
+---- crates/omniauth/src/lib.rs - (line 7) stdout ----
+thread 'main' (7425) panicked at crates/omniauth/src/lib.rs:32:65:
+failures:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test crates/public-activity/src/lib.rs - (line 4) ... FAILED
+failures:
+---- crates/public-activity/src/lib.rs - (line 4) stdout ----
+failures:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+error: 3 targets failed:
+    `-p vcr --test basic`
+    `-p omniauth --doc`
+    `-p public-activity --doc`
