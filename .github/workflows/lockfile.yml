@@ -10,7 +10,7 @@ jobs:
   lockfile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Update Cargo.lock
         run: cargo metadata --format-version 1 > /dev/null

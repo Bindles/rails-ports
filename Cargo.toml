@@ -49,7 +49,7 @@ members = [
     "crates/vcard",
     "crates/vcr",
     "crates/view-component",
-    "crates/whisper",
+    "crates/wisper",
     "crates/working-hours",
     "examples/axum-gemstack",
 ]
