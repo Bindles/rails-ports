@@ -12,7 +12,7 @@
 //!         .parameter("title", "Hello"),
 //! );
 //! assert_eq!(feed.by_owner("ada").len(), 1);
-//! assert_eq!(feed.by_trackable("post:1")[0].parameter("title"), Some("Hello"));
+//! assert_eq!(feed.by_trackable("post:1")[0].parameter_value("title"), Some("Hello"));
 //! ```
 
 /// One activity record.
