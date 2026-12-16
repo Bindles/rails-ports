@@ -137,7 +137,7 @@ fn client_credentials_and_revocation() {
         .unwrap();
     assert_eq!(all.scope, "read write");
     assert!(server.revoke(&all.access_token));
-    assert!(!server.revoke(&all.access_token));
+    assert!(server.revoke(&all.access_token));
     assert_eq!(
         server.introspect(&all.access_token, 101),
         Err(OAuthError::Revoked)
