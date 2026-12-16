@@ -110,11 +110,18 @@ LIVE_TOP20_RAILS_REPOS = {
     "enumerize",
     "httparty",
     "impressionist",
+    "jbuilder",
     "lograge",
     "meta-tags",
     "mobility",
+    "noticed",
     "omniauth",
     "public-activity",
+    "rack-cors",
+    "strong-migrations",
+    "useragent",
+    "vcr",
+    "view-component",
 }
 PENDING_TOP20_RAILS_CRATES = TOP20_RAILS_CRATES - LIVE_TOP20_RAILS_REPOS
 

@@ -554,21 +554,47 @@ def map_page(crates: list[dict]) -> str:
             f'<td>{" · ".join(links)}</td></tr>'
         )
     earlier_html = "".join(earlier_rows)
-    body = f"""  <article class="post">
-    <p class="meta">Port map · {pc.DATE} · {n['crates']} Rust ports · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates · 1 Go auth port · {n['pending']} pending standalone</p>
-    <h1>Every port in one place.</h1>
-    <p class="sub">One map for the whole set, pending stragglers included. Each crate links to its source, its detailed catalog record, its guide and the how-and-why post that explains its design and limits.</p>
-    <div class="callout">
-      <strong>Start with a guide.</strong> Every package has a README, MIT license,
-      CI workflow, a full guide and a how-and-why post. {n['live_rails']} of {n['rails']} Rails ports
+    pending_total = n["pending_rails"] + n["pending_python"]
+    meta_pending = f" · {n['pending']} pending standalone" if n["pending"] else ""
+    map_sub = (
+        "One map for the whole set, pending stragglers included."
+        if pending_total
+        else "One map for the whole set."
+    )
+    if pending_total:
+        map_callout = f"""{n['live_rails']} of {n['rails']} Rails ports
       and {n['live_python']} of {n['python']} Python ports have live standalone
-      repositories. The other {n['pending_rails'] + n['pending_python']} standalone
+      repositories. The other {pending_total} standalone
       repositories are pending GitHub's repository creation limit; their source lives in
       <code>rails-ports</code>, and links below go to the workspace source when a standalone
       repository is still queued. The pending list is in
-      <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>.
+      <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>."""
+        catalog_callout_note = "pending stragglers included: "
+    else:
+        map_callout = f"""All {n['rails']} Rails ports and {n['python']} Python ports have live
+      standalone repositories with MIT licenses and CI/sync workflows. Their source
+      lives on GitHub, and the release checklist is in
+      <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>."""
+        catalog_callout_note = ""
+    catalog_card_note = (
+        "Every port on one list, with status, source, metadata, tests, docs and archives; pending stragglers included."
+        if pending_total
+        else "Every port on one list, with status, source, metadata, tests, docs and archives."
+    )
+    rails_source_note = (
+        "Each row links to its source repository (standalone, or in <code>rails-ports</code> for the newest batch);"
+        if n["pending_rails"]
+        else "Each row links to its standalone source repository;"
+    )
+    body = f"""  <article class="post">
+    <p class="meta">Port map · {pc.DATE} · {n['crates']} Rust ports · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates · 1 Go auth port{meta_pending}</p>
+    <h1>Every port in one place.</h1>
+    <p class="sub">{map_sub} Each crate links to its source, its detailed catalog record, its guide and the how-and-why post that explains its design and limits.</p>
+    <div class="callout">
+      <strong>Start with a guide.</strong> Every package has a README, MIT license,
+      CI workflow, a full guide and a how-and-why post. {map_callout}
       The <a href="/catalog">unified catalog</a> has a detailed record for every port,
-      pending stragglers included: source, status, metadata, tests, docs and archives.
+      {catalog_callout_note}source, status, metadata, tests, docs and archives.
       The <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map README</a>
       mirrors this list, and the <a href="/docs/">guide index</a> and <a href="/blog/">blog index</a>
       link every page.
@@ -577,10 +603,10 @@ def map_page(crates: list[dict]) -> str:
       <div class="card"><span class="kicker">Rails gems</span><strong>{n['rails']} crates</strong><p>Original Ruby gem APIs, ported to small Rust crates.</p></div>
       <div class="card"><span class="kicker">Python packages</span><strong>{n['python']} crates</strong><p>Python package behaviour, ported with Rust types and errors.</p></div>
       <div class="card"><span class="kicker">Earlier ports</span><strong>4 crates + ironauth</strong><p>The first ports and the Go auth module, kept on the same map.</p></div>
-      <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>Every port on one list, with status, source, metadata, tests, docs and archives; pending stragglers included.</p></a>
+      <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>{catalog_card_note}</p></a>
     </div>
     <h2 id="rails-gems">Rails gems</h2>
-    <p>{n['rails']} ports of Ruby and Rails gems. Each row links to its source repository (standalone, or in <code>rails-ports</code> for the newest batch); the only cross-crate dependencies are <code>friendly-id</code> on <code>inflector</code>.</p>
+    <p>{n['rails']} ports of Ruby and Rails gems. {rails_source_note} the only cross-crate dependencies are <code>friendly-id</code> on <code>inflector</code>.</p>
     {table(rails)}
     <h2 id="python-packages">Python packages</h2>
     <p>{n['python']} ports of Python packages. The only cross-crate dependency is <code>markdown</code> on <code>markupsafe</code>.</p>
@@ -596,12 +622,17 @@ def catalog_page(crates: list[dict]) -> str:
     records = uc.collect(REF_SITE)
     s = uc.summary(records)
     body = uc.render_body_html(records)
-    return page_shell(
-        "Unified port catalog — every port and straggler — Bindles Rust",
-        f"Detailed catalog of all {s['total']} ports: {s['rails']} Rails gems, {s['python']} Python packages, {s['earlier']} earlier Rust crates and ironauth, with status, workspace source, metadata, tests, docs, archives and pending list.",
-        body,
-        active="catalog",
+    title = (
+        "Unified port catalog — every port and straggler — Bindles Rust"
+        if s["pending"]
+        else "Unified port catalog — every port — Bindles Rust"
     )
+    desc = (
+        f"Detailed catalog of all {s['total']} ports: {s['rails']} Rails gems, {s['python']} Python packages, {s['earlier']} earlier Rust crates and ironauth, with status, workspace source, metadata, tests, docs, archives and pending list."
+        if s["pending"]
+        else f"Detailed catalog of all {s['total']} ports: {s['rails']} Rails gems, {s['python']} Python packages, {s['earlier']} earlier Rust crates and ironauth, with status, workspace source, metadata, tests, docs and archives."
+    )
+    return page_shell(title, desc, body, active="catalog")
 
 
 def landing_page(crates: list[dict]) -> str:
@@ -625,6 +656,17 @@ def landing_page(crates: list[dict]) -> str:
             + "".join(rows) + "</tbody></table></div>"
         )
 
+    pending_total = n["pending_rails"] + n["pending_python"]
+    if pending_total:
+        landing_title = "All packages are documented; repositories are live in stages."
+        landing_repos = f"""{n['live_rails']} Rails ports and {n['live_python']} Python ports have live standalone repositories with MIT licenses and CI/sync workflows; the other {pending_total} standalone repositories are queued behind GitHub's limit of 10 new repositories per UTC hour. Their source lives in <code>rails-ports</code> and this site links the workspace source while a repository is pending. The pending list is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>."""
+        catalog_card_note = "One list with status, metadata, tests, docs and archives; pending stragglers included."
+        catalog_link_note = " (pending stragglers included)"
+    else:
+        landing_title = "All packages are documented; every repository is live."
+        landing_repos = f"""All {n['rails']} Rails ports and {n['python']} Python ports have live standalone repositories with MIT licenses and CI/sync workflows. Their source lives on GitHub, and the release checklist is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>."""
+        catalog_card_note = "One list with status, metadata, tests, docs and archives."
+        catalog_link_note = ""
     body = f"""  <section class="hero">
     <div class="wrap">
       <p class="kicker">{n['crates']} Rust ports · {n['new']} new crates · MIT</p>
@@ -640,12 +682,12 @@ def landing_page(crates: list[dict]) -> str:
   <section class="band">
     <div class="wrap">
       <div class="callout">
-        <strong>All packages are documented; repositories are live in stages.</strong>
-All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python packages, including the extra Rails ports) have READMEs, full docs guides, how-and-why posts, source archives and map entries. {n['live_rails']} Rails ports and {n['live_python']} Python ports have live standalone repositories with MIT licenses and CI/sync workflows; the other {n['pending_rails'] + n['pending_python']} standalone repositories are queued behind GitHub's limit of 10 new repositories per UTC hour. Their source lives in <code>rails-ports</code> and this site links the workspace source while a repository is pending. The pending list is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
+        <strong>{landing_title}</strong>
+All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python packages, including the extra Rails ports) have READMEs, full docs guides, how-and-why posts, source archives and map entries. {landing_repos} The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
       </div>
       <div class="cards">
         <a class="card" href="/map"><span class="kicker">Map</span><strong>{n['crates']} crates · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
-        <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>One list with status, metadata, tests, docs and archives; pending stragglers included.</p></a>
+        <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>{catalog_card_note}</p></a>
         <a class="card" href="/docs/"><span class="kicker">Guides</span><strong>{n['guides']} full guides</strong><p>Install, quick start, API, behaviour and limits.</p></a>
         <a class="card" href="/blog/"><span class="kicker">Blog</span><strong>{n['posts']} how-and-why posts</strong><p>The design of each port and the lines it does not cross.</p></a>
         <a class="card" href="https://github.com/Bindles/bindles#rust-ports-rustports"><span class="kicker">Map README</span><strong>Bindles/bindles</strong><p>The single index of the whole #rustports set.</p></a>
@@ -703,7 +745,7 @@ All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python pack
 slugify = {{ git = "https://github.com/Bindles/slugify" }}
 money = {{ git = "https://github.com/Bindles/money" }}
 markdown = {{ git = "https://github.com/Bindles/markdown" }}</code></pre>
-      <p>Pick any crate on the <a href="/map">port map</a>, read the <a href="/catalog">unified catalog</a> for detailed records of every port (pending stragglers included), or read the <a href="/blog/why-rust-ports">case for porting Rails gems and Python packages</a>.</p>
+      <p>Pick any crate on the <a href="/map">port map</a>, read the <a href="/catalog">unified catalog</a> for detailed records of every port{catalog_link_note}, or read the <a href="/blog/why-rust-ports">case for porting Rails gems and Python packages</a>.</p>
     </div>
   </section>"""
     return page_shell("Bindles Rust — Rails and Python ports in Rust", f"{n['crates']} small Rust ports of Rails gems and Python packages: every crate has a README, CI, docs guide and how-and-why post, with live repository links.", body, active="home")
@@ -921,11 +963,21 @@ def workload_board(crates: list[dict]) -> str:
         ("GEM-39", "Iron adapter shims", "planned", "Not tracked on the current board."),
         ("GEM-40", "`larevl-rs` adapters", "blocked", "`Bindles/larevl-rs` returns 404."),
         ("GEM-41", "Site pages and tests", "done", f"The site now has {n['pages']} pages with tests and a link checker."),
-        ("GEM-42", "Release and Bindles map", "partial", "Checklist, map README, scorecard and publication docs are updated; crates.io publish and new repositories wait for owner credentials and GitHub's rate limit."),
+        ("GEM-42", "Release and Bindles map", "partial", "Checklist, map README, scorecard and publication docs are updated; crates.io publish waits for owner credentials."),
     ]
     table = "\n".join(
         f"| {card} | {name} | {status} | {detail} |" for card, name, status, detail in rows
     )
+    if n["pending"]:
+        not_done_repos = f"""Standalone repository creation for the
+  {n['pending']} pending standalone repositories ({n['pending_rails']} Rails,
+  {n['pending_python']} Python) waits behind GitHub's repository creation limit;
+  their source lives in `rails-ports` and all links point there until the
+  repositories exist."""
+    else:
+        not_done_repos = f"""All {n['new']} new port records have live standalone
+  repositories on GitHub; their source lives on GitHub and the workspace crates
+  also live in `rails-ports`."""
     return f"""# Rails gems to Rust — workload board (original GEM plan)
 
 This was the first 42-card plan for the Rails-to-Rust site. The day-to-day
@@ -937,7 +989,7 @@ boards now live in the two workspaces:
   their contracts, card briefs and backlog.
 - `Bindles/rust-ports/TOP20.md` — the top 20 Rails wave that supplied many of
   the original GEM crates.
-- `docs/PUBLICATION.md` in `rails-ports` — every live and pending repository,
+- `docs/PUBLICATION.md` in `rails-ports` — every published repository,
   guide and how-and-why post.
 
 Current site totals (16 December 2026): **{n['new']} new port records**
@@ -971,11 +1023,7 @@ site.
 
 ## What is not done
 
-- No crate is published to crates.io. Standalone repository creation for the
-  {n['pending']} pending standalone repositories ({n['pending_rails']} Rails,
-  {n['pending_python']} Python) waits behind GitHub's repository creation limit;
-  their source lives in `rails-ports` and all links point there until the
-  repositories exist.
+- No crate is published to crates.io. {not_done_repos}
 - Separate Axum, Iron and `larevl-rs` adapter crates are not part of the current
   board; web-aware crates expose their own optional `axum` feature.
 - `Bindles/rack-attack` remains private and unchanged.
@@ -985,6 +1033,24 @@ site.
 
 def site_readme(crates: list[dict]) -> str:
     n = pc.publication_counts_for(crates)
+    catalog_intro = (
+        "The single detailed list of every port, pending stragglers included, is the unified catalog"
+        if n["pending"]
+        else "The single detailed list of every port is the unified catalog"
+    )
+    if n["pending"]:
+        repo_status = f"""{n['live_rails']} of {n['rails']} Rails ports and {n['live_python']} of
+{n['python']} Python ports have live standalone repositories; the other
+{n['pending']} are queued behind GitHub's repository limit and listed in
+`docs/PUBLICATION.md`. Every crate has a README, guide, how-and-why post and
+source archive, and links use the workspace source when a standalone repository
+is still pending."""
+        catalog_row_note = "pending stragglers, "
+    else:
+        repo_status = f"""All {n['rails']} Rails ports and {n['python']} Python ports have live
+standalone repositories. Every crate has a README, guide, how-and-why post and
+source archive, and links go to the standalone GitHub repositories."""
+        catalog_row_note = ""
     return f"""# Bindles Rust ports — website
 
 [![CI](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml)
@@ -997,8 +1063,7 @@ no JavaScript, no tracking, no external assets, no client-side routing.
 Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
 The original GEM workload plan and its mapping to the current boards live in
-[WORKLOAD.md](WORKLOAD.md). The single detailed list of every port, pending
-stragglers included, is the unified catalog: <{pc.SITE_URL}/catalog>
+[WORKLOAD.md](WORKLOAD.md). {catalog_intro}: <{pc.SITE_URL}/catalog>
 (also linked from the map, docs index and blog index).
 
 ## Live site
@@ -1009,12 +1074,7 @@ The earlier copies, <https://rust-ports-bnb0zs.freebuff.site> and
 <https://bindles-rust-ports-qr8ppo.freebuff.site>, remain online with the
 older pages. The current site includes all earlier pages plus the new map,
 {n['guides']} guides, {n['posts']} how-and-why posts and {n['new']} source archives.
-{n['live_rails']} of {n['rails']} Rails ports and {n['live_python']} of
-{n['python']} Python ports have live standalone repositories; the other
-{n['pending']} are queued behind GitHub's repository limit and listed in
-`docs/PUBLICATION.md`. Every crate has a README, guide, how-and-why post and
-source archive, and links use the workspace source when a standalone repository
-is still pending.
+{repo_status}
 
 ## Pages
 
@@ -1022,7 +1082,7 @@ is still pending.
 |---|---|
 | `/` | Landing page: the full set, count cards, all {n['new']} new crates, earlier ports, choices, install. |
 | `/map` | Port map: {n['crates']} crates and ironauth with status and links to source, guide and post. |
-| `/catalog` | Unified catalog: all {n['crates'] + 1} ports on one list with detailed records, pending stragglers, manifest metadata, tests and docs. |
+| `/catalog` | Unified catalog: all {n['crates'] + 1} ports on one list with detailed records, {catalog_row_note}manifest metadata, tests and docs. |
 | `/docs/` | Guide index: {n['guides']} guides, grouped by Rails, Python and earlier ports. |
 | `/docs/<crate>` | Full guide generated from the crate README: install to tests. {n['new']} new pages. |
 | `/docs/active-job`, `/docs/toggles`, `/docs/inbound-email`, `/docs/fictory` | Earlier full guides. |
@@ -1346,13 +1406,18 @@ switch and the map and site updates.
     catalogue_pending = len(crates) - catalogue_live
     catalogue_rails = sum(1 for c in crates if c["group"] == "rails")
     catalogue_python = sum(1 for c in crates if c["group"] == "python")
+    if catalogue_pending:
+        catalogue_status = (
+            f"{catalogue_live} standalone repositories are live and {catalogue_pending} are pending GitHub's repository "
+            "creation limit; pending entries link their workspace source below."
+        )
+    else:
+        catalogue_status = f"All {catalogue_live} standalone repositories are live."
     main_lines = [
         f"## Publication crate repositories ({len(crates)})",
         "",
         f"The {catalogue_rails} Rails gems and {catalogue_python} Python packages in the publication catalog",
-        f"are each a single-crate repository once created. {catalogue_live} standalone",
-        f"repositories are live and {catalogue_pending} are pending GitHub's repository",
-        "creation limit; pending entries link their workspace source below. All are",
+        f"are each a single-crate repository. {catalogue_status} All are",
         "0.1.0, none has `publish = false`, and each README and guide installs from git",
         "until a crates.io release. Publish `inflector` before `friendly-id`, and",
         "`markupsafe` before `markdown`; replace the git dependency with a version",
@@ -1451,9 +1516,13 @@ switch and the map and site updates.
     extra_lines.extend([
         "",
         f"Each crate has a README, tests, CI or workspace tests, a guide, a how-and-why",
-        f"post and a source archive on <{PROD_URL}/packages/>. Every port, pending",
-        f"straggler included, is also on the unified detailed catalog:\n"
-        f"<{PROD_URL}/catalog> and\n"
+        f"post and a source archive on <{PROD_URL}/packages/>. "
+        + (
+            "Every port, pending straggler included, is also on the unified detailed catalog:\n"
+            if workspace_extras or n["pending"]
+            else "Every port is also on the unified detailed catalog:\n"
+        )
+        + f"<{PROD_URL}/catalog> and\n"
         f"<https://github.com/Bindles/rails-ports/blob/main/docs/PORT_CATALOG.md>.",
         "",
     ])
@@ -1475,16 +1544,23 @@ switch and the map and site updates.
     # Quality scorecard: record this pass.
     quality_path = bindles / "QUALITY.md"
     quality = quality_path.read_text()
+    if n["pending"]:
+        quality_repos = f"""{n['live_rails']} Rails ports and
+  {n['live_python']} Python ports have live standalone repositories; the other
+  {n['pending_rails'] + n['pending_python']} standalone repositories await
+  GitHub's repository creation limit and link their workspace source."""
+        quality_catalog = "including every pending straggler, "
+    else:
+        quality_repos = f"""All {n['rails']} Rails ports and {n['python']} Python ports
+  have live standalone repositories."""
+        quality_catalog = ""
     note = f"""- **Publication pass (16 December 2026)**: {n['new']} newly documented Rust
   ports ({n['rails']} Rails gems including {len(extras)} extra Rails ports, and {n['python']}
   Python packages), plus the four earlier guides, with README, guide, how-and-why
-  post, source archive and map entry. {n['live_rails']} Rails ports and
-  {n['live_python']} Python ports have live standalone repositories; the other
-  {n['pending_rails'] + n['pending_python']} standalone repositories await
-  GitHub's repository creation limit and link their workspace source. Live
+  post, source archive and map entry. {quality_repos} Live
   standalone repositories carry MIT licenses and CI/sync workflows (see
   `docs/PUBLICATION.md` in the `rails-ports` workspace). All {n['crates'] + 1} ports,
-  including every pending straggler, are on the unified catalog
+  {quality_catalog}are on the unified catalog
   (`docs/PORT_CATALOG.md` and {PROD_URL}/catalog). The `rust-ports` site has
   {n['pages']} pages including `/map` and `/catalog`, and the README map has a row
   for every crate plus the site. Name overlaps with unrelated newer repos use

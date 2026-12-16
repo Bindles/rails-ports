@@ -4,7 +4,8 @@ User-agent parsing for Rust, shaped like the `useragent` gem: browser name and v
 
 **Ports:** the `useragent` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/useragent) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/useragent-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/useragent)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -57,3 +58,8 @@ cargo test -p useragent --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/useragent
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/useragent
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/useragent-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -4,7 +4,8 @@ Notification pipeline for Rust, shaped like the `noticed` gem: recipients, kinds
 
 **Ports:** the `noticed` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/noticed) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/noticed-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/noticed)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -62,3 +63,8 @@ cargo test -p noticed --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/noticed
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/noticed
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/noticed-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

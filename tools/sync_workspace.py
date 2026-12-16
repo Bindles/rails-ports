@@ -119,15 +119,16 @@ def update_root_readme(n: dict[str, int]):
         if n["top20_pending"]
         else "All of them have live standalone repositories."
     )
+    catalog_extra = ", pending stragglers included" if n["pending"] else ""
     published = f"""**Published:** {n['workspace_live_rails']} of {n['workspace_rails']} workspace Rails crates and
 {n['workspace_live_python']} of {n['workspace_python']} Python crates have live standalone GitHub
 repositories.{catalog_pending_text} All {n['workspace']} workspace
 crates document every public item with Rust doc comments and enable
 `#![warn(missing_docs)]`; strict rustdoc checks pass in both workspaces. The
 {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem crates also live in this workspace
-under `crates/<name>` with READMEs, tests, guides, posts and source archives;
+under `crates/<name>` with READMEs, tests, guides, posts and source archives.
 {top20_text} See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
-list of every port, pending stragglers included, plus the
+list of every port{catalog_extra}, plus the
 [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
@@ -157,6 +158,17 @@ for every crate and link."""
     )
     if old in text:
         text = text.replace(old, new, 1)
+    if not n["pending"]:
+        old_pending_install = (
+            "crate with a live standalone GitHub repository also installs from git, and\n"
+            "pending crates link their workspace source. Each crate README has its own\n"
+        )
+        new_live_install = (
+            "crate with a live standalone GitHub repository also installs from git. Each\n"
+            "crate README has its own\n"
+        )
+        if old_pending_install in text:
+            text = text.replace(old_pending_install, new_live_install, 1)
     path.write_text(text)
 
 
@@ -206,12 +218,15 @@ See the [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
 def update_tasks(crates: list[dict], n: dict[str, int]):
     path = ROOT / "TASKS.md"
     text = path.read_text()
+    pending_text = (
+        f"{n['pending']} standalone\n  repositories ({n['pending_rails']} Rails, {n['pending_python']} Python) await\n  GitHub's repository creation limit."
+        if n["pending"]
+        else "no standalone repositories are pending."
+    )
     line = (
         f"- **Publication pass** — {n['live']} of {n['total']} catalog records have live\n"
         f"  standalone repositories ({n['live_rails']} Rails, {n['live_python']} Python,\n"
-        f"  {n['earlier']} earlier Rust and {n['go_auth']} Go auth); {n['pending']} standalone\n"
-        f"  repositories ({n['pending_rails']} Rails, {n['pending_python']} Python) await\n"
-        "  GitHub's repository creation limit. Every crate has a README, MIT license,\n"
+        f"  {n['earlier']} earlier Rust and {n['go_auth']} Go auth); {pending_text} Every crate has a README, MIT license,\n"
         "  CI or workspace tests, source archive, guide and how-and-why post; static site\n"
         f"  updated to {n['pages']} pages with `/map` and `/catalog`; unified\n"
         "  catalog generated at `docs/PORT_CATALOG.md`; every workspace crate documents\n"
@@ -304,6 +319,31 @@ def publication_doc(
     )
     site_pages = n["pages"]
     live_top20 = n["top20_live"]
+    if extra_workspace:
+        extra_summary = (
+            f"plus {len(extra_ports)} extra Rails ports ({len(extra_standalone)} "
+            f"additional standalone Rails ports and {len(extra_workspace)} pending top-20 Rails "
+            "workspace crates)."
+        )
+        extra_live_sentence = (
+            f"In addition,\n{len(extra_standalone)} extra standalone Rails repositories are live and\n"
+            f"{len(extra_workspace)} top-20 Rails workspace crates live in the `rails-ports`\n"
+            "workspace awaiting standalone repositories."
+        )
+        extra_section_intro = (
+            "They are additional\nstandalone repositories or pending top-20 Rails workspace crates; the pending\n"
+            "workspace crates are also included in the workspace counts above:"
+        )
+    else:
+        extra_summary = (
+            f"plus {len(extra_ports)} extra Rails ports ({len(extra_standalone)} additional "
+            "standalone Rails ports)."
+        )
+        extra_live_sentence = (
+            f"In addition,\n{len(extra_standalone)} extra standalone Rails repositories are live. "
+            f"All {live_top20} top-20 Rails workspace crates also have live standalone repositories."
+        )
+        extra_section_intro = "They are additional standalone repositories on the same site, map and format:"
     pending_intro_parts = []
     if pending_catalog:
         pending_intro_parts.append(
@@ -339,6 +379,24 @@ def publication_doc(
     )
     unified_total = n["total"]
     workspace_rails_total = n["workspace_rails"]
+    if pending_standalone:
+        unified_tail = (
+            "The pending\nstandalone stragglers share the same list and tables; this document remains the\n"
+            "publication and deployment checklist."
+        )
+        pending_section = (
+            f"## Pending standalone repositories ({pending_standalone})\n\n"
+            f"{pending_intro}\n\n{pending_list}"
+        )
+    else:
+        unified_tail = (
+            "All entries have live standalone repositories; this document remains the\n"
+            "publication and deployment checklist."
+        )
+        pending_section = (
+            "## Pending standalone repositories (0)\n\n"
+            "None. Every catalog entry has a live standalone repository."
+        )
 
     def table(items):
         rows = ["| Crate | Repository | Guide | How and why |", "|---|---|---|---|"]
@@ -362,17 +420,12 @@ def publication_doc(
 The publication set covers {n['new']} new port records:
 {built_total} built crate records across the two workspaces ({built_rails_catalog}
 Rails catalog crates, {live_top20} live top-20 Rails crates and {len(python)}
-Python crates) plus {len(extra_ports)} extra Rails ports ({len(extra_standalone)}
-additional standalone Rails ports and {len(extra_workspace)} pending top-20 Rails
-workspace crates). Every new port record has a README, full guide, how-and-why
+Python crates) {extra_summary} Every new port record has a README, full guide, how-and-why
 post and a row in the Bindles map; every built crate record also has a
 deterministic source archive, and every live standalone repository carries an MIT
 license and CI/sync workflows. As of 16 December 2026, of the {built_total} built
 crate records ({built_rails_catalog} Rails catalog crates, {live_top20} top-20
-Rails crates and {len(python)} Python crates), {built_live_text}. In addition,
-{len(extra_standalone)} extra standalone Rails repositories are live and
-{len(extra_workspace)} top-20 Rails workspace crates live in the `rails-ports`
-workspace awaiting standalone repositories. The target URLs and workspace sources
+Rails crates and {len(python)} Python crates), {built_live_text}. {extra_live_sentence} The target URLs and workspace sources
 are listed below. The Python crates in the first publication batch were selected
 for broad utility and strong test coverage; `markupsafe` followed because the
 published `markdown` crate installs it from Git.
@@ -387,9 +440,7 @@ crates and {n['top20']} top-20 Rails crates, {live_top20} of them
 with live standalone repositories), {n['workspace_python']} Python catalog crates, the
 {len(extra_standalone)} extra standalone Rails ports, the four earlier Rust crates
 and `ironauth`, with workspace source, standalone status, documentation links,
-manifest metadata, dependencies, features, tests and README outline. The pending
-standalone stragglers share the same list and tables; this document remains the
-publication and deployment checklist.
+manifest metadata, dependencies, features, tests and README outline. {unified_tail}
 """ + f"""
 
 - Live site: <{pc.SITE_URL}>
@@ -425,11 +476,7 @@ Live: {live_names}.{python_note}
 
 {table(python)}
 
-## Pending standalone repositories ({pending_standalone})
-
-{pending_intro}
-
-{pending_list}
+{pending_section}
 
 ## Site and map sync
 
@@ -465,9 +512,7 @@ The earlier four crates and the Go auth port remain on the site and map:
 
 ## Additional Rails ports on the same site ({len(extra_ports)})
 
-These Rails ports share the same site, map and format. They are additional
-standalone repositories or pending top-20 Rails workspace crates; the pending
-workspace crates are also included in the workspace counts above:
+These Rails ports share the same site, map and format. {extra_section_intro}
 
 {extra_ports_lines}
 

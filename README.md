@@ -19,15 +19,15 @@ workspaces without changing public contracts; see the delivery log in
 backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for the public API
 contracts of the ordered waves.
 
-**Published:** 54 of 61 workspace Rails crates and
+**Published:** 61 of 61 workspace Rails crates and
 39 of 39 Python crates have live standalone GitHub
-repositories. The other 7 standalone repositories are queued behind GitHub's repository creation limit; their READMEs, source archives, guides and how-and-why posts are ready. All 100 workspace
+repositories. All 100 workspace
 crates document every public item with Rust doc comments and enable
 `#![warn(missing_docs)]`; strict rustdoc checks pass in both workspaces. The
 20 top-20 Rails gem crates also live in this workspace
-under `crates/<name>` with READMEs, tests, guides, posts and source archives;
-13 of them have live standalone repositories and 7 are pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
-list of every port, pending stragglers included, plus the
+under `crates/<name>` with READMEs, tests, guides, posts and source archives.
+All of them have live standalone repositories. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
+list of every port, plus the
 [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map), [web catalog](https://bindles-rust-ports-7k5h3q.freebuff.site/catalog),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
@@ -37,8 +37,8 @@ for every crate and link.
 ## Install
 
 No crate is on crates.io yet. Inside this workspace use path dependencies; each
-crate with a live standalone GitHub repository also installs from git, and
-pending crates link their workspace source. Each crate README has its own
+crate with a live standalone GitHub repository also installs from git. Each
+crate README has its own
 install line and Online links. Example:
 
 ```toml

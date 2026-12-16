@@ -4,7 +4,8 @@ JSON object builder for Rust, shaped like the `jbuilder` gem: set keys, nest obj
 
 **Ports:** the `jbuilder` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jbuilder) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jbuilder-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/jbuilder)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -54,3 +55,8 @@ cargo test -p jbuilder --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/jbuilder-rs
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jbuilder
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jbuilder-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

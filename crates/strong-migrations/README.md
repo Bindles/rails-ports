@@ -4,7 +4,8 @@ Migration safety checker for Rust, shaped like the `strong_migrations` gem: clas
 
 **Ports:** the `strong_migrations` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/strong-migrations) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/strong-migrations-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/strong-migrations)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -65,3 +66,8 @@ cargo test -p strong-migrations --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/strong-migrations
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/strong-migrations
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/strong-migrations-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports
