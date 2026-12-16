@@ -183,6 +183,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "carrierwave"
+version = "0.1.0"
+
+[[package]]
 name = "cc"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -244,6 +248,10 @@ name = "core-foundation-sys"
 version = "0.8.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
+
+[[package]]
+name = "counter-cache"
+version = "0.1.0"
 
 [[package]]
 name = "cpufeatures"
@@ -311,11 +319,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "doorkeeper"
+version = "0.1.0"
+
+[[package]]
+name = "dry-monads"
+version = "0.1.0"
+
+[[package]]
+name = "dry-types"
+version = "0.1.0"
+
+[[package]]
 name = "email-address"
 version = "0.1.0"
 dependencies = [
  "thiserror",
 ]
+
+[[package]]
+name = "enumerize"
+version = "0.1.0"
 
 [[package]]
 name = "fastimage"
@@ -461,6 +485,10 @@ name = "httparse"
 version = "1.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+
+[[package]]
+name = "httparty"
+version = "0.1.0"
 
 [[package]]
 name = "httpdate"
@@ -648,6 +676,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "impressionist"
+version = "0.1.0"
+
+[[package]]
 name = "inflector"
 version = "0.1.0"
 dependencies = [
@@ -676,6 +708,10 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jbuilder"
+version = "0.1.0"
 
 [[package]]
 name = "js-sys"
@@ -719,6 +755,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lograge"
+version = "0.1.0"
+
+[[package]]
 name = "mail"
 version = "0.1.0"
 dependencies = [
@@ -744,6 +784,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "meta-tags"
+version = "0.1.0"
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -761,12 +805,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mobility"
+version = "0.1.0"
+
+[[package]]
 name = "money"
 version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror",
 ]
+
+[[package]]
+name = "noticed"
+version = "0.1.0"
 
 [[package]]
 name = "num-traits"
@@ -776,6 +828,10 @@ checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
 ]
+
+[[package]]
+name = "omniauth"
+version = "0.1.0"
 
 [[package]]
 name = "opaque-debug"
@@ -858,6 +914,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "public-activity"
+version = "0.1.0"
+
+[[package]]
 name = "public-suffix"
 version = "0.1.0"
 dependencies = [
@@ -873,6 +933,10 @@ checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
 ]
+
+[[package]]
+name = "rack-cors"
+version = "0.1.0"
 
 [[package]]
 name = "rand_core"
@@ -1080,6 +1144,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "strong-migrations"
+version = "0.1.0"
+
+[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1258,6 +1326,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "useragent"
+version = "0.1.0"
+
+[[package]]
 name = "utf8_iter"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1280,10 +1352,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vcr"
+version = "0.1.0"
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "view-component"
+version = "0.1.0"
 
 [[package]]
 name = "wasi"
