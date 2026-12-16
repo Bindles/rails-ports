@@ -4,7 +4,8 @@ HTTP client core for Rust, shaped like the `httparty` gem: request building, sha
 
 **Ports:** the `httparty` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/httparty) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/httparty-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/httparty)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -68,3 +69,8 @@ cargo test -p httparty --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/httparty
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/httparty
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/httparty-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

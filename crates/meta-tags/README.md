@@ -4,7 +4,8 @@ Meta tag builder for Rust, shaped like the `meta-tags` gem: title with site suff
 
 **Ports:** the `meta-tags` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/meta-tags) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/meta-tags-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/meta-tags)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -60,3 +61,8 @@ cargo test -p meta-tags --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/meta-tags
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/meta-tags
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/meta-tags-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

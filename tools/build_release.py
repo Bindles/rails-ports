@@ -2,8 +2,8 @@
 """Build all standalone crate repos, archives, the website, and the map updates.
 
 Outputs to /tmp/railspy-export:
-  repos/<repo>/              complete standalone repository tree
-  archives/<repo>.tar.gz     source archive used by GitHub sync + site
+  repos/<repo>/              complete standalone repository tree for built crates
+  archives/<repo>.tar.gz     source archive for every workspace crate
   site-repo/                 updated Bindles/rust-ports repository
   bindles-repo/              updated Bindles/bindles repository docs
   deploy/                    Freebuff Sites deployment manifest + assets
@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,7 +30,7 @@ import port_catalog as pc  # noqa: E402
 import unified_catalog as uc  # noqa: E402
 
 OUT = Path("/tmp/railspy-export")
-REF_SITE = Path("/tmp/ref-rust-ports")
+REF_SITE = pc.DEFAULT_REF_SITE
 REF_BINDLES = Path("/tmp/ref-bindles")
 SITE_ID = "d7a8e6a1-4b5c-4d2e-9f10-2a3b4c5d6e7f"
 PROD_URL = pc.SITE_URL
@@ -48,48 +49,6 @@ OLD_BLOG = [
 
 def remote_extras(crates: list[dict]) -> list[dict]:
     return pc.load_remote_extra_crates(REF_SITE, {c["name"] for c in crates})
-
-
-def publication_counts(crates: list[dict]) -> dict[str, int]:
-    base = pc.publication_counts(crates)
-    extras = remote_extras(crates)
-    extra_rails = sum(1 for c in extras if c["group"] == "rails")
-    extra_python = sum(1 for c in extras if c["group"] == "python")
-    extra_live_rails = sum(
-        1
-        for c in extras
-        if c["group"] == "rails" and "/rails-ports/tree/" not in crate_repo_url(c)
-    )
-    extra_live_python = sum(
-        1
-        for c in extras
-        if c["group"] == "python" and "/rails-ports/tree/" not in crate_repo_url(c)
-    )
-    new = base["new"] + len(extras)
-    rails = base["rails"] + extra_rails
-    python = base["python"] + extra_python
-    guides = new + 4
-    posts = new + 6
-    live_rails = base["live_rails"] + extra_live_rails
-    pending_rails = base["pending_rails"] + (extra_rails - extra_live_rails)
-    live_python = base["live_python"] + extra_live_python
-    pending_python = base["pending_python"] + (extra_python - extra_live_python)
-    return {
-        "rails": rails,
-        "python": python,
-        "new": new,
-        "guides": guides,
-        "posts": posts,
-        "crates": guides,
-        "pages": guides + posts + 9,
-        "repos": new + 4 + 1,
-        "live_rails": live_rails,
-        "pending_rails": pending_rails,
-        "live_python": live_python,
-        "pending_python": pending_python,
-        "live": live_rails + live_python,
-        "pending": pending_rails + pending_python,
-    }
 
 
 def site_groups(crates: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -111,12 +70,6 @@ def crate_repo_url(crate: dict) -> str:
     return crate.get("repo_url") or f"{pc.GITHUB_ORG}/{crate.get('repo', pc.repo_for(crate['name']))}"
 
 
-def crate_is_live(crate: dict) -> bool:
-    if "standalone_live" in crate:
-        return bool(crate["standalone_live"])
-    return "/rails-ports/tree/" not in crate_repo_url(crate)
-
-
 def crate_readme_url(crate: dict) -> str:
     url = crate_repo_url(crate)
     if "/tree/main/" in url:
@@ -125,7 +78,7 @@ def crate_readme_url(crate: dict) -> str:
 
 
 def crate_archive_link(crate: dict) -> str:
-    if crate_is_live(crate):
+    if pc.crate_live(crate):
         return pc.github_archive_url(crate["name"])
     return pc.archive_url(crate["name"])
 
@@ -314,6 +267,17 @@ def sha256_file(path: Path) -> str:
 
 # ------------------------------- repo export --------------------------------
 
+def write_crate_tree(crate: dict, dest: Path, license_text: str):
+    dest.mkdir(parents=True)
+    copy_crate_sources(crate, dest)
+    write_text(dest / "Cargo.toml", crate["cargo_toml"])
+    write_text(dest / "README.md", crate["standalone_readme"])
+    write_text(dest / "LICENSE", license_text)
+    write_text(dest / ".gitignore", "/target\n")
+    write_text(dest / ".github/workflows/ci.yml", CI_YML)
+    write_text(dest / ".github/workflows/sync.yml", sync_workflow())
+
+
 def build_repos(crates: list[dict]) -> list[dict]:
     repos_dir = OUT / "repos"
     archives_dir = OUT / "archives"
@@ -324,14 +288,7 @@ def build_repos(crates: list[dict]) -> list[dict]:
     for crate in crates:
         repo = crate["repo"]
         dest = repos_dir / repo
-        dest.mkdir(parents=True)
-        copy_crate_sources(crate, dest)
-        write_text(dest / "Cargo.toml", crate["cargo_toml"])
-        write_text(dest / "README.md", crate["standalone_readme"])
-        write_text(dest / "LICENSE", license_text)
-        write_text(dest / ".gitignore", "/target\n")
-        write_text(dest / ".github/workflows/ci.yml", CI_YML)
-        write_text(dest / ".github/workflows/sync.yml", sync_workflow())
+        write_crate_tree(crate, dest, license_text)
         archive = archives_dir / f"{repo}.tar.gz"
         make_tarball(dest, archive)
         files = sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
@@ -350,6 +307,16 @@ def build_repos(crates: list[dict]) -> list[dict]:
         manifest.append(entry)
     write_text(OUT / "repo-manifest.json", json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def build_pending_archives(crates: list[dict]):
+    """Build site archives for pending crates without adding upload trees."""
+    license_text = (pc.ROOT / "LICENSE").read_text()
+    for crate in crates:
+        with tempfile.TemporaryDirectory(prefix="archive-", dir=OUT) as tmp:
+            dest = Path(tmp) / crate["repo"]
+            write_crate_tree(crate, dest, license_text)
+            make_tarball(dest, OUT / "archives" / f"{crate['repo']}.tar.gz")
 
 
 def build_verify_workspace(crates: list[dict]):
@@ -439,7 +406,7 @@ def doc_page(crate: dict) -> str:
     name = crate["name"]
     repo = crate["repo"]
     md = pc.clean_for_docs(crate["standalone_readme"])
-    if crate_is_live(crate):
+    if pc.crate_live(crate):
         body_html, _ = pc.render_blocks(md, repo_for_links=repo)
     else:
         body_html, _ = pc.render_blocks(md, repo_for_links=None)
@@ -544,7 +511,7 @@ def old_page_meta(path: Path) -> dict:
 
 def map_page(crates: list[dict]) -> str:
     rails, python = site_groups(crates)
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
     catalog_records = uc.collect(REF_SITE)
     catalog_by_name = {r["name"]: r for r in catalog_records}
 
@@ -553,7 +520,7 @@ def map_page(crates: list[dict]) -> str:
         for c in items:
             label = crate_label(c)
             rec = catalog_by_name.get(c["name"])
-            status = rec["status_label"] if rec else ("Live" if crate_is_live(c) else "Pending")
+            status = rec["status_label"] if rec else ("Live" if pc.crate_live(c) else "Pending")
             rows.append(
                 "<tr>"
                 f'<td><a href="/docs/{c["name"]}"><code>{html.escape(label)}</code></a></td>'
@@ -639,7 +606,7 @@ def catalog_page(crates: list[dict]) -> str:
 
 def landing_page(crates: list[dict]) -> str:
     rails, python = site_groups(crates)
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
 
     def summary_table(items):
         rows = []
@@ -768,7 +735,7 @@ def docs_index_page(crates: list[dict], old_docs: dict) -> str:
             f'<td><a href="/docs/{slug}">Guide</a> · <a href="/{slug}">Overview</a></td></tr>'
         )
     rails, python = site_groups(crates)
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
     body = f"""  <article class="post">
     <p class="meta">Docs · {n['guides']} guides · {n['new']} new guides · {pc.DATE}</p>
     <h1>Guides for every port.</h1>
@@ -808,7 +775,7 @@ def blog_index_page(crates: list[dict], old_blog: dict) -> str:
         return "".join(out)
 
     rails, python = site_groups(crates)
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
     body = f"""  <article class="post">
     <p class="meta">Blog · {n['posts']} posts · {n['new']} new how-and-why posts · {pc.DATE}</p>
     <h1>How it works, and why.</h1>
@@ -909,12 +876,9 @@ test("pages stay static and self-contained", async () => {
 
 
 def workload_board(crates: list[dict]) -> str:
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
     extras = remote_extras(crates)
-    workspace_rails = (
-        sum(1 for c in crates if c["group"] == "rails")
-        + len(pc.PENDING_TOP20_RAILS_CRATES)
-    )
+    workspace_rails = sum(1 for c in crates if c["group"] == "rails")
     rows: list[tuple[str, str, str, str]] = [
         ("GEM-01", "`interactor_rs`", "done", "[Bindles/interactor](https://github.com/Bindles/interactor) — published separately; the workspace `interactor` crate is the core for the board"),
         ("GEM-02", "`wisper_rs`", "done", "[Bindles/wisper](https://github.com/Bindles/wisper) — published separately; the workspace `wisper` crate is the core for the board"),
@@ -1020,7 +984,7 @@ site.
 
 
 def site_readme(crates: list[dict]) -> str:
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
     return f"""# Bindles Rust ports — website
 
 [![CI](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml)
@@ -1195,6 +1159,15 @@ def build_site(crates: list[dict], archives: list[Path]) -> Path:
 
     packages = public / "packages"
     packages.mkdir(exist_ok=True)
+    expected_archives = (
+        {c["repo"] for c in crates}
+        | {c["repo"] for c in remote_extras(crates)}
+        | {"site-repo", "bindles-repo"}
+    )
+    for path in packages.glob("*.tar.gz.base64.txt"):
+        stem = path.name.removesuffix(".tar.gz.base64.txt")
+        if stem not in expected_archives:
+            path.unlink()
     for archive in archives:
         write_text(packages / f"{archive.name}.base64.txt", base64.b64encode(archive.read_bytes()).decode("ascii") + "\n")
 
@@ -1222,7 +1195,7 @@ def build_site(crates: list[dict], archives: list[Path]) -> Path:
             text = text.replace('<a href="/blog/">', '<a href="/map">Map</a>\n      <a href="/blog/">', 1)
             path.write_text(text)
 
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
     test_js = (
         SITE_TEST_JS.replace("__PAGES__", str(n["pages"]))
         .replace("__GUIDES__", str(n["guides"]))
@@ -1254,7 +1227,7 @@ def build_bindles(crates: list[dict]) -> Path:
     readme_path = bindles / "README.md"
     readme = readme_path.read_text()
     rails, python = site_groups(crates)
-    n = publication_counts(crates)
+    n = pc.publication_counts_for(crates)
 
     def rows(items):
         out = []
@@ -1369,7 +1342,7 @@ switch and the map and site updates.
     # Release checklist: regenerate the catalog repositories and the extra Rails ports.
     release_path = bindles / "RELEASE.md"
     release = release_path.read_text()
-    catalogue_live = sum(1 for c in crates if crate_is_live(c))
+    catalogue_live = sum(1 for c in crates if pc.crate_live(c))
     catalogue_pending = len(crates) - catalogue_live
     catalogue_rails = sum(1 for c in crates if c["group"] == "rails")
     catalogue_python = sum(1 for c in crates if c["group"] == "python")
@@ -1392,7 +1365,7 @@ switch and the map and site updates.
     for c in crates:
         crate_name = c["name"]
         full_name = pc.repo_url(crate_name)
-        if crate_is_live(c):
+        if pc.crate_live(c):
             repo_cell = f"[{full_name}]({full_name})"
             note = "Independent. No path dependencies."
         else:
@@ -1402,13 +1375,13 @@ switch and the map and site updates.
         order = 1
         if crate_name == "friendly-id":
             order = 2
-            if crate_is_live(c):
+            if pc.crate_live(c):
                 note = "Publish `inflector` first; git dependency becomes a version pin."
             else:
                 note += " Publish `inflector` first."
         elif crate_name == "markdown":
             order = 2
-            if crate_is_live(c):
+            if pc.crate_live(c):
                 note = "Publish `markupsafe` first; git dependency becomes a version pin."
             else:
                 note += " Publish `markupsafe` first."
@@ -1416,7 +1389,7 @@ switch and the map and site updates.
             serde_note = "Uses `serde_json` from crates.io."
             note = (
                 f"Independent. {serde_note}"
-                if crate_is_live(c)
+                if pc.crate_live(c)
                 else f"Workspace crate; standalone repository pending GitHub limit. {serde_note}"
             )
         main_lines.append(
@@ -1440,8 +1413,8 @@ switch and the map and site updates.
             else:
                 release = release.rstrip() + "\n\n" + main_section
     extras = remote_extras(crates)
-    standalone_extras = [c for c in extras if "/rails-ports/tree/" not in crate_repo_url(c)]
-    workspace_extras = [c for c in extras if "/rails-ports/tree/" in crate_repo_url(c)]
+    standalone_extras = [c for c in extras if pc.crate_live(c)]
+    workspace_extras = [c for c in extras if not pc.crate_live(c)]
     extra_lines = [
         f"## Additional Rails ports ({len(extras)})",
         "",
@@ -1458,22 +1431,23 @@ switch and the map and site updates.
         extra_lines.append(
             f"| `{c['label']}` | [{url}]({url}) | 0.1.0 | Single-crate repository, independent. |"
         )
-    extra_lines.extend([
-        "",
-        f"### Top-20 Rails workspace crates ({len(workspace_extras)})",
-        "",
-        "These crates live in the `rails-ports` workspace under `crates/<name>` with",
-        "README, tests, guide, how-and-why post and source archive. Standalone",
-        "repositories are pending GitHub's repository creation limit.",
-        "",
-        "| Crate | Source | Version now | Notes |",
-        "|---|---|---|---|",
-    ])
-    for c in workspace_extras:
-        url = crate_repo_url(c)
-        extra_lines.append(
-            f"| `{c['name']}` | [{url}]({url}) | 0.1.0 | Workspace crate in `rails-ports`; standalone repository pending. |"
-        )
+    if workspace_extras:
+        extra_lines.extend([
+            "",
+            f"### Top-20 Rails workspace crates ({len(workspace_extras)})",
+            "",
+            "These crates live in the `rails-ports` workspace under `crates/<name>` with",
+            "README, tests, guide, how-and-why post and source archive. Standalone",
+            "repositories are pending GitHub's repository creation limit.",
+            "",
+            "| Crate | Source | Version now | Notes |",
+            "|---|---|---|---|",
+        ])
+        for c in workspace_extras:
+            url = crate_repo_url(c)
+            extra_lines.append(
+                f"| `{c['name']}` | [{url}]({url}) | 0.1.0 | Workspace crate in `rails-ports`; standalone repository pending. |"
+            )
     extra_lines.extend([
         "",
         f"Each crate has a README, tests, CI or workspace tests, a guide, a how-and-why",
@@ -1514,7 +1488,7 @@ switch and the map and site updates.
   (`docs/PORT_CATALOG.md` and {PROD_URL}/catalog). The `rust-ports` site has
   {n['pages']} pages including `/map` and `/catalog`, and the README map has a row
   for every crate plus the site. Name overlaps with unrelated newer repos use
-  `wisper-rs`, `interactor-rs` and `dotenv-rs`.
+  `wisper-rs`, `interactor-rs`, `dotenv-rs` and `jbuilder-rs`.
 """
     qpattern = re.compile(r"- \*\*Publication pass \(16 December 2026\)\*\*:.*?(?=\n\n|\Z)", re.S)
     if qpattern.search(quality):
@@ -1594,12 +1568,15 @@ def build_publication_manifest(crates: list[dict], manifest: list[dict]):
 def main():
     reset_dir(OUT)
     ensure_refs()
-    crates = pc.load_crates()
+    all_crates = pc.load_crates(include_top20=True)
+    crates = [c for c in all_crates if pc.is_built_crate(c["name"], c["group"])]
+    pending_crates = [c for c in all_crates if not pc.is_built_crate(c["name"], c["group"])]
     manifest = build_repos(crates)
+    build_pending_archives(pending_crates)
     build_verify_workspace(crates)
-    archives = [OUT / "archives" / f"{c['repo']}.tar.gz" for c in crates]
-    site_repo = build_site(crates, archives)
-    bindles = build_bindles(crates)
+    archives = [OUT / "archives" / f"{c['repo']}.tar.gz" for c in all_crates]
+    site_repo = build_site(all_crates, archives)
+    bindles = build_bindles(all_crates)
     deploy = build_deploy(site_repo, bindles)
     build_publication_manifest(crates, manifest)
     print(f"crates: {len(crates)}")

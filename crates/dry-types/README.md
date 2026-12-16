@@ -4,7 +4,8 @@ Typed coercions and constraints for Rust, shaped like `dry-types`: strict intege
 
 **Ports:** the `dry-types` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-types) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-types-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/dry-types)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -53,3 +54,8 @@ cargo test -p dry-types --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/dry-types
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-types
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-types-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

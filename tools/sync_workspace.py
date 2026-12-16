@@ -12,21 +12,11 @@ import unified_catalog as uc  # noqa: E402
 
 ROOT = pc.ROOT
 SITE_ID = "d7a8e6a1-4b5c-4d2e-9f10-2a3b4c5d6e7f"
-LIVE_PYTHON_REPOS = pc.LIVE_PYTHON_REPOS
 
 
-def publication_counts(crates: list[dict]) -> dict[str, int]:
-    return pc.publication_counts(crates)
-
-
-def remote_extra_crates(crates: list[dict]) -> list[dict]:
-    return pc.load_remote_extra_crates(Path("/tmp/ref-rust-ports"), {c["name"] for c in crates})
-
-
-def site_page_count(crates: list[dict]) -> int:
-    extras = len(pc.EXTRA_REMOTE_CRATES) + len(pc.PENDING_TOP20_RAILS_CRATES)
-    return publication_counts(crates)["pages"] + 2 * extras + 1
-
+def live_python_names(crates: list[dict]) -> str:
+    names = {c["name"] for c in crates if c["group"] == "python"}
+    return ", ".join(f"`{name}`" for name in pc.LIVE_PYTHON_REPOS if name in names)
 
 def fix_stale_wording(text: str) -> str:
     """Remove workspace-only wording that is wrong for the standalone repos."""
@@ -109,32 +99,29 @@ def update_crate_readme(crate: dict):
     path.write_text(text)
 
 
-def update_root_readme(crates: list[dict]):
+def update_root_readme(n: dict[str, int]):
     path = ROOT / "README.md"
     text = path.read_text()
     text = text.replace(
         "https://github.com/Bindles/bindles#rust-ports)",
         "https://github.com/Bindles/bindles#rust-ports-rustports)",
     )
-    n = publication_counts(crates)
-    pending_top20 = len(pc.PENDING_TOP20_RAILS_CRATES)
-    live_top20 = len(pc.LIVE_TOP20_RAILS_REPOS)
     catalog_pending_text = (
-        f" The other {n['pending']} standalone catalog repositories are queued behind "
+        f" The other {n['pending']} standalone repositories are queued behind "
         "GitHub's repository creation limit; their READMEs, source archives, guides "
-        "and how-and-why posts are ready, and each pending catalog crate has a "
-        "standalone repository tree with an MIT license and CI workflows waiting for its repository."
+        "and how-and-why posts are ready."
         if n["pending"]
         else ""
     )
     top20_text = (
-        f"{live_top20} of them have live standalone repositories and {pending_top20} are pending."
-        if pending_top20
+        f"{n['top20_live']} of them have live standalone repositories and "
+        f"{n['top20_pending']} are pending."
+        if n["top20_pending"]
         else "All of them have live standalone repositories."
     )
-    published = f"""**Published:** {n['live_rails']} of {n['rails'] + pending_top20} workspace Rails crates and
-{n['live_python']} of {n['python']} Python crates have live standalone GitHub
-repositories.{catalog_pending_text} All {len(crates) + pending_top20} workspace
+    published = f"""**Published:** {n['workspace_live_rails']} of {n['workspace_rails']} workspace Rails crates and
+{n['workspace_live_python']} of {n['workspace_python']} Python crates have live standalone GitHub
+repositories.{catalog_pending_text} All {n['workspace']} workspace
 crates document every public item with Rust doc comments and enable
 `#![warn(missing_docs)]`; strict rustdoc checks pass in both workspaces. The
 {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem crates also live in this workspace
@@ -173,11 +160,10 @@ for every crate and link."""
     path.write_text(text)
 
 
-def update_python_readme(crates: list[dict]):
+def update_python_readme(crates: list[dict], n: dict[str, int]):
     path = ROOT / "python-ports" / "README.md"
     text = path.read_text()
-    n = publication_counts(crates)
-    live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS if any(c["name"] == name for c in crates))
+    live_names = live_python_names(crates)
     pending = n["pending_python"]
     github_text = (
         f"On GitHub, {n['live_python']} standalone Python repositories ({live_names}) "
@@ -217,19 +203,17 @@ See the [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
     path.write_text(text)
 
 
-def update_tasks(crates: list[dict]):
-    n = publication_counts(crates)
+def update_tasks(crates: list[dict], n: dict[str, int]):
     path = ROOT / "TASKS.md"
     text = path.read_text()
-    pending_top20 = len(pc.PENDING_TOP20_RAILS_CRATES)
     line = (
-        f"- **Publication pass** — {n['live']} of {n['new']} built crate records have live\n"
-        f"  standalone repositories ({n['live_rails']} Rails, {n['live_python']} Python);\n"
-        f"  {n['pending']} built crate records and {pending_top20} top-20 Rails workspace\n"
-        "  crates await GitHub's\n"
-        "  repository creation limit. Every crate has a README, MIT license, CI or\n"
-        "  workspace tests, source archive, guide and how-and-why post; static site\n"
-        f"  updated to {site_page_count(crates)} pages with `/map` and `/catalog`; unified\n"
+        f"- **Publication pass** — {n['live']} of {n['total']} catalog records have live\n"
+        f"  standalone repositories ({n['live_rails']} Rails, {n['live_python']} Python,\n"
+        f"  {n['earlier']} earlier Rust and {n['go_auth']} Go auth); {n['pending']} standalone\n"
+        f"  repositories ({n['pending_rails']} Rails, {n['pending_python']} Python) await\n"
+        "  GitHub's repository creation limit. Every crate has a README, MIT license,\n"
+        "  CI or workspace tests, source archive, guide and how-and-why post; static site\n"
+        f"  updated to {n['pages']} pages with `/map` and `/catalog`; unified\n"
         "  catalog generated at `docs/PORT_CATALOG.md`; every workspace crate documents\n"
         "  every public item with rustdoc and enables `#![warn(missing_docs)]`; strict\n"
         "  rustdoc checks pass in both workspaces; map README, release checklist and\n"
@@ -251,7 +235,7 @@ def update_tasks(crates: list[dict]):
     path.write_text(text)
     path = ROOT / "python-ports" / "TASKS.md"
     text = path.read_text()
-    live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS if any(c["name"] == name for c in crates))
+    live_names = live_python_names(crates)
     pending = n["pending_python"]
     github_text = (
         f"{n['live_python']} standalone GitHub repositories ({live_names}) are live and "
@@ -264,7 +248,7 @@ def update_tasks(crates: list[dict]):
         f"  are ready for all {n['python']} crates; {github_text} Every crate documents every public item\n"
         "  with rustdoc and enables `#![warn(missing_docs)]`. Every crate is on the\n"
         "  unified catalog at `../docs/PORT_CATALOG.md`. The shared site now has\n"
-        f"  {site_page_count(crates)} pages including `/catalog`; map README, workspace docs and\n"
+        f"  {n['pages']} pages including `/catalog`; map README, workspace docs and\n"
         "  `docs/PUBLICATION.md` are synced. See `../docs/PUBLICATION.md`.\n"
     )
     if "**Publication pass**" in text:
@@ -280,57 +264,56 @@ def update_tasks(crates: list[dict]):
     path.write_text(text)
 
 
-def publication_doc(crates: list[dict]) -> str:
-    rails = [c for c in crates if c["group"] == "rails"]
-    python = [c for c in crates if c["group"] == "python"]
-    n = publication_counts(crates)
-    live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS if any(c["name"] == name for c in crates))
-    all_records = uc.collect(Path("/tmp/ref-rust-ports"))
+def publication_doc(
+    built_crates: list[dict],
+    all_crates: list[dict],
+    all_records: list[dict],
+    n: dict[str, int],
+) -> str:
+    rails = [c for c in built_crates if c["group"] == "rails"]
+    python = [c for c in built_crates if c["group"] == "python"]
+    live_names = live_python_names(all_crates)
     extra_ports = [
-        {
-            "name": r["name"],
-            "label": r["label"],
-            "group": r["group"],
-            "repo": r["repo"],
-            "repo_url": r["repo_url"],
-        }
+        r
         for r in all_records
         if r["is_extra_remote"] or (r["is_top20"] and r["status"] == "pending")
     ]
-    extra_workspace = [c for c in extra_ports if "/rails-ports/tree/" in (c.get("repo_url") or "")]
-    extra_standalone = [c for c in extra_ports if c not in extra_workspace]
-    catalog_live_rails = len(rails) - n["pending_rails"]
-    pending_standalone = n["pending"] + len(extra_workspace)
-    pending_catalog_lines = [
-        f"- `{c['name']}` ({c['group']}) — target [{c['repo']}]({pc.repo_url(c['name'])}) · "
-        f"[workspace source]({pc.source_url(c['name'], c['group'])})"
-        for c in [*rails, *python]
-        if not c["standalone_live"]
-    ]
-    pending_extra_lines = [
-        f"- `{c['label']}` (rails workspace) — [workspace source]({c.get('repo_url')}) · "
-        "standalone repository pending"
-        for c in extra_workspace
-    ]
-    pending_list = "\n".join(pending_catalog_lines + pending_extra_lines)
+    pending_records = [r for r in all_records if r["status"] == "pending"]
+    pending_catalog = [r for r in pending_records if not r["is_top20"]]
+    pending_top20 = [r for r in pending_records if r["is_top20"]]
+    extra_standalone = [c for c in extra_ports if c["status"] == "live"]
+    extra_workspace = [c for c in extra_ports if c["status"] == "pending"]
+    pending_standalone = n["pending"]
+    pending_lines = []
+    for r in pending_records:
+        if r["is_top20"]:
+            pending_lines.append(
+                f"- `{r['name']}` (rails workspace) — [workspace source]({r['source_url']}) · standalone repository pending"
+            )
+        else:
+            pending_lines.append(
+                f"- `{r['name']}` ({r['group']}) — target [{r['repo']}]({r['target_repo_url']}) · "
+                f"[workspace source]({r['source_url']})"
+            )
+    pending_list = "\n".join(pending_lines)
     extra_ports_lines = "\n".join(
         f"- `{c['label']}` — [guide]({pc.docs_url(c['name'])}) · "
         f"[how and why]({pc.blog_url(c['name'])}) · "
         f"[source]({c.get('repo_url') or pc.GITHUB_ORG + '/' + c['repo']})"
         for c in extra_ports
     )
-    site_pages = n["pages"] + 2 * len(extra_ports) + 1
-    live_top20 = len(pc.LIVE_TOP20_RAILS_REPOS)
+    site_pages = n["pages"]
+    live_top20 = n["top20_live"]
     pending_intro_parts = []
-    if n["pending"]:
+    if pending_catalog:
         pending_intro_parts.append(
-            f"The {n['pending']} pending catalog crates have a standalone repository tree "
+            f"The {len(pending_catalog)} pending catalog crates have a standalone repository tree "
             "(README, MIT license, CI/sync workflows), source archive, guide, how-and-why "
             "post and map entry ready."
         )
-    if extra_workspace:
+    if pending_top20:
         pending_intro_parts.append(
-            f"The {len(extra_workspace)} top-20 Rails workspace crates have a README, tests, "
+            f"The {len(pending_top20)} top-20 Rails workspace crates have a README, tests, "
             "guide, how-and-why post and source archive in `rails-ports`; their standalone "
             "repositories are queued for a later repository-creation window."
         )
@@ -346,19 +329,16 @@ def publication_doc(crates: list[dict]) -> str:
         )
     else:
         python_note = f" All {len(python)} Python crates have live standalone repositories."
-    built_total = len(crates)
-    built_rails_catalog = len(rails) - live_top20
-    built_live = n["live_rails"] + n["live_python"]
+    built_total = len(built_crates)
+    built_rails_catalog = sum(1 for c in rails if c["name"] not in pc.TOP20_RAILS_CRATES)
+    built_live = sum(1 for c in built_crates if pc.crate_live(c))
     built_live_text = (
         f"all {built_total} have live standalone repositories on GitHub"
-        if n["pending"] == 0
-        else f"{built_live} have live standalone repositories on GitHub and {n['pending']} are pending"
+        if built_live == built_total
+        else f"{built_live} have live standalone repositories on GitHub and {built_total - built_live} are pending"
     )
-    unified_total = (
-        len(rails) + len(extra_workspace) + len(python) + len(extra_standalone)
-        + len(uc.EARLIER_PORTS)
-    )
-    workspace_rails_total = len(rails) + len(extra_workspace)
+    unified_total = n["total"]
+    workspace_rails_total = n["workspace_rails"]
 
     def table(items):
         rows = ["| Crate | Repository | Guide | How and why |", "|---|---|---|---|"]
@@ -379,7 +359,7 @@ def publication_doc(crates: list[dict]) -> str:
 
     return f"""# Publication map
 
-The publication set covers {built_total + len(extra_ports)} new port records:
+The publication set covers {n['new']} new port records:
 {built_total} built crate records across the two workspaces ({built_rails_catalog}
 Rails catalog crates, {live_top20} live top-20 Rails crates and {len(python)}
 Python crates) plus {len(extra_ports)} extra Rails ports ({len(extra_standalone)}
@@ -403,8 +383,8 @@ The single, detailed list of every port is [`docs/PORT_CATALOG.md`](PORT_CATALOG
 and its site rendering is <{pc.SITE_URL}/catalog>. It covers all {unified_total}
 entries on one alphabetical list and has a detailed record for each: the
 {workspace_rails_total} Rails workspace crates ({built_rails_catalog} Rails catalog
-crates and {len(pc.TOP20_RAILS_CRATES)} top-20 Rails crates, {live_top20} of them
-with live standalone repositories), {len(python)} Python catalog crates, the
+crates and {n['top20']} top-20 Rails crates, {live_top20} of them
+with live standalone repositories), {n['workspace_python']} Python catalog crates, the
 {len(extra_standalone)} extra standalone Rails ports, the four earlier Rust crates
 and `ironauth`, with workspace source, standalone status, documentation links,
 manifest metadata, dependencies, features, tests and README outline. The pending
@@ -424,15 +404,16 @@ publication and deployment checklist.
 
 ## Naming notes
 
-Three crate names collided with existing unrelated repositories, so their
+Four crate names collided with existing unrelated repositories, so their
 standalone repositories use a suffix while the crate and docs pages keep the
 original names:
 
 - `interactor` -> `Bindles/interactor-rs`
 - `wisper` -> `Bindles/wisper-rs`
 - `dotenv` -> `Bindles/dotenv-rs`
+- `jbuilder` -> `Bindles/jbuilder-rs` (the existing `Bindles/jbuilder` is a fork of `rails/jbuilder`)
 
-`Bindles/wisper`, `Bindles/interactor` and `Bindles/dotenv` were not modified.
+`Bindles/jbuilder`, `Bindles/wisper`, `Bindles/interactor` and `Bindles/dotenv` were not modified.
 
 ## Rails ports ({len(rails)})
 
@@ -484,9 +465,9 @@ The earlier four crates and the Go auth port remain on the site and map:
 
 ## Additional Rails ports on the same site ({len(extra_ports)})
 
-These Rails ports share the same site, map and format. They are separate
-repositories (or workspace crates in `rails-ports`) outside the workspace counts
-above:
+These Rails ports share the same site, map and format. They are additional
+standalone repositories or pending top-20 Rails workspace crates; the pending
+workspace crates are also included in the workspace counts above:
 
 {extra_ports_lines}
 
@@ -494,9 +475,10 @@ above:
 
 - `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
   `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
-  the {built_total} built crate records, their standalone repository trees and archives,
-  the merged {site_pages}-page site repository, map repository and deploy folder
-  in `/tmp/railspy-export`.
+  the {built_total} built crate records and their standalone repository trees, the
+  source archives for all {n['workspace']} workspace crates, the merged
+  {site_pages}-page site repository, map repository and deploy folder in
+  `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
   all {site_pages} pages and internal links.
 - `cd /tmp/railspy-export/verify && cargo test --workspace --all-features --offline`
@@ -506,23 +488,21 @@ above:
 
 
 def main():
-    crates = pc.load_crates()
-    for c in crates:
+    all_crates = pc.load_crates(include_top20=True)
+    built_crates = [c for c in all_crates if pc.is_built_crate(c["name"], c["group"])]
+    n = pc.publication_counts_for(all_crates)
+    for c in built_crates:
         update_crate_readme(c)
-    update_root_readme(crates)
-    update_python_readme(crates)
-    update_tasks(crates)
+    update_root_readme(n)
+    update_python_readme(all_crates, n)
+    update_tasks(all_crates, n)
+    records = uc.collect(pc.DEFAULT_REF_SITE)
+    if uc.summary(records) != n:
+        raise ValueError("unified catalog counts do not match publication counts")
     path = ROOT / "docs" / "PUBLICATION.md"
-    path.write_text(publication_doc(crates))
-    records = uc.collect(Path("/tmp/ref-rust-ports"))
-    expected = (
-        len(crates)
-        + len(pc.PENDING_TOP20_RAILS_CRATES)
-        + len(pc.EXTRA_REMOTE_CRATES)
-        + len(uc.EARLIER_PORTS)
-    )
-    if len(records) != expected:
-        raise ValueError(f"unified catalog has {len(records)} entries, expected {expected}")
+    path.write_text(publication_doc(built_crates, all_crates, records, n))
+    if len(records) != n["total"]:
+        raise ValueError(f"unified catalog has {len(records)} entries, expected {n['total']}")
     markdown = uc.render_markdown(records)
     headings = re.findall(r"^### (\S+)$", markdown, re.M)
     if len(headings) != len(records) or set(headings) != {r["name"] for r in records}:

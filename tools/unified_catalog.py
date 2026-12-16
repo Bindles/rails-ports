@@ -120,6 +120,11 @@ EARLIER_PORTS = [
     },
 ]
 
+_EARLIER_RUST_COUNT = sum(1 for p in EARLIER_PORTS if not p.get("is_go_auth"))
+_GO_AUTH_COUNT = sum(1 for p in EARLIER_PORTS if p.get("is_go_auth"))
+if _EARLIER_RUST_COUNT != pc.EARLIER_RUST_PORTS or _GO_AUTH_COUNT != pc.GO_AUTH_PORTS:
+    raise ValueError("EARLIER_PORTS does not match port_catalog earlier-port counts")
+
 
 WORKSPACE_EXAMPLES = [
     {
@@ -229,9 +234,9 @@ def _workspace_record(crate: dict) -> dict:
     sections = [sec["heading"] for sec in crate["sections"]]
     repo = crate["repo"]
 
+    live = pc.standalone_live(name, group)
+    source_url = pc.source_url(name, group)
     if is_top20:
-        live = pc.standalone_live(name, group)
-        source_url = pc.source_url(name, group)
         if live:
             layer = "Top-20 Rails port (standalone repository)"
             note = (
@@ -246,8 +251,6 @@ def _workspace_record(crate: dict) -> dict:
                 f"creation waits for GitHub's repository limit. Target: `{pc.repo_url(name)}`."
             )
     elif group == "rails":
-        live = pc.standalone_live(name, group)
-        source_url = pc.source_url(name, group)
         layer = "Rails catalog crate"
         note = (
             "Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive."
@@ -255,8 +258,6 @@ def _workspace_record(crate: dict) -> dict:
             else "Standalone repository tree, MIT license, CI workflow, sync workflow and source archive are prepared; repository creation waits for GitHub's limit of 10 new repositories per UTC hour."
         )
     else:
-        live = pc.standalone_live(name, group)
-        source_url = pc.source_url(name, group)
         layer = "Python catalog crate"
         note = (
             "Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive."
@@ -325,14 +326,18 @@ def _remote_extra_record(crate: dict) -> dict:
     name = crate["name"]
     repo = crate["repo"]
     repo_url = crate.get("repo_url") or f"{pc.GITHUB_ORG}/{repo}"
-    live = "/rails-ports/tree/" not in repo_url
+    live = pc.crate_live(crate)
     meta = REMOTE_METADATA.get(name, {})
     return {
         "name": name,
         "label": crate.get("label", name),
         "language": "Rust",
         "group": crate.get("group", "rails"),
-        "layer": "Additional Rails port (standalone repository)",
+        "layer": (
+            "Additional Rails port (standalone repository)"
+            if live
+            else "Additional Rails port (workspace crate)"
+        ),
         "kind": "Rails gem port",
         "description": crate["description"],
         "upstream_md": _html_to_md(crate.get("ports_html", "")),
@@ -366,7 +371,11 @@ def _remote_extra_record(crate: dict) -> dict:
         "go_version": None,
         "module": None,
         "test_command": "cargo test --all-features",
-        "publication_note": "Additional standalone Rails repository on the shared site and map; the README, guide, how-and-why post and source archive are published.",
+        "publication_note": (
+            "Additional standalone Rails repository on the shared site and map; the README, guide, how-and-why post and source archive are published."
+            if live
+            else "Additional Rails workspace port on the shared site and map; standalone repository creation is pending."
+        ),
         "is_workspace": False,
         "is_catalog": False,
         "is_top20": False,
@@ -436,10 +445,10 @@ def _earlier_record(item: dict) -> dict:
 
 
 def collect(ref_site: Path | None = None) -> list[dict]:
-    """Return all 111 port records, sorted by name."""
+    """Return every catalog port record, sorted by name."""
     workspace = pc.load_crates(include_top20=True)
     known = {c["name"] for c in workspace}
-    remote = pc.load_remote_extra_crates(ref_site or Path("/tmp/ref-rust-ports"), known)
+    remote = pc.load_remote_extra_crates(ref_site or pc.DEFAULT_REF_SITE, known)
     records = [_workspace_record(c) for c in workspace]
     records += [_remote_extra_record(c) for c in remote]
     records += [_earlier_record(c) for c in EARLIER_PORTS]
@@ -452,29 +461,7 @@ def collect(ref_site: Path | None = None) -> list[dict]:
 
 
 def summary(records: list[dict]) -> dict[str, int]:
-    rails = [r for r in records if r["group"] == "rails"]
-    python = [r for r in records if r["group"] == "python"]
-    earlier = [r for r in records if r["is_earlier"] and not r["is_go_auth"]]
-    go_auth = [r for r in records if r["is_go_auth"]]
-    return {
-        "total": len(records),
-        "rails": len(rails),
-        "python": len(python),
-        "earlier": len(earlier),
-        "go_auth": len(go_auth),
-        "live": sum(1 for r in records if r["status"] == "live"),
-        "pending": sum(1 for r in records if r["status"] == "pending"),
-        "pending_rails": sum(1 for r in rails if r["status"] == "pending"),
-        "pending_python": sum(1 for r in python if r["status"] == "pending"),
-        "live_rails": sum(1 for r in rails if r["status"] == "live"),
-        "live_python": sum(1 for r in python if r["status"] == "live"),
-        "workspace": sum(1 for r in records if r["is_workspace"]),
-        "workspace_rails": sum(1 for r in records if r["is_workspace"] and r["group"] == "rails"),
-        "workspace_python": sum(1 for r in records if r["is_workspace"] and r["group"] == "python"),
-        "catalog": sum(1 for r in records if r["is_catalog"]),
-        "top20": sum(1 for r in records if r["is_top20"]),
-        "remote_extra": sum(1 for r in records if r["is_extra_remote"]),
-    }
+    return pc.summarize_records(records)
 
 
 def _md_escape(text: str) -> str:

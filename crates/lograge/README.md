@@ -4,7 +4,8 @@ Single-line request logging for Rust, shaped like the `lograge` gem: base fields
 
 **Ports:** the `lograge` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/lograge) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/lograge-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/lograge)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -56,3 +57,8 @@ cargo test -p lograge --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/lograge
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/lograge
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/lograge-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

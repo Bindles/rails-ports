@@ -4,7 +4,8 @@ Activity feed records for Rust, shaped like the `public_activity` gem: an activi
 
 **Ports:** the `public_activity` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/public-activity) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/public-activity-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/public-activity)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -58,3 +59,8 @@ cargo test -p public-activity --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/public-activity
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/public-activity
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/public-activity-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

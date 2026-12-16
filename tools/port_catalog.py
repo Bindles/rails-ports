@@ -6,9 +6,11 @@ import html
 import json
 import re
 import tomllib
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_REF_SITE = Path("/tmp/ref-rust-ports")
 SITE_URL = "https://bindles-rust-ports-7k5h3q.freebuff.site"
 GITHUB_ORG = "https://github.com/Bindles"
 MAP_URL = f"{GITHUB_ORG}/bindles#rust-ports-rustports"
@@ -19,17 +21,17 @@ REPO_OVERRIDES = {
     "wisper": "wisper-rs",
     "interactor": "interactor-rs",
     "dotenv": "dotenv-rs",
+    "jbuilder": "jbuilder-rs",
 }
+
+EARLIER_RUST_PORTS = 4
+GO_AUTH_PORTS = 1
+EARLIER_BLOG_POSTS = 6
 
 TOPICS = {
     "rails": ["rustports", "rails", "ruby", "rust"],
     "python": ["rustports", "python", "rust", "port"],
 }
-
-# Rails catalog crates whose standalone repository is queued behind GitHub's
-# repository creation limit. Their source, tests and archives are already in
-# the rails-ports workspace and on the shared site.
-PENDING_RAILS_REPOS: set[str] = set()
 
 LIVE_PYTHON_REPOS = (
     "babel",
@@ -104,6 +106,15 @@ LIVE_TOP20_RAILS_REPOS = {
     "counter-cache",
     "doorkeeper",
     "dry-monads",
+    "dry-types",
+    "enumerize",
+    "httparty",
+    "impressionist",
+    "lograge",
+    "meta-tags",
+    "mobility",
+    "omniauth",
+    "public-activity",
 }
 PENDING_TOP20_RAILS_CRATES = TOP20_RAILS_CRATES - LIVE_TOP20_RAILS_REPOS
 
@@ -173,15 +184,31 @@ def repo_url(name: str) -> str:
     return f"{GITHUB_ORG}/{repo_for(name)}"
 
 
+def is_built_crate(name: str, group: str) -> bool:
+    """Return True when a workspace crate is not a pending top-20 Rails crate."""
+    return not (group == "rails" and name in PENDING_TOP20_RAILS_CRATES)
+
+
 def standalone_live(name: str, group: str) -> bool:
     """Return True when the standalone GitHub repository already exists."""
     if group == "rails":
-        if name in PENDING_RAILS_REPOS:
-            return False
         if name in TOP20_RAILS_CRATES:
             return name in LIVE_TOP20_RAILS_REPOS
         return True
-    return name in LIVE_PYTHON_REPOS
+    if group == "python":
+        return name in LIVE_PYTHON_REPOS
+    raise ValueError(f"unknown catalog group: {group}")
+
+
+def crate_live(crate: dict) -> bool:
+    """Return standalone status for any crate or extra catalog record."""
+    if "standalone_live" in crate:
+        return bool(crate["standalone_live"])
+    if "status" in crate:
+        return crate["status"] == "live"
+    if "repo" in crate:
+        return bool(crate["repo"])
+    return standalone_live(crate["name"], crate["group"])
 
 
 def source_url(name: str, group: str) -> str:
@@ -201,55 +228,163 @@ def github_archive_url(name: str) -> str:
     return f"{GITHUB_ORG}/{repo_for(name)}/archive/refs/heads/main.tar.gz"
 
 
-def publication_counts(crates: list[dict], include_remote_extra: bool = False) -> dict[str, int]:
-    rails = sum(1 for c in crates if c["group"] == "rails")
-    python = len(crates) - rails
-    live_rails = sum(
-        1 for c in crates if c["group"] == "rails" and standalone_live(c["name"], "rails")
-    )
-    pending_rails = rails - live_rails
-    live_python = sum(
-        1 for c in crates if c["group"] == "python" and standalone_live(c["name"], "python")
-    )
-    pending_python = python - live_python
-    extra = len(EXTRA_REMOTE_CRATES) if include_remote_extra else 0
-    extra_live = sum(1 for c in EXTRA_REMOTE_CRATES if c.get("repo")) if include_remote_extra else 0
-    rails += extra
-    new = len(crates) + extra
-    guides = new + 4
-    posts = new + 6
+def summarize_records(records: list[dict]) -> dict[str, int]:
+    """Summarize catalog records by group, layer and standalone status."""
+    rails = [r for r in records if r["group"] == "rails"]
+    python = [r for r in records if r["group"] == "python"]
+    earlier = [r for r in records if r.get("is_earlier") and not r.get("is_go_auth")]
+    go_auth = [r for r in records if r.get("is_go_auth")]
+    workspace = [r for r in records if r.get("is_workspace")]
+    new = len(rails) + len(python)
+    guides = new + len(earlier)
+    posts = new + EARLIER_BLOG_POSTS
     return {
-        "rails": rails,
-        "python": python,
+        "total": len(records),
+        "rails": len(rails),
+        "python": len(python),
+        "earlier": len(earlier),
+        "go_auth": len(go_auth),
+        "live": sum(1 for r in records if r["status"] == "live"),
+        "pending": sum(1 for r in records if r["status"] == "pending"),
+        "pending_rails": sum(1 for r in rails if r["status"] == "pending"),
+        "pending_python": sum(1 for r in python if r["status"] == "pending"),
+        "live_rails": sum(1 for r in rails if r["status"] == "live"),
+        "live_python": sum(1 for r in python if r["status"] == "live"),
+        "workspace": len(workspace),
+        "workspace_rails": sum(1 for r in workspace if r["group"] == "rails"),
+        "workspace_python": sum(1 for r in workspace if r["group"] == "python"),
+        "workspace_live_rails": sum(
+            1 for r in workspace if r["group"] == "rails" and r["status"] == "live"
+        ),
+        "workspace_pending_rails": sum(
+            1 for r in workspace if r["group"] == "rails" and r["status"] == "pending"
+        ),
+        "workspace_live_python": sum(
+            1 for r in workspace if r["group"] == "python" and r["status"] == "live"
+        ),
+        "workspace_pending_python": sum(
+            1 for r in workspace if r["group"] == "python" and r["status"] == "pending"
+        ),
+        "catalog": sum(1 for r in records if r.get("is_catalog")),
+        "top20": sum(1 for r in records if r.get("is_top20")),
+        "top20_live": sum(
+            1 for r in records if r.get("is_top20") and r["status"] == "live"
+        ),
+        "top20_pending": sum(
+            1 for r in records if r.get("is_top20") and r["status"] == "pending"
+        ),
+        "remote_extra": sum(1 for r in records if r.get("is_extra_remote")),
         "new": new,
         "guides": guides,
         "posts": posts,
         "crates": guides,
-        "pages": guides + posts + 8,
-        "repos": new + 4 + 1,
-        "live_rails": live_rails + extra_live,
-        "pending_rails": pending_rails + (extra - extra_live),
-        "live_python": live_python,
-        "pending_python": pending_python,
-        "live": live_rails + extra_live + live_python,
-        "pending": pending_rails + pending_python + (extra - extra_live),
+        "pages": guides + posts + 9,
+        "repos": new + len(earlier) + len(go_auth),
     }
 
 
-def load_remote_extra_crates(ref_site: Path, known_names: set[str]) -> list[dict]:
-    """Read ports that exist only on the shared site, from its docs index and map.
+def publication_counts(
+    crates: list[dict], extras: list[dict] | None = None
+) -> dict[str, int]:
+    """Count all workspace crates, extra standalone ports and earlier ports.
 
-    The site can carry ports from other #rustports batches (for example the
-    newest Rails crates in rails-ports). Parsing the current site keeps our map,
-    index pages and counts complete without dropping those pages.
+    ``crates`` contains the workspace crate records. ``extras`` contains
+    non-workspace catalog records, such as additional standalone Rails ports.
     """
+    entries: list[dict] = []
+    for c in crates:
+        name, group = c["name"], c["group"]
+        is_top20 = group == "rails" and name in TOP20_RAILS_CRATES
+        entries.append(
+            {
+                "group": group,
+                "status": "live" if crate_live(c) else "pending",
+                "is_workspace": True,
+                "is_catalog": not is_top20,
+                "is_top20": is_top20,
+                "is_extra_remote": False,
+                "is_earlier": False,
+                "is_go_auth": False,
+            }
+        )
+    for c in extras or []:
+        entries.append(
+            {
+                "group": c.get("group", "rails"),
+                "status": "live" if crate_live(c) else "pending",
+                "is_workspace": False,
+                "is_catalog": False,
+                "is_top20": False,
+                "is_extra_remote": True,
+                "is_earlier": False,
+                "is_go_auth": False,
+            }
+        )
+    for _ in range(EARLIER_RUST_PORTS):
+        entries.append(
+            {
+                "group": "earlier",
+                "status": "live",
+                "is_workspace": False,
+                "is_catalog": False,
+                "is_top20": False,
+                "is_extra_remote": False,
+                "is_earlier": True,
+                "is_go_auth": False,
+            }
+        )
+    for _ in range(GO_AUTH_PORTS):
+        entries.append(
+            {
+                "group": "earlier",
+                "status": "live",
+                "is_workspace": False,
+                "is_catalog": False,
+                "is_top20": False,
+                "is_extra_remote": False,
+                "is_earlier": False,
+                "is_go_auth": True,
+            }
+        )
+    return summarize_records(entries)
+
+
+def publication_counts_for(
+    crates: list[dict], ref_site: Path | None = None
+) -> dict[str, int]:
+    """Count workspace crates plus any extra ports found on the shared site."""
+    extras = load_remote_extra_crates(
+        ref_site or DEFAULT_REF_SITE,
+        {c["name"] for c in crates},
+    )
+    return publication_counts(crates, extras)
+
+
+def load_remote_extra_crates(ref_site: Path, known_names: set[str]) -> list[dict]:
+    """Read ports that exist only on the shared site, from its docs index and map."""
+    return [
+        dict(c)
+        for c in _load_remote_extra_crates_cached(ref_site, frozenset(known_names))
+    ]
+
+
+@lru_cache(maxsize=16)
+def _load_remote_extra_crates_cached(
+    ref_site: Path, known_names: frozenset[str]
+) -> tuple[dict, ...]:
+    """Parse extra site ports once per site path and known-name set."""
     docs_path = ref_site / "public" / "docs" / "index.html"
     if not docs_path.exists():
-        return [
-            dict(c, group="rails", repo_url=f"{GITHUB_ORG}/{c['repo']}")
+        return tuple(
+            dict(
+                c,
+                group="rails",
+                repo_url=f"{GITHUB_ORG}/{c['repo']}",
+                standalone_live=bool(c.get("repo")),
+            )
             for c in EXTRA_REMOTE_CRATES
             if c["name"] not in known_names
-        ]
+        )
     docs_html = docs_path.read_text()
     map_path = ref_site / "public" / "map.html"
     map_html = map_path.read_text() if map_path.exists() else ""
@@ -297,15 +432,23 @@ def load_remote_extra_crates(ref_site: Path, known_names: set[str]) -> list[dict
                     "description": plain(cells[1]),
                     "repo": repo,
                     "repo_url": repo_url,
+                    "standalone_live": bool(repo),
                     "ports_html": ports_by_slug.get(slug, ""),
                 }
             )
             seen.add(slug)
     for c in EXTRA_REMOTE_CRATES:
         if c["name"] not in known_names and c["name"] not in seen:
-            extras.append(dict(c, group="rails", repo_url=f"{GITHUB_ORG}/{c['repo']}"))
+            extras.append(
+                dict(
+                    c,
+                    group="rails",
+                    repo_url=f"{GITHUB_ORG}/{c['repo']}",
+                    standalone_live=bool(c.get("repo")),
+                )
+            )
     extras.sort(key=lambda c: c["name"])
-    return extras
+    return tuple(extras)
 
 
 def _split_h2(text: str):
@@ -565,7 +708,7 @@ def load_crates(include_top20: bool = False) -> list[dict]:
         for d in sorted(base.iterdir()):
             if not d.is_dir() or not (d / "Cargo.toml").exists():
                 continue
-            if group == "rails" and not include_top20 and d.name in PENDING_TOP20_RAILS_CRATES:
+            if group == "rails" and not include_top20 and not is_built_crate(d.name, group):
                 continue
             manifest = tomllib.loads((d / "Cargo.toml").read_text())
             pkg = manifest["package"]

@@ -116,12 +116,12 @@ This file is the workload. It has two layers:
   Rust snippets in the crate READMEs were compiled and run in a clean temporary
   crate, and every TOML install block and relative link was checked.
 
-- **Publication pass** — 84 of 84 built crate records have live
-  standalone repositories (45 Rails, 39 Python);
-  0 built crate records and 16 top-20 Rails workspace
-  crates await GitHub's
-  repository creation limit. Every crate has a README, MIT license, CI or
-  workspace tests, source archive, guide and how-and-why post; static site
+- **Publication pass** — 104 of 111 catalog records have live
+  standalone repositories (60 Rails, 39 Python,
+  4 earlier Rust and 1 Go auth); 7 standalone
+  repositories (7 Rails, 0 Python) await
+  GitHub's repository creation limit. Every crate has a README, MIT license,
+  CI or workspace tests, source archive, guide and how-and-why post; static site
   updated to 231 pages with `/map` and `/catalog`; unified
   catalog generated at `docs/PORT_CATALOG.md`; every workspace crate documents
   every public item with rustdoc and enables `#![warn(missing_docs)]`; strict
