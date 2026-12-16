@@ -1,0 +1,10 @@
+[package]
+name = "omniauth"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "OmniAuth-shaped multi-provider authentication core: strategy registry, state and nonce checks, callback parsing."
+readme = "README.md"
+keywords = ["rails", "omniauth", "auth", "rustports"]

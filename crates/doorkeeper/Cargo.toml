@@ -1,0 +1,10 @@
+[package]
+name = "doorkeeper"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "OAuth 2 provider core shaped like the doorkeeper gem: clients, scopes, codes, tokens, refresh and revocation."
+readme = "README.md"
+keywords = ["rails", "doorkeeper", "oauth2", "rustports"]
