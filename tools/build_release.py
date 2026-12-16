@@ -588,7 +588,7 @@ def map_page(crates: list[dict]) -> str:
         )
     earlier_html = "".join(earlier_rows)
     body = f"""  <article class="post">
-    <p class="meta">Port map · {pc.DATE} · {n['crates']} crates · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates · 1 Go auth port · {n['pending']} pending standalone</p>
+    <p class="meta">Port map · {pc.DATE} · {n['crates']} Rust ports · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates · 1 Go auth port · {n['pending']} pending standalone</p>
     <h1>Every port in one place.</h1>
     <p class="sub">One map for the whole set, pending stragglers included. Each crate links to its source, its detailed catalog record, its guide and the how-and-why post that explains its design and limits.</p>
     <div class="callout">
