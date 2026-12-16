@@ -6,6 +6,9 @@ No dependencies, no `unsafe`.
 
 **Ports:** bleach (PyPI: `bleach`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -188,3 +191,8 @@ policies never emit active `<script`, `<iframe`, `<object`, `<embed` or
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/bleach
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/bleach
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/bleach-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

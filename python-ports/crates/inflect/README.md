@@ -9,6 +9,9 @@ A Rust port of the Python `inflection` package (0.6.1 rule tables), itself a
 port of Ruby on Rails' inflector. Free functions, no global state, no
 dependencies beyond `deunicode` for transliteration.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -165,3 +168,8 @@ plurals and singulars, uncountables, case preservation, round trips,
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/inflect
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inflect
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/inflect-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

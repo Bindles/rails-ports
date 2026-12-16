@@ -5,6 +5,9 @@ shaped like Python's `tabulate` package.
 
 **Ports:** tabulate (PyPI: `tabulate`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -193,3 +196,8 @@ widths, trailing padding, and builder copy semantics.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/tabulate
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/tabulate
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tabulate-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -11,6 +11,9 @@ overflow modes, series, metadata, Link headers, Axum extractor).
 Part of `rails-ports` (#rustports) (0.1.0, path dependency only). No Rails or
 Axum dependency in the core.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -121,3 +124,8 @@ cargo test -p pagy --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/pagy
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pagy
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pagy-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

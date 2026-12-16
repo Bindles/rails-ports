@@ -10,6 +10,9 @@ gives a Rails request a place to keep values such as the current user or a
 request id without threading a bag through every method. This crate gives a
 Rust future the same thing with `scope`.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 Core crate (runs inside a Tokio runtime):
@@ -137,3 +140,8 @@ per request).
 ## License
 
 MIT. See the workspace `LICENSE`.
+
+[port-repo]: https://github.com/Bindles/request-store
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/request-store
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/request-store-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -4,6 +4,9 @@ Human-readable numbers, byte sizes and time deltas, shaped like python-humanize.
 
 **Ports:** python-humanize (PyPI: `humanize`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -141,3 +144,8 @@ inputs.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/humanize
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/humanize
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/humanize-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

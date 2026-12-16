@@ -4,7 +4,7 @@ Rails ecosystem gems, rebuilt as small Rust crates for the Axum, Iron and
 Laravel Rust side of the world. One crate per gem, framework-agnostic core,
 optional `axum` feature where a web integration makes sense.
 
-Part of [#rustports](https://github.com/Bindles/bindles#rust-ports) alongside
+Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) alongside
 `active-job`, `toggles`, `inbound-email`, `fictory` and `iron`.
 
 **Status:** 0.1.0 delivered — all 25 cards (24 across 4 parallel waves plus
@@ -14,10 +14,17 @@ Axum example app, and a backlog of 70+ more gems for the next boards. See
 backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for every crate's public
 API contract.
 
+**Published:** all 30 crates are uploaded as standalone GitHub repositories
+with READMEs, MIT licenses, CI workflows, source archives, guides and
+how-and-why posts. See the [port map][site-map], [docs][site-docs],
+[blog][site-blog] and [`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every
+repository and link.
+
 ## Install
 
-No crate is on crates.io yet: use workspace path dependencies. Each crate
-README has its own install line. Example:
+No crate is on crates.io yet. Inside this workspace use path dependencies;
+each crate's standalone GitHub repository installs from git. Each crate
+README has its own install line and Online links. Example:
 
 ```toml
 [dependencies]
@@ -102,3 +109,7 @@ AGENTS.md                card rules for agents
 
 MIT. Public Suffix List data in `crates/public-suffix/data/` is MPL 2.0 from
 <https://publicsuffix.org>.
+
+[site-map]: https://bindles-rust-ports-7k5h3q.freebuff.site/map
+[site-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/
+[site-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/

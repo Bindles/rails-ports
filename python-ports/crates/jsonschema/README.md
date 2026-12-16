@@ -6,6 +6,9 @@ recursive schemas, deterministic first-failure paths and messages.
 
 **Ports:** jsonschema (PyPI: `jsonschema`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -251,3 +254,8 @@ the crate documentation example.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/jsonschema
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jsonschema
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jsonschema-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

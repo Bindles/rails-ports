@@ -6,8 +6,11 @@ Ruby's [fugit](https://github.com/floraison/fugit) gem.
 **Ports:** `fugit` (cron parsing and time queries, `Fugit::Duration`, and a
 subset of `EtOrbi` natural-language phrases).
 
-Part of [#rustports](https://github.com/Bindles/bindles#rust-ports) and the
+Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) and the
 `rails-ports` workspace (0.1.0, path dependency only).
+
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -144,3 +147,8 @@ cargo test -p fugit --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/fugit
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fugit
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/fugit-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

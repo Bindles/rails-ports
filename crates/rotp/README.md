@@ -10,6 +10,9 @@ Part of `rails-ports` (0.1.0, path dependency only). No I/O and no clock
 dependency: the caller passes Unix time, so codes are deterministic in tests
 and services.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -98,3 +101,8 @@ constant-time verify edge cases and provisioning URI escaping.
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/rotp
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/rotp
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/rotp-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -8,6 +8,9 @@ server-side parts of the `turbo-rails` gem.
 Part of `rails-ports`, the Rust port set for the Axum, Iron and Laravel Rust
 ecosystem (0.1.0, path dependency only).
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 Core crate (no web framework dependency):
@@ -127,3 +130,8 @@ cargo test -p turbo-rails --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/turbo-rails
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/turbo-rails
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/turbo-rails-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

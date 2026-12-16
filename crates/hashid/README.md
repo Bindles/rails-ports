@@ -12,6 +12,9 @@ The output matches the reference implementations (hashids.js v2.3.0 and the
 other official ports) for the same salt, minimum length and alphabet, so hashes
 created by a Rails app decode in Rust and Rust-created hashes decode in Rails.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -108,3 +111,8 @@ cargo test -p hashid --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/hashid
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/hashid
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/hashid-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

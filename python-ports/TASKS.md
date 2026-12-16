@@ -269,3 +269,8 @@ dependencies before dispatch. Sizes: S ≈ 2–4 h, M ≈ 4–8 h, L ≈ 8–16 
 | 92 | Pygments | `pygments-lite` | syntax highlighting | L |
 
 Backlog count: 92 items.
+
+- **Publication pass** — all 35 crates uploaded as standalone
+  GitHub repositories with READMEs, CI, source archives, guides and
+  how-and-why posts; site, map README and workspace docs synced. See
+  `../docs/PUBLICATION.md`.

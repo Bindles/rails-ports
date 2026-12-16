@@ -4,6 +4,9 @@ Short, ambiguity-free UUID encodings shaped like the Python `shortuuid` package.
 
 **Ports:** shortuuid (PyPI: `shortuuid`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -114,3 +117,8 @@ and bad characters, and version 4 shape of generated ids.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/shortuuid
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/shortuuid
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/shortuuid-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

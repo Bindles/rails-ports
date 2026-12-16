@@ -54,6 +54,10 @@ This file is the workload. It has two layers:
   Rust snippets in the crate READMEs were compiled and run in a clean temporary
   crate, and every TOML install block and relative link was checked.
 
+- **Publication pass** — all 30 crates uploaded as standalone GitHub
+  repositories with READMEs, CI, source archives, guides and how-and-why
+  posts; static site updated to 148 pages with `/map`; map README, release
+  checklist and scorecard synced. See `docs/PUBLICATION.md`.
 
 The API contract for every crate on the board is in
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md). Card rules are in

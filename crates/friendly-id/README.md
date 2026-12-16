@@ -12,6 +12,9 @@ slug history so old URLs keep resolving after a rename.
 Part of the rails-ports workspace (0.1.0, path dependency only; not on
 crates.io yet).
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -118,3 +121,8 @@ cargo test -p friendly-id --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/friendly-id
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/friendly-id
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/friendly-id-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

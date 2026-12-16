@@ -5,6 +5,9 @@ text and keep trusted HTML in a `Markup` wrapper.
 
 **Ports:** MarkupSafe (PyPI: `MarkupSafe`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -107,3 +110,8 @@ behaviour, `escape_silent`, `new`, `push_str`, `push_markup`, `join`, lengths,
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/markupsafe
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/markupsafe
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/markupsafe-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

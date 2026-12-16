@@ -5,6 +5,12 @@ Rust ports of Python ecosystem packages, shaped for the `axum` / `tower` /
 Axum app. Each crate keeps the Python package's concepts, defaults and
 well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 
+**Published:** all 35 crates are uploaded as standalone GitHub repositories
+with READMEs, MIT licenses, CI workflows, source archives, guides and
+how-and-why posts. See the [port map][site-map], [docs][site-docs],
+[blog][site-blog] and [`docs/PUBLICATION.md`](../docs/PUBLICATION.md) for
+every repository and link.
+
 ## Crates
 
 | Wave | Crate | Ports (Python) | What it does |
@@ -66,8 +72,9 @@ binding API for each crate is in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
 
 ## Install and use
 
-The crates live in this workspace and are not published to crates.io. Use a
-path dependency:
+The crates are not published to crates.io yet. Inside this workspace use a
+path dependency; each standalone GitHub repository also installs from git
+(see the Online links in each crate README):
 
 ```toml
 [dependencies]
@@ -128,3 +135,7 @@ python-ports/
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+[site-map]: https://bindles-rust-ports-7k5h3q.freebuff.site/map
+[site-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/
+[site-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/

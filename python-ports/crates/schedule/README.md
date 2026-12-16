@@ -6,6 +6,9 @@ intervals in seconds through weeks, daily/weekly `at("HH:MM")` jobs, tags,
 
 **Ports:** schedule (PyPI: `schedule`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -198,3 +201,8 @@ intervals and at-times, at-time unit rejection, and huge-interval saturation.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/schedule
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/schedule
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/schedule-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

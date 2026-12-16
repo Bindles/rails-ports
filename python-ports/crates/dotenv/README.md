@@ -6,6 +6,9 @@ multiline values, escapes and variable interpolation, shaped like Python's
 
 **Ports:** python-dotenv (PyPI: `python-dotenv`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -118,3 +121,8 @@ invalid UTF-8).
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/dotenv-rs
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dotenv
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dotenv-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

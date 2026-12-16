@@ -6,6 +6,9 @@ Authenticated symmetric tokens following the Fernet specification
 
 **Ports:** cryptography.fernet (PyPI: `cryptography`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -177,3 +180,8 @@ TTLs, `extract_timestamp`, `decrypt_any_key`, and error formatting.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/fernet
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fernet
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/fernet-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

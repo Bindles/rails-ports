@@ -6,8 +6,11 @@ Strict email address parsing and normalization for Rust.
 Shopify gem).
 
 Part of [`rails-ports`](../../README.md) and
-[#rustports](https://github.com/Bindles/bindles#rust-ports) (0.1.0, path
+[#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) (0.1.0, path
 dependency only).
+
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -84,3 +87,8 @@ cargo test -p email-address --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/email-address
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/email-address
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/email-address-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -7,6 +7,9 @@ iCalendar (RFC 5545) parsing and generation for Rust, shaped like the Ruby
 
 Part of the rails-ports workspace (0.1.0, path dependency only).
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -91,3 +94,8 @@ cargo test -p icalendar --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/icalendar
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/icalendar
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/icalendar-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

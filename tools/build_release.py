@@ -1,0 +1,1143 @@
+#!/usr/bin/env python3
+"""Build all standalone crate repos, archives, the website, and the map updates.
+
+Outputs to /tmp/railspy-export:
+  repos/<repo>/              complete standalone repository tree
+  archives/<repo>.tar.gz     source archive used by GitHub sync + site
+  site-repo/                 updated Bindles/rust-ports repository
+  bindles-repo/              updated Bindles/bindles repository docs
+  deploy/                    Freebuff Sites deployment manifest + assets
+  repo-manifest.json         repo metadata for upload workers
+"""
+from __future__ import annotations
+
+import base64
+import gzip
+import hashlib
+import html
+import io
+import json
+import re
+import shutil
+import sys
+import tarfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port_catalog as pc  # noqa: E402
+
+OUT = Path("/tmp/railspy-export")
+REF_SITE = Path("/tmp/ref-rust-ports")
+REF_BINDLES = Path("/tmp/ref-bindles")
+SITE_ID = "d7a8e6a1-4b5c-4d2e-9f10-2a3b4c5d6e7f"
+PROD_URL = pc.SITE_URL
+PREVIEW_URL = "https://bindles-rust-ports-7k5h3q-preview.freebuff.site"
+
+OLD_DOCS = ["active-job", "toggles", "inbound-email", "fictory"]
+OLD_BLOG = [
+    "rust-ports-launch",
+    "why-rust-ports",
+    "sidekiq-wire-format",
+    "flags-without-a-service",
+    "webhook-to-inbox",
+    "go-auth-port",
+]
+
+CI_YML = """# CI for the standalone crate: format, lint, test and docs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test
+        run: cargo test --all-features
+      - name: Docs
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
+"""
+
+
+def sync_workflow(archive: str) -> str:
+    return f"""name: Sync published files
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Bootstrap repository')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch published files
+        run: |
+          set -euo pipefail
+          curl -fsSL "{archive}" -o /tmp/sync.tar.gz.b64
+          base64 -d /tmp/sync.tar.gz.b64 > /tmp/sync.tar.gz
+          tar -xzf /tmp/sync.tar.gz -C . --exclude='.github/workflows/*'
+      - name: Commit synced files
+        run: |
+          set -euo pipefail
+          git config user.name "Bindles"
+          git config user.email "bindlez@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Already in sync"
+            exit 0
+          fi
+          git commit -m "Sync published files"
+          git push
+"""
+
+
+def reset_dir(path: Path):
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir(parents=True)
+
+
+def write_text(path: Path, text: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def copy_crate_sources(crate: dict, dest: Path):
+    src = crate["src_dir"]
+
+    def ignore(_dir, names):
+        ignored = []
+        for name in names:
+            if name in {"target", ".git", "Cargo.lock", "README.md", "Cargo.toml"}:
+                ignored.append(name)
+        return ignored
+
+    shutil.copytree(src, dest, ignore=ignore, dirs_exist_ok=True)
+
+
+def make_tarball(src: Path, dst: Path, exclude: set[str] | None = None):
+    exclude = exclude or set()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    files = []
+    for path in sorted(src.rglob("*")):
+        rel = path.relative_to(src).as_posix()
+        if rel in exclude or any(rel.startswith(e.rstrip("/") + "/") for e in exclude):
+            continue
+        if path.is_file():
+            files.append((path, rel))
+    with dst.open("wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
+            with tarfile.open(fileobj=gz, mode="w") as tar:
+                for path, rel in files:
+                    data = path.read_bytes()
+                    info = tarfile.TarInfo(rel)
+                    info.size = len(data)
+                    info.mode = 0o755 if rel.endswith(".sh") else 0o644
+                    info.mtime = 1765843200
+                    info.uid = 0
+                    info.gid = 0
+                    info.uname = "root"
+                    info.gname = "root"
+                    tar.addfile(info, io.BytesIO(data))
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# ------------------------------- repo export --------------------------------
+
+def build_repos(crates: list[dict]) -> list[dict]:
+    repos_dir = OUT / "repos"
+    archives_dir = OUT / "archives"
+    reset_dir(repos_dir)
+    reset_dir(archives_dir)
+    manifest = []
+    license_text = (pc.ROOT / "LICENSE").read_text()
+    for crate in crates:
+        repo = crate["repo"]
+        dest = repos_dir / repo
+        dest.mkdir(parents=True)
+        copy_crate_sources(crate, dest)
+        write_text(dest / "Cargo.toml", crate["cargo_toml"])
+        write_text(dest / "README.md", crate["standalone_readme"])
+        write_text(dest / "LICENSE", license_text)
+        write_text(dest / ".gitignore", "/target\n")
+        write_text(dest / ".github/workflows/ci.yml", CI_YML)
+        archive = archives_dir / f"{repo}.tar.gz"
+        make_tarball(dest, archive)
+        files = sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
+        entry = {
+            "repo": repo,
+            "crate": crate["name"],
+            "group": crate["group"],
+            "description": crate["description"],
+            "homepage": pc.docs_url(crate["name"]),
+            "topics": pc.TOPICS[crate["group"]],
+            "archive_url": pc.archive_url(crate["name"]),
+            "archive_sha256": sha256_file(archive),
+            "files": files,
+            "sync_workflow": sync_workflow(pc.archive_url(crate["name"])),
+            "already_created": repo == "accept-language",
+        }
+        manifest.append(entry)
+    write_text(OUT / "repo-manifest.json", json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+
+def build_verify_workspace(crates: list[dict]):
+    verify = OUT / "verify"
+    reset_dir(verify)
+    members = []
+    for crate in crates:
+        dst = verify / crate["repo"]
+        shutil.copytree(OUT / "repos" / crate["repo"], dst)
+        toml = dst / "Cargo.toml"
+        text = toml.read_text()
+        text = text.replace('git = "https://github.com/Bindles/inflector"', 'path = "../inflector"')
+        text = text.replace('git = "https://github.com/Bindles/markupsafe"', 'path = "../markupsafe"')
+        toml.write_text(text)
+        members.append(f'"{crate["repo"]}"')
+    ws = "[workspace]\nresolver = \"2\"\nmembers = [\n  " + ",\n  ".join(members) + ",\n]\n"
+    write_text(verify / "Cargo.toml", ws)
+
+
+# --------------------------------- website ----------------------------------
+
+def page_shell(title: str, desc: str, body: str, active: str = "", github: str | None = None) -> str:
+    nav_items = [
+        ("/map", "Map", "map"),
+        ("/docs/", "Docs", "docs"),
+        ("/blog/", "Blog", "blog"),
+    ]
+    nav_lines = []
+    for href, label, key in nav_items:
+        current = ' aria-current="page"' if active == key else ""
+        nav_lines.append(f'      <a href="{href}"{current}>{label}</a>')
+    gh = github or pc.GITHUB_ORG
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)}</title>
+  <meta name="description" content="{html.escape(desc, quote=True)}">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+{chr(10).join(nav_lines)}
+      <a class="btn small" href="{gh}">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+{body}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>
+"""
+
+
+def strip_tags(text: str) -> str:
+    return re.sub(r"<[^>]+>", "", text)
+
+
+def toc_html(body_html: str) -> str:
+    matches = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body_html)
+    links = " · ".join(f'<a href="#{slug}">{strip_tags(title)}</a>' for slug, title in matches)
+    return f'<p class="toc"><strong>On this page:</strong> {links}</p>'
+
+
+def doc_page(crate: dict) -> str:
+    name = crate["name"]
+    repo = crate["repo"]
+    md = pc.clean_for_docs(crate["standalone_readme"])
+    body_html, _ = pc.render_blocks(md, repo_for_links=repo)
+    desc = crate["description"]
+    title = f"{name} guide — {crate['kind_label'].lower()} — Bindles Rust"
+    body = f"""  <article class="post">
+    <p class="meta">Guide · {name} {crate['version']} · MIT · MSRV {crate['msrv']} · {crate['kind_label']}</p>
+    <h1>{html.escape(name)}</h1>
+    <p class="sub">{html.escape(desc)}</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="{pc.repo_url(name)}">GitHub</a> ·
+      <a href="{pc.repo_url(name)}#readme">README</a> ·
+      <a href="{pc.blog_url(name)}">How and why</a> ·
+      <a href="{pc.github_archive_url(name)}">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    {toc_html(body_html)}
+{body_html}
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="{pc.repo_url(name)}">Source on GitHub</a></p>
+  </article>"""
+    return page_shell(title, desc, body, active="docs", github=pc.repo_url(name))
+
+
+def _render_ports_line(crate: dict) -> str:
+    md = crate["ports_md"]
+    md = re.sub(r"^\*\*Ports:\*\*\s*", "", md)
+    return pc.render_inline(md)
+
+
+def blog_page(crate: dict) -> str:
+    name = crate["name"]
+    repo = crate["repo"]
+    selected = [
+        sec for sec in crate["sections"]
+        if sec["heading"].lower() not in {"install", "quick start", "api", "tests", "license"}
+    ]
+    if not selected:
+        selected = [sec for sec in crate["sections"] if sec["heading"].lower() == "api"]
+    quick = next((sec for sec in crate["sections"] if sec["heading"].lower() == "quick start"), None)
+    parts = []
+    if crate["intro_md"]:
+        parts.extend([crate["intro_md"], ""])
+    parts.extend(["**Ports:** " + re.sub(r"^\*\*Ports:\*\*\s*", "", crate["ports_md"]), ""])
+    parts.extend([
+        "## Why it exists",
+        "",
+        f"{crate['description']} This port follows the original package's shape in Rust, "
+        "keeps the API typed, and writes every divergence in the full guide.",
+        "",
+    ])
+    if quick is not None:
+        parts.extend(["## Quick start", "", pc.fix_links(quick["md"]).strip(), ""])
+    for sec in selected:
+        heading = sec["heading"]
+        parts.extend([f"## {heading}", "", pc.fix_links(sec["md"]).strip(), ""])
+    parts.extend([
+        "## Where to go next",
+        "",
+        f"Read the [{name} guide]({pc.docs_url(name)}) for install steps, the API table and tests. "
+        f"Browse the [port map]({PROD_URL}/map), the [source on GitHub]({pc.repo_url(name)}), "
+        f"or the [source archive]({pc.github_archive_url(name)}).",
+        "",
+    ])
+    blog_md = "\n".join(parts)
+    body_html, _ = pc.render_blocks(blog_md, repo_for_links=repo)
+    words = len(re.sub(r"<[^>]+>", " ", body_html).split())
+    read_time = max(2, round(words / 180))
+    desc = crate["description"]
+    title = f"{name}: how it works, and why — Bindles Rust"
+    body = f"""  <article class="post">
+    <p class="meta">{pc.DATE} · {read_time} min read · {crate['kind_label']}</p>
+    <h1>{html.escape(name)}: how it works, and why</h1>
+    <p class="sub">{html.escape(desc)}</p>
+{body_html}
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/{name}">Read the {name} guide</a> · <a href="{pc.repo_url(name)}">Source on GitHub</a></p>
+  </article>"""
+    return page_shell(title, desc, body, active="blog", github=pc.repo_url(name))
+
+
+def old_page_meta(path: Path) -> dict:
+    text = path.read_text()
+    title = re.search(r"<title>(.*?)</title>", text, re.S)
+    desc = re.search(r'<meta name="description" content="([^"]*)"', text)
+    h1 = re.search(r"<h1[^>]*>(.*?)</h1>", text, re.S)
+    meta = re.search(r'<p class="meta">(.*?)</p>', text, re.S)
+    return {
+        "title": html.unescape(title.group(1)).strip() if title else path.stem,
+        "desc": html.unescape(desc.group(1)).strip() if desc else "",
+        "h1": html.unescape(re.sub(r"<[^>]+>", "", h1.group(1))).strip() if h1 else path.stem,
+        "meta": html.unescape(re.sub(r"<[^>]+>", "", meta.group(1))).strip() if meta else "",
+    }
+
+
+def map_page(crates: list[dict]) -> str:
+    rails = [c for c in crates if c["group"] == "rails"]
+    python = [c for c in crates if c["group"] == "python"]
+
+    def table(items: list[dict]) -> str:
+        rows = []
+        for c in items:
+            rows.append(
+                "<tr>"
+                f'<td><a href="/docs/{c["name"]}"><code>{html.escape(c["name"])}</code></a></td>'
+                f'<td>{_render_ports_line(c)}</td>'
+                f'<td>{html.escape(c["description"])}</td>'
+                f'<td><a href="{pc.repo_url(c["name"])}">GitHub</a> · '
+                f'<a href="/docs/{c["name"]}">docs</a> · '
+                f'<a href="{pc.blog_url(c["name"])}">how and why</a></td>'
+                "</tr>"
+            )
+        return (
+            '<div class="table-wrap"><table><thead><tr>'
+            "<th>Package</th><th>Original package</th><th>What it is</th><th>Links</th>"
+            "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+        )
+
+    earlier_rows = [
+        ("active-job", "https://github.com/Bindles/active-job", "/docs/active-job", "/blog/sidekiq-wire-format", "ActiveJob-shaped jobs on Sidekiq's Redis wire format."),
+        ("toggles", "https://github.com/Bindles/toggles", "/docs/toggles", "/blog/flags-without-a-service", "Flipper-shaped feature flags with boolean, actor and percentage gates."),
+        ("inbound-email", "https://github.com/Bindles/inbound-email", "/docs/inbound-email", "/blog/webhook-to-inbox", "Action Mailbox-shaped inbound mail webhooks, MIME parsing and storage."),
+        ("fictory", "https://github.com/Bindles/fictory", "/docs/fictory", None, "FactoryBot, fixtures and faker for Rust."),
+    ]
+    earlier_html = "".join(
+        f'<tr><td><a href="{docs}"><code>{name}</code></a></td><td>{desc}</td>'
+        f'<td><a href="{repo}">GitHub</a> · <a href="{docs}">docs</a>'
+        + (f' · <a href="{how}">how and why</a>' if how else "")
+        + "</td></tr>"
+        for name, repo, docs, how, desc in earlier_rows
+    )
+    earlier_html += (
+        '<tr><td><a href="/blog/go-auth-port"><code>ironauth</code></a></td>'
+        "<td>Go authentication port written in Rust.</td>"
+        '<td><a href="https://github.com/Bindles/ironauth">GitHub</a> · <a href="/blog/go-auth-port">how and why</a></td></tr>'
+    )
+    body = f"""  <article class="post">
+    <p class="meta">Port map · {pc.DATE} · 69 crates · 30 Rails gems · 35 Python packages · 4 earlier crates</p>
+    <h1>Every port in one place.</h1>
+    <p class="sub">One map for the whole set. Each crate links to its source, its guide and the how-and-why post that explains its design and limits.</p>
+    <div class="callout">
+      <strong>Start with a guide.</strong> Every package has a standalone GitHub repository,
+      a README, MIT license, CI workflow, a full guide and a how-and-why post. The
+      <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map README</a>
+      mirrors this list, and the <a href="/docs/">guide index</a> and <a href="/blog/">blog index</a>
+      link every page.
+    </div>
+    <div class="cards">
+      <div class="card"><span class="kicker">Rails gems</span><strong>30 crates</strong><p>Original Ruby gem APIs, ported to small Rust crates.</p></div>
+      <div class="card"><span class="kicker">Python packages</span><strong>35 crates</strong><p>Python package behaviour, ported with Rust types and errors.</p></div>
+      <div class="card"><span class="kicker">Earlier ports</span><strong>4 crates + ironauth</strong><p>The first ports and the Go auth module, kept on the same map.</p></div>
+    </div>
+    <h2 id="rails-gems">Rails gems</h2>
+    <p>Thirty ports of Ruby and Rails gems. Each repository is standalone; the only cross-crate dependencies are <code>friendly-id</code> on <code>inflector</code>.</p>
+    {table(rails)}
+    <h2 id="python-packages">Python packages</h2>
+    <p>Thirty-five ports of Python packages. The only cross-crate dependency is <code>markdown</code> on <code>markupsafe</code>.</p>
+    {table(python)}
+    <h2 id="earlier-ports">Earlier ports</h2>
+    <div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>{earlier_html}</tbody></table></div>
+    <p class="back"><a href="/docs/">All guides</a> · <a href="/blog/">All posts</a> · <a href="/">Home</a></p>
+  </article>"""
+    return page_shell("Port map — every Rust port — Bindles Rust", "Map of all 69 Rust ports: 30 Rails gems, 35 Python packages, 4 earlier crates and the ironauth Go port, with links to code, guides and design posts.", body, active="map")
+
+
+def landing_page(crates: list[dict]) -> str:
+    rails = [c for c in crates if c["group"] == "rails"]
+    python = [c for c in crates if c["group"] == "python"]
+
+    def summary_table(items):
+        rows = []
+        for c in items:
+            rows.append(
+                "<tr>"
+                f'<td><a href="/docs/{c["name"]}"><code>{html.escape(c["name"])}</code></a></td>'
+                f'<td>{html.escape(c["description"])}</td>'
+                f'<td><a href="{pc.blog_url(c["name"])}">how and why</a> · '
+                f'<a href="{pc.repo_url(c["name"])}">GitHub</a></td>'
+                "</tr>"
+            )
+        return (
+            '<div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>'
+            + "".join(rows) + "</tbody></table></div>"
+        )
+
+    body = f"""  <section class="hero">
+    <div class="wrap">
+      <p class="kicker">69 Rust ports · 65 new crates · MIT</p>
+      <h1>Rails and Python shapes.<br><em>Rust guarantees.</em></h1>
+      <p class="lede">Small, focused Rust crates that keep the useful shape of Rails gems and Python packages: typed APIs, explicit errors, no runtime surprise, and a written record of every limit.</p>
+      <p>
+        <a class="btn" href="/map">Open the port map</a>
+        <a class="btn ghost" href="/docs/">Read the guides</a>
+        <a class="btn ghost" href="/blog/why-rust-ports">Why port these?</a>
+      </p>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <div class="callout">
+        <strong>All packages are uploaded and documented.</strong>
+        30 Rails gems and 35 Python packages now live in standalone GitHub repositories. Each has a README, MIT license, CI workflow, full docs guide, how-and-why post, source archive and map entry. The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
+      </div>
+      <div class="cards">
+        <a class="card" href="/map"><span class="kicker">Map</span><strong>69 crates · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
+        <a class="card" href="/docs/"><span class="kicker">Guides</span><strong>69 full guides</strong><p>Install, quick start, API, behaviour and limits.</p></a>
+        <a class="card" href="/blog/"><span class="kicker">Blog</span><strong>71 how-and-why posts</strong><p>The design of each port and the lines it does not cross.</p></a>
+        <a class="card" href="https://github.com/Bindles/bindles#rust-ports-rustports"><span class="kicker">Map README</span><strong>Bindles/bindles</strong><p>The single index of the whole #rustports set.</p></a>
+      </div>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <p class="kicker">New this week · Rails gems</p>
+      <h2>30 Rails gems, rebuilt small.</h2>
+      <p class="lede">Text, web, mail, time, money, formats and safety helpers, each in its own crate and repository.</p>
+      {summary_table(rails)}
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <p class="kicker">New this week · Python packages</p>
+      <h2>35 Python packages, rebuilt with Rust types.</h2>
+      <p class="lede">Parsing, security, text, dates, scheduling, HTTP and data helpers, each in its own crate and repository.</p>
+      {summary_table(python)}
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <p class="kicker">Earlier ports</p>
+      <h2>The first set is still here.</h2>
+      <div class="cards">
+        <a class="card" href="/active-job"><span class="kicker">active-job</span><strong>Jobs</strong><p>Sidekiq wire format, retries, dead set and dashboard.</p></a>
+        <a class="card" href="/toggles"><span class="kicker">toggles</span><strong>Flags</strong><p>Boolean, actor and percentage gates with pluggable stores.</p></a>
+        <a class="card" href="/inbound-email"><span class="kicker">inbound-email</span><strong>Email</strong><p>Webhook to mailbox, with MIME parsing and store.</p></a>
+        <a class="card" href="/fictory"><span class="kicker">fictory</span><strong>Factories</strong><p>Typed factories, fixtures and deterministic fake values.</p></a>
+        <a class="card" href="/blog/go-auth-port"><span class="kicker">ironauth</span><strong>Go auth</strong><p>Authentication shapes from Go, built with Iron.</p></a>
+        <a class="card" href="/blog/rust-ports-launch"><span class="kicker">Launch post</span><strong>The first finished set</strong><p>How the first four crates set the rhythm.</p></a>
+      </div>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <p class="kicker">What stays, what stops</p>
+      <h2>Useful shape. Honest edges.</h2>
+      <div class="cards">
+        <div class="card"><span class="kicker">Same shape</span><strong>Names that help</strong><p>Public types and methods follow the original package where it makes the port easier to learn.</p></div>
+        <div class="card"><span class="kicker">Rust first</span><strong>Types at the boundary</strong><p>Inputs are parsed into typed values, errors are values, and runtime services stay out of the core crate.</p></div>
+        <div class="card"><span class="kicker">Written limits</span><strong>No silent gaps</strong><p>Every guide and how-and-why post lists the parts that were left out and the places where behaviour differs.</p></div>
+        <div class="card"><span class="kicker">Small surface</span><strong>One package, one job</strong><p>Dependencies stay few. Optional framework glue sits behind a feature flag.</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <p class="kicker">Install</p>
+      <h2>Git dependencies today.</h2>
+      <p class="lede">Nothing is on crates.io yet. Use a git dependency directly from GitHub; each guide has the exact package line.</p>
+      <pre><code>[dependencies]
+slugify = {{ git = "https://github.com/Bindles/slugify" }}
+money = {{ git = "https://github.com/Bindles/money" }}
+markdown = {{ git = "https://github.com/Bindles/markdown" }}</code></pre>
+      <p>Pick any crate on the <a href="/map">port map</a>, or read the <a href="/blog/why-rust-ports">case for porting Rails gems and Python packages</a>.</p>
+    </div>
+  </section>"""
+    return page_shell("Bindles Rust — Rails and Python ports in Rust", "69 small Rust ports of Rails gems and Python packages: every crate has a standalone repository, README, CI, docs guide and how-and-why post.", body, active="home")
+
+
+def docs_index_page(crates: list[dict], old_docs: dict) -> str:
+    def section(items, title, slug):
+        rows = []
+        for c in items:
+            rows.append(
+                "<tr>"
+                f'<td><a href="/docs/{c["name"]}"><code>{html.escape(c["name"])}</code></a></td>'
+                f'<td>{html.escape(c["description"])}</td>'
+                f'<td><a href="/docs/{c["name"]}">Guide</a> · '
+                f'<a href="/blog/{c["name"]}-how-and-why">How and why</a> · '
+                f'<a href="{pc.repo_url(c["name"])}">GitHub</a></td>'
+                "</tr>"
+            )
+        return f"""    <h2 id="{slug}">{title}</h2>
+    <div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>"""
+
+    old_rows = []
+    for slug in OLD_DOCS:
+        meta = old_docs[slug]
+        old_rows.append(
+            f'<tr><td><a href="/docs/{slug}"><code>{slug}</code></a></td>'
+            f'<td>{html.escape(meta["desc"])}</td>'
+            f'<td><a href="/docs/{slug}">Guide</a> · <a href="/{slug}">Overview</a></td></tr>'
+        )
+    rails = [c for c in crates if c["group"] == "rails"]
+    python = [c for c in crates if c["group"] == "python"]
+    body = f"""  <article class="post">
+    <p class="meta">Docs · 69 guides · 65 new guides · {pc.DATE}</p>
+    <h1>Guides for every port.</h1>
+    <p class="sub">Install, quick start, API tables, behaviour, divergences and tests. Every guide is generated from the crate README, so the repo and the site say the same thing.</p>
+    <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/blog/">How-and-why posts</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+    <h2 id="rails-gems">Rails gems · 30</h2>
+{section(rails, "Rails gems", "rails-gems")}
+{section(python, "Python packages", "python-packages")}
+    <h2 id="earlier-guides">Earlier guides</h2>
+    <div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>{"".join(old_rows)}</tbody></table></div>
+    <p class="back"><a href="/">Home</a> · <a href="/blog/">All posts</a> · <a href="/map">Port map</a></p>
+  </article>"""
+    return page_shell("Docs — guides for all Rust ports — Bindles Rust", "Guides for 69 Rust ports: Rails gems and Python packages with install, quick start, API, behaviour, limits and tests.", body, active="docs")
+
+
+def blog_index_page(crates: list[dict], old_blog: dict) -> str:
+    old_items = []
+    for slug in OLD_BLOG:
+        meta = old_blog[slug]
+        date = meta["meta"].split("·")[0].strip() if meta["meta"] else "2026-12-11"
+        old_items.append(
+            f'<li><time datetime="{html.escape(date)}">{html.escape(date)}</time>'
+            f'<p><a class="title" href="/blog/{slug}">{html.escape(meta["h1"])}</a></p>'
+            f'<p>{html.escape(meta["desc"])}</p></li>'
+        )
+
+    def items_html(items):
+        out = []
+        for c in items:
+            out.append(
+                f'<li><time datetime="{pc.DATE}">{pc.DATE}</time>'
+                f'<p><a class="title" href="/blog/{c["name"]}-how-and-why">{html.escape(c["name"])}: how it works, and why</a></p>'
+                f'<p>{html.escape(c["description"])} '
+                f'<a href="/docs/{c["name"]}">Guide</a> · <a href="{pc.repo_url(c["name"])}">GitHub</a></p></li>'
+            )
+        return "".join(out)
+
+    rails = [c for c in crates if c["group"] == "rails"]
+    python = [c for c in crates if c["group"] == "python"]
+    body = f"""  <article class="post">
+    <p class="meta">Blog · 71 posts · 65 new how-and-why posts · {pc.DATE}</p>
+    <h1>How it works, and why.</h1>
+    <p class="sub">The design behind each port: the original package's shape, what the Rust crate keeps, where it stops, and how to use it.</p>
+    <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/docs/">All guides</a> · <a href="/blog/why-rust-ports">Why port these?</a></p>
+    <h2 id="earlier-posts">Earlier posts</h2>
+    <ul class="post-list">{"".join(old_items)}</ul>
+    <h2 id="rails-gems">Rails gems · 30 new posts</h2>
+    <ul class="post-list">{items_html(rails)}</ul>
+    <h2 id="python-packages">Python packages · 35 new posts</h2>
+    <ul class="post-list">{items_html(python)}</ul>
+    <p class="back"><a href="/">Home</a> · <a href="/docs/">All guides</a> · <a href="/map">Port map</a></p>
+  </article>"""
+    return page_shell("Blog — how it works, and why — Bindles Rust", "71 posts on the design of the Rust ports: 30 Rails gems, 35 Python packages and 6 earlier posts, with source, guides and limits.", body, active="blog")
+
+
+SITE_TEST_JS = """// Every page must exist, have a title, the shared stylesheet and a footer.
+import { expect, test } from "bun:test";
+import { readdir, readFile } from "node:fs/promises";
+import { extname, join, relative } from "node:path";
+
+const publicDir = new URL("../public/", import.meta.url).pathname;
+const rel = (path) => relative(publicDir, path).split("\\\\").join("/");
+
+async function walk(dir) {
+  const out = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...await walk(path));
+    else if (extname(entry.name) === ".html") out.push(path);
+  }
+  return out.sort();
+}
+
+const files = await walk(publicDir);
+const pages = files.map(rel);
+
+test("the site has every expected page", () => {
+  expect(pages.length).toBe(148);
+  expect(pages).toContain("map.html");
+  expect(pages).toContain("docs/index.html");
+  expect(pages).toContain("blog/index.html");
+});
+
+for (const page of pages) {
+  test(`${page} is a complete page`, async () => {
+    const html = await readFile(join(publicDir, page), "utf8");
+    expect(html).toContain("<title>");
+    expect(html).toContain('href="/style.css"');
+    expect(html).toContain('class="site-footer"');
+    expect(html).toContain('href="/docs/"');
+    expect(html).toContain('href="/map"');
+  });
+}
+
+test("guides keep their table of contents", async () => {
+  const guides = pages.filter((p) => p.startsWith("docs/") && p !== "docs/index.html");
+  expect(guides.length).toBe(69);
+  for (const page of guides) {
+    const html = await readFile(join(publicDir, page), "utf8");
+    expect(html).toContain("On this page:");
+  }
+});
+
+test("the map links every guide and index links every post", async () => {
+  const map = await readFile(join(publicDir, "map.html"), "utf8");
+  const docsIndex = await readFile(join(publicDir, "docs/index.html"), "utf8");
+  const blogIndex = await readFile(join(publicDir, "blog/index.html"), "utf8");
+  const guides = pages.filter((p) => p.startsWith("docs/") && p !== "docs/index.html").map((p) => p.slice(5, -5));
+  for (const slug of guides) {
+    expect(map).toContain(`/docs/${slug}`);
+    expect(docsIndex).toContain(`/docs/${slug}`);
+  }
+  const posts = pages.filter((p) => p.startsWith("blog/") && p !== "blog/index.html").map((p) => p.slice(5, -5));
+  expect(posts.length).toBe(71);
+  for (const slug of posts) expect(blogIndex).toContain(`/blog/${slug}`);
+});
+
+test("pages stay static and self-contained", async () => {
+  for (const page of pages) {
+    const html = await readFile(join(publicDir, page), "utf8");
+    expect(html).not.toContain("<script");
+    expect(html).not.toMatch(/<(?:link|img|script)[^>]+(?:href|src)="http:/);
+  }
+});
+"""
+
+
+def site_readme() -> str:
+    return f"""# Bindles Rust ports — website
+
+[![CI](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml)
+
+The public site for 69 Rust ports: 30 Rails gems, 35 Python packages, four
+earlier crates (`active-job`, `toggles`, `inbound-email`, `fictory`) and one
+Go authentication port (`ironauth`). Static HTML and CSS only. No build step,
+no JavaScript, no tracking, no external assets, no client-side routing.
+
+Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
+
+## Live site
+
+<https://bindles-rust-ports-7k5h3q.freebuff.site>
+
+The earlier copies, <https://rust-ports-bnb0zs.freebuff.site> and
+<https://bindles-rust-ports-qr8ppo.freebuff.site>, remain online with the
+older pages. The current site includes all earlier pages plus the new map,
+65 guides, 65 how-and-why posts and source archives.
+
+## Pages
+
+| Path | Page |
+|---|---|
+| `/` | Landing page: the full set, count cards, all 65 new crates, earlier ports, choices, install. |
+| `/map` | Port map: 69 crates and ironauth with links to source, guide and post. |
+| `/docs/` | Guide index: 69 guides, grouped by Rails, Python and earlier ports. |
+| `/docs/<crate>` | Full guide generated from the crate README: install to tests. 65 new pages. |
+| `/docs/active-job`, `/docs/toggles`, `/docs/inbound-email`, `/docs/fictory` | Earlier full guides. |
+| `/blog/` | Post index: 71 posts. |
+| `/blog/<crate>-how-and-why` | How-and-why post for each new crate. 65 new pages. |
+| `/blog/rust-ports-launch` and the other five earlier posts | Earlier writing, kept as written. |
+| `/active-job`, `/toggles`, `/inbound-email`, `/fictory` | Earlier product pages. |
+| `/packages/<repo>.tar.gz.base64.txt` | Base64 source archive for each of the 65 standalone crate repositories (used by GitHub sync workflows). |
+| `/packages/site-repo.tar.gz.base64.txt` | Archive used to sync this repository after publication. |
+| `/packages/bindles-repo.tar.gz.base64.txt` | Archive used to sync the map README, release checklist and scorecard. |
+
+148 HTML pages. Every page links to the docs index, the map and the footer.
+Every guide has an “On this page” table of contents. Every page is static and
+self-contained.
+
+## Run it
+
+There is no dev server and no build. Open a file, or serve the folder:
+
+```sh
+cd public
+python -m http.server 8000
+```
+
+Then open <http://127.0.0.1:8000>. Absolute paths (`/style.css`) need a server;
+a direct `file://` open will miss the stylesheet.
+
+## Checks
+
+```sh
+bun test
+bun check-links.mjs
+```
+
+`bun test` walks every HTML page and checks each one for:
+
+- a `<title>`;
+- the shared `/style.css`;
+- a `site-footer`;
+- a `/docs/` link and a `/map` link;
+- no `<script>` tag and no external stylesheet or image;
+- guides include an “On this page” table of contents (69 guides);
+- the map and docs index link every guide, and the blog index links every post;
+- the site has all 148 expected pages.
+
+`check-links.mjs` walks `public/`, reads every `href` and `src`, and fails on a
+missing internal page, anchor target or asset. External links are not fetched.
+CI runs both on every push to `main` and on every pull request.
+
+## Deploy
+
+The site is hosted on Freebuff Sites. Site name `bindles-rust-ports`, site ID
+`{SITE_ID}`. `deploy.json` names the entrypoint and the asset directory:
+
+```json
+{{
+  "entrypoint": "worker.js",
+  "compatibilityDate": "2026-12-11",
+  "modules": [{{ "name": "worker.js", "type": "esm", "path": "./worker.js" }}],
+  "assetsDirectory": "./public"
+}}
+```
+
+`worker.js` falls back to `index.html` for a page that is not in `public/`.
+
+After a change:
+
+1. Run `bun test` and `bun check-links.mjs`.
+2. Commit and push `main`.
+3. Deploy the same commit to production.
+4. Open the changed page on the live URL and check it at 1280 px and 390 px.
+
+## Structure
+
+```text
+public/
+  index.html              landing
+  map.html                full map
+  active-job.html         earlier product pages
+  toggles.html
+  inbound-email.html
+  fictory.html
+  style.css               one stylesheet, all pages
+  favicon.svg
+  packages/               base64 source archives (.tar.gz.base64.txt)
+  blog/
+    index.html
+    *.html                one file per post
+  docs/
+    index.html
+    *.html                one file per guide
+tests/site.test.mjs
+check-links.mjs
+deploy.json
+worker.js
+.github/workflows/ci.yml
+```
+
+## Editing rules
+
+- **One change, one page.** Do not reformat another page in the same commit.
+- **Match the head.** Copy the `<head>` from a sibling page, then change the
+  title and description.
+- **Escape code.** `<` is `&lt;`, `>` is `&gt;`, `&` is `&amp;`.
+- **No external requests.** No CDN font, no analytics, no image host. A page
+  must work offline after the first load.
+- **No JavaScript.** If an interaction needs JS, it does not belong here yet.
+- **Keep the footer.** It carries the license and the docs link.
+- **Update the lists.** A new page needs a link from `/map`, the section index
+  (`/blog/` or `/docs/`) and the page tests.
+
+## Limits
+
+- Hand-written HTML. A shared header change touches every page.
+- No RSS feed and no sitemap.
+- No search, comments or translated pages.
+- The site describes the crates; it does not serve their APIs.
+- Nothing is published on crates.io yet; the text archives under `/packages/`
+  are base64-encoded tarballs of the exact standalone repository trees.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The content is © 2026 Bindles.
+"""
+
+
+def build_site(crates: list[dict], archives: list[Path]) -> Path:
+    site_repo = OUT / "site-repo"
+    reset_dir(site_repo)
+    shutil.copytree(REF_SITE, site_repo, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
+    public = site_repo / "public"
+    old_docs = {slug: old_page_meta(public / "docs" / f"{slug}.html") for slug in OLD_DOCS}
+    old_blog = {slug: old_page_meta(public / "blog" / f"{slug}.html") for slug in OLD_BLOG}
+
+    packages = public / "packages"
+    packages.mkdir(exist_ok=True)
+    for archive in archives:
+        write_text(packages / f"{archive.name}.base64.txt", base64.b64encode(archive.read_bytes()).decode("ascii") + "\n")
+
+    for crate in crates:
+        write_text(public / "docs" / f"{crate['name']}.html", doc_page(crate))
+        write_text(public / "blog" / f"{crate['name']}-how-and-why.html", blog_page(crate))
+    write_text(public / "map.html", map_page(crates))
+    write_text(public / "index.html", landing_page(crates))
+    write_text(public / "docs" / "index.html", docs_index_page(crates, old_docs))
+    write_text(public / "blog" / "index.html", blog_index_page(crates, old_blog))
+
+    # Keep every earlier hand-written page, with the map link added to its nav.
+    overwritten = {
+        "index.html", "map.html", "docs/index.html", "blog/index.html",
+        *{"docs/" + c["name"] + ".html" for c in crates},
+        *{"blog/" + c["name"] + "-how-and-why.html" for c in crates},
+    }
+    for path in public.rglob("*.html"):
+        rel = path.relative_to(public).as_posix()
+        if rel in overwritten:
+            continue
+        text = path.read_text()
+        if '<a href="/map">' not in text:
+            text = text.replace('<a href="/blog/">', '<a href="/map">Map</a>\n      <a href="/blog/">', 1)
+            path.write_text(text)
+
+    write_text(site_repo / "tests/site.test.mjs", SITE_TEST_JS)
+    check_links = (REF_SITE / "check-links.mjs").read_text()
+    old_refs = 'const refs = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);'
+    new_refs = 'const refs = [...html.matchAll(/<[a-zA-Z][^>]*?\\s(?:href|src)="([^"]+)"/g)].map((m) => m[1]);'
+    if old_refs not in check_links:
+        raise ValueError("check-links refs pattern changed")
+    write_text(site_repo / "check-links.mjs", check_links.replace(old_refs, new_refs, 1))
+    write_text(site_repo / "README.md", site_readme())
+    # Source archive list is ready; the map/site repo sync tarballs are added by build_all.
+    return site_repo
+
+
+# ------------------------------- bindles map -------------------------------
+
+def build_bindles(crates: list[dict]) -> Path:
+    bindles = OUT / "bindles-repo"
+    reset_dir(bindles)
+    shutil.copytree(REF_BINDLES, bindles, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
+    readme_path = bindles / "README.md"
+    readme = readme_path.read_text()
+    rails = [c for c in crates if c["group"] == "rails"]
+    python = [c for c in crates if c["group"] == "python"]
+
+    def rows(items):
+        out = []
+        for c in items:
+            name = c["name"]
+            out.append(
+                f"| [{name}]({pc.repo_url(name)}) | 0.1.0 | {c['description']} | "
+                f"[README]({pc.repo_url(name)}#readme) · [docs]({pc.docs_url(name)}) · "
+                f"[how and why]({pc.blog_url(name)}) |"
+            )
+        return "\n".join(out)
+
+    earlier_table = "\n".join([
+        "| [active-job](https://github.com/Bindles/active-job) | 0.1.0 | ActiveJob-shaped jobs on Sidekiq's Redis wire format: retries, a dead set and a dashboard. | [README](https://github.com/Bindles/active-job#readme) · [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/active-job) · [overview](https://bindles-rust-ports-7k5h3q.freebuff.site/active-job) |",
+        "| [toggles](https://github.com/Bindles/toggles) | 0.2.0 | Flipper-shaped flags: boolean, actor and percentage gates; memory, file, SQLite and Postgres. | [README](https://github.com/Bindles/toggles#readme) · [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/toggles) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/flags-without-a-service) |",
+        "| [inbound-email](https://github.com/Bindles/inbound-email) | 0.1.0 | Action Mailbox-shaped inbound mail: Postmark and Mailgun webhooks, MIME parsing, address routes and storage. | [README](https://github.com/Bindles/inbound-email#readme) · [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inbound-email) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/webhook-to-inbox) |",
+        "| [fictory](https://github.com/Bindles/fictory) | 0.1.0 | FactoryBot, fixtures and faker for Rust: typed factories with overrides, TOML fixtures with named rows and references, and deterministic fake values. | [README](https://github.com/Bindles/fictory#readme) · [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fictory) · [overview](https://bindles-rust-ports-7k5h3q.freebuff.site/fictory) |",
+        f"| [rust-ports](https://github.com/Bindles/rust-ports) | — | The site: landing page, port map, 69 guides, 71 posts, tests and CI. | [live site]({PROD_URL}) · [map]({PROD_URL}/map) · [docs]({PROD_URL}/docs/) |",
+    ])
+
+    new_section = f"""## Rust ports (#rustports)
+
+Tag: `#rustports`. This section belongs to the map (`bindles#map`). Rails and
+Python shapes, rebuilt as small Rust crates: one package per repository, with a
+README, MIT license, tests, CI, a full docs guide, a how-and-why post and a
+map entry.
+
+Site: <{PROD_URL}> · [port map]({PROD_URL}/map) · [docs]({PROD_URL}/docs/) ·
+[blog]({PROD_URL}/blog/) · [Bindles map]({PROD_URL}/map).
+
+### Earlier ports
+
+| Project | Version | What it is | Links |
+|---|---|---|---|
+{earlier_table}
+
+Blog posts: [the first finished set]({PROD_URL}/blog/rust-ports-launch),
+[why port Rails gems]({PROD_URL}/blog/why-rust-ports),
+[Sidekiq's wire format]({PROD_URL}/blog/sidekiq-wire-format),
+[toggles]({PROD_URL}/blog/flags-without-a-service),
+[inbound-email]({PROD_URL}/blog/webhook-to-inbox),
+[the Go auth port]({PROD_URL}/blog/go-auth-port), plus the 65 new
+how-and-why posts listed below.
+
+### Rails gems — 30 new ports
+
+| Project | Version | What it is | Links |
+|---|---|---|---|
+{rows(rails)}
+
+### Python packages — 35 new ports
+
+| Project | Version | What it is | Links |
+|---|---|---|---|
+{rows(python)}
+
+All 70 repositories carry the `rustports` topic: the 65 new crates, the four
+earlier crate repositories and `rust-ports`. Each has tests and CI in its own
+repository, and each README, guide and post links back to this section.
+
+**Not on crates.io yet.** The install docs use git dependencies. The metadata
+is ready, and the publish steps are in the [release checklist](RELEASE.md):
+name checks, one dry run per crate, publish order, the version-dependency
+switch and the map and site updates.
+
+"""
+    pattern = re.compile(r"## Rust ports \(#rustports\)\n.*?(?=^## Websites and writing)", re.S | re.M)
+    if not pattern.search(readme):
+        raise ValueError("bindles README: Rust ports section not found")
+    readme = pattern.sub(lambda _m: new_section, readme, count=1)
+    readme_path.write_text(readme)
+
+    # Release checklist: append the new standalone crate table.
+    release_path = bindles / "RELEASE.md"
+    release = release_path.read_text()
+    if "## New standalone crates (65)" not in release:
+        new_rows = []
+        for c in rails + python:
+            name = c["name"]
+            order = 2 if name in {"friendly-id", "markdown"} else 1
+            note = "Independent. No path dependencies." if name not in {"friendly-id", "markdown"} else (
+                "Publish `inflector` first; git dependency becomes a version pin."
+                if name == "friendly-id"
+                else "Publish `markupsafe` first; git dependency becomes a version pin."
+            )
+            new_rows.append(
+                f"| {order} | `{name}` | [{pc.repo_url(name)}]({pc.repo_url(name)}) | 0.1.0 | {note} |"
+            )
+        section = f"""## New standalone crates (65)
+
+The 30 Rails gems and 35 Python packages from the December 2026 publication
+pass are each a single-crate repository. All are 0.1.0, none has
+`publish = false`, and each README and guide installs from git until a crates.io
+release. Publish `inflector` before `friendly-id`, and `markupsafe` before
+`markdown`; replace the git dependency with a version dependency at that point.
+The source archives on <{PROD_URL}/packages/> match the repository contents.
+
+| Order | Crate | Repository | Version now | Notes |
+|---|---|---|---|---|
+""" + "\n".join(new_rows) + """
+
+Each crate passes locally with `cargo fmt --all -- --check`,
+`cargo clippy --all-targets --all-features -- -D warnings`,
+`cargo test --all-features` and `cargo doc --no-deps --all-features`. The
+repositories include `.github/workflows/ci.yml` for the same steps.
+
+"""
+        marker = "## Before the first release (once)"
+        if marker in release:
+            release = release.replace(marker, section + marker, 1)
+        else:
+            release = release.rstrip() + "\n\n" + section
+        release_path.write_text(release)
+
+    # Quality scorecard: record this pass.
+    quality_path = bindles / "QUALITY.md"
+    quality = quality_path.read_text()
+    note = """- **Publication pass (16 December 2026)**: 65 new single-crate repositories
+  (30 Rails gems, 35 Python packages) published with README, LICENSE,
+  description, topics, CI, guide, how-and-why post and source archive. The
+  `rust-ports` site now has 148 pages including `/map`, and the README map has
+  a row for every crate plus the site. Name overlaps with unrelated newer repos
+  use `wisper-rs`, `interactor-rs` and `dotenv-rs`.
+"""
+    if "**Publication pass (16 December 2026)**" not in quality:
+        marker = "## The five biggest gaps, in order"
+        if marker in quality:
+            quality = quality.replace(marker, note + "\n" + marker, 1)
+        else:
+            quality = quality.rstrip() + "\n\n" + note
+        quality_path.write_text(quality)
+    return bindles
+
+
+# ------------------------------- deployment ---------------------------------
+
+def build_deploy(site_repo: Path, bindles: Path):
+    deploy = OUT / "deploy"
+    reset_dir(deploy)
+    # Bindles tarball first so the site repo archive can include it.
+    bindles_archive = OUT / "bindles-repo.tar.gz"
+    tmp_bindles = OUT / "bindles-tar"
+    reset_dir(tmp_bindles)
+    for name in ("README.md", "RELEASE.md", "QUALITY.md"):
+        shutil.copy2(bindles / name, tmp_bindles / name)
+    make_tarball(tmp_bindles, bindles_archive)
+    write_text(
+        site_repo / "public/packages/bindles-repo.tar.gz.base64.txt",
+        base64.b64encode(bindles_archive.read_bytes()).decode("ascii") + "\n",
+    )
+
+    # Site repo archive (no self archive; keeps crate + bindles archives as text).
+    site_archive = OUT / "site-repo.tar.gz"
+    make_tarball(site_repo, site_archive, exclude={"public/packages/site-repo.tar.gz.base64.txt"})
+
+    # Deploy assets = site repo public + the self archive for the repo sync workflow.
+    shutil.copytree(site_repo / "public", deploy / "public")
+    write_text(
+        deploy / "public/packages/site-repo.tar.gz.base64.txt",
+        base64.b64encode(site_archive.read_bytes()).decode("ascii") + "\n",
+    )
+    for name in ("deploy.json", "worker.js"):
+        shutil.copy2(site_repo / name, deploy / name)
+    # Ensure the deploy manifest points at the copied public folder.
+    manifest = json.loads((deploy / "deploy.json").read_text())
+    manifest["assetsDirectory"] = "./public"
+    write_text(deploy / "deploy.json", json.dumps(manifest, indent=2) + "\n")
+    return deploy
+
+
+def build_publication_manifest(crates: list[dict], manifest: list[dict]):
+    data = {
+        "site_id": SITE_ID,
+        "site_name": "bindles-rust-ports",
+        "production_url": PROD_URL,
+        "preview_url": PREVIEW_URL,
+        "site_repo_archive": f"{PROD_URL}/packages/site-repo.tar.gz.base64.txt",
+        "bindles_repo_archive": f"{PROD_URL}/packages/bindles-repo.tar.gz.base64.txt",
+        "crates": [
+            {
+                "name": c["name"],
+                "group": c["group"],
+                "repo": c["repo"],
+                "repo_url": pc.repo_url(c["name"]),
+                "docs_url": pc.docs_url(c["name"]),
+                "blog_url": pc.blog_url(c["name"]),
+                "archive_url": pc.archive_url(c["name"]),
+                "description": c["description"],
+            }
+            for c in crates
+        ],
+        "repos": manifest,
+    }
+    write_text(OUT / "publication-manifest.json", json.dumps(data, indent=2) + "\n")
+
+
+def main():
+    reset_dir(OUT)
+    crates = pc.load_crates()
+    manifest = build_repos(crates)
+    build_verify_workspace(crates)
+    archives = [OUT / "archives" / f"{c['repo']}.tar.gz" for c in crates]
+    site_repo = build_site(crates, archives)
+    bindles = build_bindles(crates)
+    deploy = build_deploy(site_repo, bindles)
+    build_publication_manifest(crates, manifest)
+    print(f"crates: {len(crates)}")
+    print(f"repos: {len(manifest)}")
+    print(f"site-repo: {site_repo}")
+    print(f"deploy: {deploy}")
+    print(f"archives: {len(archives)} + site/bindles archives")
+
+
+if __name__ == "__main__":
+    main()

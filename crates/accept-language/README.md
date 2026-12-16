@@ -9,6 +9,9 @@ gem.
 Part of the rails-ports workspace (0.1.0). Framework-agnostic, zero
 dependencies, no `unsafe`.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 Workspace path dependency (zero dependencies):
@@ -76,3 +79,8 @@ cargo test -p accept-language --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/accept-language
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/accept-language
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/accept-language-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

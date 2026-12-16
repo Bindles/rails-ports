@@ -5,6 +5,9 @@ opt-in GFM pipe tables. Built on the workspace `markupsafe` crate.
 
 **Ports:** Python-Markdown (PyPI: `Markdown`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -175,3 +178,8 @@ cases.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/markdown
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/markdown
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/markdown-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

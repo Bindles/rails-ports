@@ -39,6 +39,9 @@ assert!(suffix.is_public_suffix());
 assert_eq!(public_suffix::public_suffix_of("a.b.unknown").unwrap(), "unknown");
 ```
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -120,3 +123,8 @@ cargo test -p public-suffix --all-features --locked --offline
 ## License
 
 MIT (crate code). The vendored Public Suffix List data is MPL 2.0.
+
+[port-repo]: https://github.com/Bindles/public-suffix
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/public-suffix
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/public-suffix-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

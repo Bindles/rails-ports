@@ -5,6 +5,9 @@ deterministic paths, typed change kinds and in-order patching.
 
 **Ports:** deepdiff (PyPI: `deepdiff`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -151,3 +154,8 @@ keys.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/deepdiff
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/deepdiff
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/deepdiff-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -5,6 +5,9 @@ shaped like the Python `isodate` package.
 
 **Ports:** isodate (PyPI: `isodate`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -182,3 +185,8 @@ plus the crate-level doctests.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/isodate
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/isodate
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/isodate-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

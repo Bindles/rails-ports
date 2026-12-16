@@ -11,6 +11,9 @@ holidays, then ask for working time and move through it.
 Part of the rails-ports workspace (0.1.0). Not published yet; use it as a path
 dependency.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -97,3 +100,8 @@ cargo test -p working-hours --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/working-hours
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/working-hours
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/working-hours-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

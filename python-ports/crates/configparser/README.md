@@ -5,6 +5,9 @@ and typed getters, shaped like Python's standard-library `configparser`.
 
 **Ports:** configparser (Python standard library)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -155,3 +158,8 @@ methods, exact `write_string` output and round trips.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/configparser
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/configparser
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/configparser-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

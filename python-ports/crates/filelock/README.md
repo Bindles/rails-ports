@@ -5,6 +5,9 @@ Cross-process file locking with timeout and polling, shaped like the Python
 
 **Ports:** filelock (PyPI: `filelock`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -145,3 +148,8 @@ existing file content.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/filelock
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/filelock
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/filelock-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

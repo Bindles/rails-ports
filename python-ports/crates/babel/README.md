@@ -5,6 +5,9 @@ the core of Python's `babel` package.
 
 **Ports:** Babel (PyPI: `Babel`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -150,3 +153,8 @@ pattern errors.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/babel
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/babel
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/babel-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

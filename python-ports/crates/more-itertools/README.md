@@ -4,6 +4,9 @@ Slice-based iteration helpers shaped like Python's `more-itertools`.
 
 **Ports:** more-itertools (PyPI: `more-itertools`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -114,3 +117,8 @@ integer element types, plus crate doctests.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/more-itertools
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/more-itertools
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/more-itertools-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -5,6 +5,9 @@ with an injectable sleeper so tests stay fast and deterministic.
 
 **Ports:** tenacity (PyPI: `tenacity`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -133,3 +136,8 @@ and the real-sleep `retry` wrapper with short waits.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/tenacity
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/tenacity
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tenacity-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

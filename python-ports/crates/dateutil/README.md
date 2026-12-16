@@ -5,6 +5,9 @@ shaped like the core of Python's `python-dateutil`.
 
 **Ports:** python-dateutil (PyPI: `python-dateutil`)
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 This crate is part of the local `python-ports` workspace and is not published
@@ -258,3 +261,8 @@ parse/serialize round trips, malformed rules and bounded searches.
 ## License
 
 MIT. See the workspace [LICENSE](../../LICENSE).
+
+[port-repo]: https://github.com/Bindles/dateutil
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dateutil
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dateutil-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

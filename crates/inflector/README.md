@@ -8,6 +8,9 @@ Rails).
 
 Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -115,3 +118,8 @@ inflector test cases) plus 16 doctests.
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/inflector
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inflector
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/inflector-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

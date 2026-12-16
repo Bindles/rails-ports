@@ -11,6 +11,9 @@ view, views, associations, roots, render-many).
 Part of the rails-ports workspace (0.1.0, path dependency only). Independent
 port; not affiliated with the blueprinter gem.
 
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
+
 ## Install
 
 ```toml
@@ -136,3 +139,8 @@ cargo test -p blueprinter --all-features --locked --offline
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/blueprinter
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/blueprinter
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/blueprinter-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports
