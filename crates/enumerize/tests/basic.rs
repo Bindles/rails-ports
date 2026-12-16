@@ -25,7 +25,7 @@ fn validates_values_and_matches_predicates() {
     let status = status();
     assert!(status.valid_value("active"));
     assert!(status.valid_value("2"));
-    assert!(!status.valid_value("active ".trim()));
+    assert!(!status.valid_value("active "));
     assert!(!status.valid_value("3"));
     assert!(status.predicate("active", "active"));
     assert!(!status.predicate("active", "archived"));
