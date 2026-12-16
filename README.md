@@ -7,24 +7,29 @@ optional `axum` feature where a web integration makes sense.
 Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) alongside
 `active-job`, `toggles`, `inbound-email`, `fictory` and `iron`.
 
-**Status:** 0.1.0 delivered — all 25 cards (24 across 4 parallel waves plus
-the integration card) are done: 30 crates, 779 passing tests (1 ignored), an
-Axum example app, and a backlog of 70+ more gems for the next boards. See
+**Status:** 0.1.0 delivered — the original 25 cards (30 crates) and the top 20
+Rails gems wave are done: 50 crates in this workspace, an Axum example app, and
+a backlog of more gems for the next boards. Workspace CI runs fmt, clippy
+(`-D warnings`) and `cargo test --workspace --all-features --locked`. See
 [`TASKS.md`](TASKS.md) for the board, estimates, wave plan, delivery log and
-backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for every crate's public
-API contract.
+backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for the original 30
+crates' public API contracts.
 
-**Published:** all 30 crates are uploaded as standalone GitHub repositories
-with READMEs, MIT licenses, CI workflows, source archives, guides and
-how-and-why posts. See the [port map][site-map], [docs][site-docs],
-[blog][site-blog] and [`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every
-repository and link.
+**Published:** the 30 earlier crates are uploaded as standalone GitHub
+repositories with READMEs, MIT licenses, CI workflows, source archives, guides
+and how-and-why posts. The 20 new top-20 Rails gem crates live in this workspace
+under `crates/<name>` with READMEs, tests, source archives, guides,
+how-and-why posts and entries in the port map and the Bindles map. See the
+[port map][site-map], [docs][site-docs], [blog][site-blog],
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
+[`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)
+for every crate and link.
 
 ## Install
 
-No crate is on crates.io yet. Inside this workspace use path dependencies;
-each crate's standalone GitHub repository installs from git. Each crate
-README has its own install line and Online links. Example:
+No crate is on crates.io yet. Inside this workspace use path dependencies; each
+of the 30 earlier crates also installs from its standalone GitHub repository.
+Each crate README has its own install line and Online links. Example:
 
 ```toml
 [dependencies]
@@ -35,8 +40,7 @@ pagy = { path = "crates/pagy", features = ["axum"] }
 The workspace uses Rust 1.85 or newer, edition 2021. Tests and checks run
 offline against the committed `Cargo.lock`.
 
-## Crates on this board (30)
-
+## Crates on this board (50)
 | Area | Crate | Ports | Axum feature |
 |---|---|---|---|
 | Text | [`inflector`](crates/inflector/README.md) | ActiveSupport::Inflector | — |
@@ -46,6 +50,8 @@ offline against the committed `Cargo.lock`.
 | Security | [`rotp`](crates/rotp/README.md) | rotp | — |
 | Security | [`lockbox`](crates/lockbox/README.md) | lockbox | — |
 | Security | [`secure-headers`](crates/secure-headers/README.md) | secure_headers | middleware |
+| Security | [`omniauth`](crates/omniauth/README.md) | omniauth | — |
+| Security | [`doorkeeper`](crates/doorkeeper/README.md) | doorkeeper | — |
 | Data | [`hashid`](crates/hashid/README.md) | hashids / hashid-rails | — |
 | Data | [`money`](crates/money/README.md) | money + monetize | — |
 | Data | [`blueprinter`](crates/blueprinter/README.md) | blueprinter | — |
@@ -53,6 +59,15 @@ offline against the committed `Cargo.lock`.
 | Data | [`cancan`](crates/cancan/README.md) | cancancan | — |
 | Data | [`friendly-id`](crates/friendly-id/README.md) | friendly_id | — |
 | Data | [`mail`](crates/mail/README.md) | mail (core) | — |
+| Data | [`public-activity`](crates/public-activity/README.md) | public_activity | — |
+| Data | [`enumerize`](crates/enumerize/README.md) | enumerize | — |
+| Data | [`strong-migrations`](crates/strong-migrations/README.md) | strong_migrations | — |
+| Data | [`counter-cache`](crates/counter-cache/README.md) | counter_culture | — |
+| Data | [`dry-types`](crates/dry-types/README.md) | dry-types | — |
+| Data | [`mobility`](crates/mobility/README.md) | mobility | — |
+| Data | [`dry-monads`](crates/dry-monads/README.md) | dry-monads | — |
+| Data | [`vcr`](crates/vcr/README.md) | vcr | — |
+| Formats | [`jbuilder`](crates/jbuilder/README.md) | jbuilder | — |
 | Formats | [`fastimage`](crates/fastimage/README.md) | fastimage | — |
 | Formats | [`marcel`](crates/marcel/README.md) | marcel | — |
 | Formats | [`icalendar`](crates/icalendar/README.md) | icalendar | — |
@@ -69,9 +84,17 @@ offline against the committed `Cargo.lock`.
 | Web | [`pagy`](crates/pagy/README.md) | pagy | extractor |
 | Web | [`turbo-rails`](crates/turbo-rails/README.md) | turbo-rails | responses |
 | Web | [`request-store`](crates/request-store/README.md) | request_store | middleware |
+| Web | [`httparty`](crates/httparty/README.md) | httparty | — |
+| Web | [`carrierwave`](crates/carrierwave/README.md) | carrierwave | — |
+| Web | [`view-component`](crates/view-component/README.md) | view_component | — |
+| Web | [`rack-cors`](crates/rack-cors/README.md) | rack-cors | — |
+| Web | [`impressionist`](crates/impressionist/README.md) | impressionist | — |
+| Web | [`useragent`](crates/useragent/README.md) | useragent | — |
+| Web | [`noticed`](crates/noticed/README.md) | noticed | — |
+| Web | [`lograge`](crates/lograge/README.md) | lograge | — |
+| Web | [`meta-tags`](crates/meta-tags/README.md) | meta-tags | — |
 
 ## Example app
-
 [`examples/axum-gemstack`](examples/axum-gemstack/README.md) composes 13 of the
 crates in one Axum router: security headers and request-store middleware,
 CanCan-style authorization, Ransack `q[...]` filtering and sorting, Pagy
@@ -100,8 +123,9 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 ```text
 crates/<crate>/          one port per crate: src/, tests/, README.md, Cargo.toml
 examples/axum-gemstack/  Axum integration example (README.md, src/, tests/)
-docs/CONTRACTS.md        public API contract of every crate on the board
-TASKS.md                 the board (25 cards: 24 wave cards + integration) and backlog
+docs/CONTRACTS.md        public API contract of the original 30 crates
+docs/PUBLICATION.md      publication map and site links
+TASKS.md                 the board (25 cards plus the top 20 wave) and backlog
 AGENTS.md                card rules for agents
 ```
 
