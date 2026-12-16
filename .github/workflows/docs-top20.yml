@@ -1,0 +1,22 @@
+name: Docs top 20
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Update docs
+        run: python3 .github/top20_docs.py
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name "Bindles"
+          git config user.email "bindlez@gmail.com"
+          git add TASKS.md docs/PUBLICATION.md
+          if git diff --cached --quiet; then echo "No docs changes"; exit 0; fi
+          git commit -m "docs: log top 20 wave in TASKS and PUBLICATION"
+          git pull --rebase origin main
+          git push
