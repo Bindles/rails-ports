@@ -159,7 +159,7 @@ impl Registry {
         }
         self.strategies
             .entry(name.clone())
-            .or_insert_with(|| Strategy::new(name));
+            .or_insert_with(|| Strategy::new(name.clone()));
         self.providers.insert(name, provider);
         Ok(())
     }
