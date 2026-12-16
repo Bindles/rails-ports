@@ -1,0 +1,10 @@
+[package]
+name = "useragent"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "User-agent parsing shaped like the useragent gem: browser, version, OS, device and bot detection."
+readme = "README.md"
+keywords = ["rails", "useragent", "parser", "rustports"]

@@ -1,0 +1,10 @@
+[package]
+name = "impressionist"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Impression tracking shaped like the impressionist gem: records, unique views, per-user counts, has_seen and resets."
+readme = "README.md"
+keywords = ["rails", "impressionist", "analytics", "rustports"]

@@ -1,0 +1,10 @@
+[package]
+name = "rack-cors"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "CORS policy core shaped like the rack-cors gem: origins, paths, methods, headers, credentials, max age and preflight."
+readme = "README.md"
+keywords = ["rails", "rack-cors", "cors", "rustports"]
