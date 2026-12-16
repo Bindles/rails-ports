@@ -1,0 +1,33 @@
+name: Fix remaining failures
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Patch sources
+        run: python3 .github/fix_remaining.py
+      - name: Format
+        run: cargo fmt --all
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name "Bindles"
+          git config user.email "bindlez@gmail.com"
+          git add crates/vcr/src/lib.rs crates/omniauth/src/lib.rs crates/public-activity/src/lib.rs
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "fix: align vcr record mode, vcr header matching and two doctests"
+          git pull --rebase origin main
+          git push
+      - name: Focused tests
+        run: |
+          set +e
+          CARGO_TERM_COLOR=never cargo test -p vcr -p omniauth -p public-activity --all-features --locked > focused.log 2>&1
+          status=$?
+          tail -n 40 focused.log
+          exit $status
