@@ -8,7 +8,7 @@ closures with no derive macro.
 **Ports:** [blueprinter](https://github.com/procore-oss/blueprinter) (base
 view, views, associations, roots, render-many).
 
-Part of the rails-ports workspace (0.1.0, path dependency only). Independent
+Part of the rails-ports workspace (0.1.0). Independent
 port; not affiliated with the blueprinter gem.
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·

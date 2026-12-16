@@ -7,7 +7,7 @@ Ruby's [fugit](https://github.com/floraison/fugit) gem.
 subset of `EtOrbi` natural-language phrases).
 
 Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) and the
-`rails-ports` workspace (0.1.0, path dependency only).
+`rails-ports` workspace (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

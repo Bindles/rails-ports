@@ -6,7 +6,7 @@ Reversible, obfuscated ids from integers — the Hashids algorithm in Rust.
 [`hashid-rails`](https://rubygems.org/gems/hashid-rails) (the Hashids
 algorithm, <https://hashids.org>).
 
-Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
+Part of [`rails-ports`](../../README.md) (0.1.0).
 
 The output matches the reference implementations (hashids.js v2.3.0 and the
 other official ports) for the same salt, minimum length and alphabet, so hashes

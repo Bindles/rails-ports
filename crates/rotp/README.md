@@ -6,7 +6,7 @@ codes, drift windows and `otpauth://` provisioning URIs.
 
 **Ports:** `rotp` (HOTP, TOTP, Base32, provisioning URI).
 
-Part of `rails-ports` (0.1.0, path dependency only). No I/O and no clock
+Part of `rails-ports` (0.1.0). No I/O and no clock
 dependency: the caller passes Unix time, so codes are deterministic in tests
 and services.
 

@@ -5,7 +5,7 @@ Request-scoped key-value storage for Rust, built on Tokio task-locals.
 **Ports:** the [`request_store`](https://github.com/steveklabnik/request_store)
 gem.
 
-Part of the `rails-ports` workspace (0.1.0, path dependency only). The gem
+Part of the `rails-ports` workspace (0.1.0). The gem
 gives a Rails request a place to keep values such as the current user or a
 request id without threading a bag through every method. This crate gives a
 Rust future the same thing with `scope`.

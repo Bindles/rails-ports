@@ -6,7 +6,7 @@ like the Ruby [`lockbox`](https://github.com/ankane/lockbox) gem.
 **Ports:** [lockbox](https://github.com/ankane/lockbox) (encryption with AAD
 context, blind indexes, key parsing).
 
-Part of the rails-ports workspace (0.1.0, path dependency only). One 32-byte
+Part of the rails-ports workspace (0.1.0). One 32-byte
 master key gives you:
 
 - **Authenticated encryption**: AES-256-GCM with a fresh 96-bit nonce per

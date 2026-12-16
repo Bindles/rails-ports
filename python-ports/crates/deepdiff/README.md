@@ -10,8 +10,7 @@ Online: [GitHub][port-repo] · [Docs][port-docs] ·
 
 ## Install
 
-This crate is part of the local `python-ports` workspace and is not published
-on crates.io. Use a path dependency:
+This crate is part of the local `python-ports` workspace and is not on crates.io yet. Inside this workspace use a path dependency; the standalone GitHub repository installs from git:
 
 ```toml
 [dependencies]

@@ -4,7 +4,7 @@ MIME type detection by magic bytes and filename extension.
 
 **Ports:** the Ruby [`marcel`](https://github.com/rails/marcel) gem.
 
-Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
+Part of [`rails-ports`](../../README.md) (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

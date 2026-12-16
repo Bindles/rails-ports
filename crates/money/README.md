@@ -7,7 +7,7 @@ and serde.
 **Ports:** Ruby's [money](https://github.com/RubyMoney/money) and
 [monetize](https://github.com/RubyMoney/monetize) gems.
 
-Part of `rails-ports` (0.1.0, path dependency only).
+Part of `rails-ports` (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

@@ -8,7 +8,7 @@ extractor.
 **Ports:** [pagy](https://github.com/ddnexus/pagy) (offset pagination,
 overflow modes, series, metadata, Link headers, Axum extractor).
 
-Part of `rails-ports` (#rustports) (0.1.0, path dependency only). No Rails or
+Part of `rails-ports` (#rustports) (0.1.0). No Rails or
 Axum dependency in the core.
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·

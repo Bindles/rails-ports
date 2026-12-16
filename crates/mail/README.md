@@ -6,7 +6,7 @@ RFC 5322 and MIME email parsing in Rust.
 headers, RFC 2047 encoded words, addresses, dates, multipart bodies, transfer
 encodings, charsets and attachments.
 
-Part of `rails-ports` (0.1.0, path dependency only).
+Part of `rails-ports` (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

@@ -5,8 +5,7 @@ Human duration parsing and formatting in Rust.
 **Ports:** the
 [`chronic_duration` gem](https://github.com/henrypoydar/chronic_duration).
 
-Part of the rails-ports workspace (0.1.0). Not published yet; use it as a path
-dependency.
+Part of the rails-ports workspace (0.1.0). Not on crates.io yet. Inside this workspace use a path dependency; the standalone GitHub repository installs from git.
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

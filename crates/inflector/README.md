@@ -6,7 +6,7 @@ camelize, underscore, humanize, parameterize and friends, with no global state.
 **Ports:** `ActiveSupport::Inflector` (the English inflections shipped with
 Rails).
 
-Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
+Part of [`rails-ports`](../../README.md) (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

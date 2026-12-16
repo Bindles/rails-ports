@@ -9,8 +9,7 @@ It turns text into a URL-safe slug, limits length at a word boundary, avoids
 reserved words, adds `-2`, `-3`, ... on collisions, and keeps an in-memory
 slug history so old URLs keep resolving after a rename.
 
-Part of the rails-ports workspace (0.1.0, path dependency only; not on
-crates.io yet).
+Part of the rails-ports workspace (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

@@ -7,7 +7,7 @@ last-rule-wins evaluation and in-memory `accessible_by` filtering.
 
 **Ports:** `cancancan`.
 
-Part of `rails-ports` (0.1.0, path dependency only; not on crates.io yet).
+Part of `rails-ports` (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

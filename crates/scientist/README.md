@@ -6,7 +6,7 @@ A/B experiments for Rust.
 a control and one or more candidates, compare the results, and report
 mismatches.
 
-Part of `rails-ports` (0.1.0, path dependency only).
+Part of `rails-ports` (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

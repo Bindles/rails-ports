@@ -6,7 +6,7 @@ cross-origin policies, with an optional axum middleware.
 
 **Ports:** [`secure_headers`](https://github.com/github/secure_headers).
 
-Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
+Part of [`rails-ports`](../../README.md) (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

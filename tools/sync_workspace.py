@@ -13,9 +13,41 @@ ROOT = pc.ROOT
 SITE_ID = "d7a8e6a1-4b5c-4d2e-9f10-2a3b4c5d6e7f"
 
 
+def fix_stale_wording(text: str) -> str:
+    """Remove workspace-only wording that is wrong for the standalone repos."""
+    text = re.sub(
+        r"\(0\.1\.0, path dependency only; not on\s+crates\.io yet\)",
+        "(0.1.0)",
+        text,
+    )
+    text = re.sub(r"\(0\.1\.0, path dependency only\)", "(0.1.0)", text)
+    text = re.sub(
+        r"Not published yet; use it as a path\s+dependency\.",
+        "Not on crates.io yet. Inside this workspace use a path dependency; "
+        "the standalone GitHub repository installs from git.",
+        text,
+    )
+    text = re.sub(
+        r"This crate is part of the local `python-ports` workspace and is not published\s+"
+        r"on crates\.io\. Use a path dependency:",
+        "This crate is part of the local `python-ports` workspace and is not on "
+        "crates.io yet. Inside this workspace use a path dependency; the standalone "
+        "GitHub repository installs from git:",
+        text,
+    )
+    text = text.replace(
+        "Workspace path dependency (zero dependencies):",
+        "Inside this workspace, use a path dependency (zero dependencies):",
+    )
+    return text
+
+
 def update_crate_readme(crate: dict):
     path = crate["src_dir"] / "README.md"
-    text = path.read_text()
+    original = path.read_text()
+    text = fix_stale_wording(original)
+    if text != original:
+        path.write_text(text)
     if "[port-repo]:" in text:
         return
     text = text.replace(

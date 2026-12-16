@@ -6,7 +6,7 @@ Typed publish/subscribe events for Rust.
 register for events and a publisher broadcasts them without knowing who
 listens.
 
-Part of `rails-ports` (0.1.0, path dependency only).
+Part of `rails-ports` (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

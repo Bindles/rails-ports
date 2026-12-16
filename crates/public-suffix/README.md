@@ -6,7 +6,7 @@ Public Suffix List domain parsing for Rust, shaped like the Ruby
 **Ports:** `public_suffix` (the Ruby
 [`public_suffix`](https://github.com/weppos/publicsuffix-ruby) gem).
 
-Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
+Part of [`rails-ports`](../../README.md) (0.1.0).
 
 It splits a host name into the parts the gem exposes — `tld` (public suffix),
 `sld`, `trd` / `subdomain`, and the registrable `domain` — using the real

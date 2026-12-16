@@ -5,7 +5,7 @@ vCard 3.0 and 4.0 parsing and generation for Rust, shaped like the Ruby
 
 **Ports:** `vcard` gem.
 
-Part of the rails-ports workspace (0.1.0, path dependency only).
+Part of the rails-ports workspace (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

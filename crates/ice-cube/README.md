@@ -8,8 +8,7 @@ excluded dates. Occurrences are returned in ascending order.
 
 **Ports:** `ice_cube` (schedules, rules, exceptions, RRULE).
 
-Part of the rails-ports workspace (0.1.0). Not published yet; use it as a path
-dependency.
+Part of the rails-ports workspace (0.1.0). Not on crates.io yet. Inside this workspace use a path dependency; the standalone GitHub repository installs from git.
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

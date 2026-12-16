@@ -14,7 +14,7 @@ Online: [GitHub][port-repo] · [Docs][port-docs] ·
 
 ## Install
 
-Workspace path dependency (zero dependencies):
+Inside this workspace, use a path dependency (zero dependencies):
 
 ```toml
 [dependencies]

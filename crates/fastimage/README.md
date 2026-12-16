@@ -4,7 +4,7 @@ Image format, dimensions, animation and EXIF orientation detection from bytes.
 
 **Ports:** the Ruby [`fastimage`](https://github.com/sds/fastimage) gem.
 
-Part of [`rails-ports`](../../README.md) (0.1.0, path dependency only).
+Part of [`rails-ports`](../../README.md) (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].

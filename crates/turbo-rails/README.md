@@ -6,7 +6,7 @@ server-side parts of the `turbo-rails` gem.
 **Ports:** `turbo-rails` (`Turbo::Streams::TagBuilder` and `turbo_frame_tag`).
 
 Part of `rails-ports`, the Rust port set for the Axum, Iron and Laravel Rust
-ecosystem (0.1.0, path dependency only).
+ecosystem (0.1.0).
 
 Online: [GitHub][port-repo] · [Docs][port-docs] ·
 [How and why][port-blog] · [Map][port-map].
