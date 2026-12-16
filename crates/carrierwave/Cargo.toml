@@ -1,0 +1,10 @@
+[package]
+name = "carrierwave"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "File uploader core shaped like the carrierwave gem: filename sanitizing, store paths, URLs, versions and a Storage trait."
+readme = "README.md"
+keywords = ["rails", "carrierwave", "upload", "rustports"]

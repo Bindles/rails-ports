@@ -1,0 +1,10 @@
+[package]
+name = "public-activity"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Activity feed records shaped like the public_activity gem: owner, recipient, trackable and parameters."
+readme = "README.md"
+keywords = ["rails", "public-activity", "feed", "rustports"]

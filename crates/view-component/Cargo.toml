@@ -1,0 +1,10 @@
+[package]
+name = "view-component"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Server-side component builder shaped like view_component: templates, attributes, slots, escaping and collection rendering."
+readme = "README.md"
+keywords = ["rails", "view-component", "html", "rustports"]
