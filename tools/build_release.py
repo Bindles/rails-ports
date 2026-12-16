@@ -569,13 +569,13 @@ def map_page(crates: list[dict]) -> str:
       <code>rails-ports</code>, and links below go to the workspace source when a standalone
       repository is still queued. The pending list is in
       <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>."""
-        catalog_callout_note = "pending stragglers included: "
+        catalog_callout_note = ",\n      pending stragglers included: "
     else:
         map_callout = f"""All {n['rails']} Rails ports and {n['python']} Python ports have live
       standalone repositories with MIT licenses and CI/sync workflows. Their source
       lives on GitHub, and the release checklist is in
       <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>."""
-        catalog_callout_note = ""
+        catalog_callout_note = ": "
     catalog_card_note = (
         "Every port on one list, with status, source, metadata, tests, docs and archives; pending stragglers included."
         if pending_total
@@ -593,8 +593,7 @@ def map_page(crates: list[dict]) -> str:
     <div class="callout">
       <strong>Start with a guide.</strong> Every package has a README, MIT license,
       CI workflow, a full guide and a how-and-why post. {map_callout}
-      The <a href="/catalog">unified catalog</a> has a detailed record for every port,
-      {catalog_callout_note}source, status, metadata, tests, docs and archives.
+      The <a href="/catalog">unified catalog</a> has a detailed record for every port{catalog_callout_note}source, status, metadata, tests, docs and archives.
       The <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map README</a>
       mirrors this list, and the <a href="/docs/">guide index</a> and <a href="/blog/">blog index</a>
       link every page.
@@ -1307,7 +1306,7 @@ def build_bindles(crates: list[dict]) -> Path:
     live_python = n["live_python"]
     pending_python = n["pending_python"]
     pending_workspace_rails = tree_rails
-    live_standalone = live_rails_repos + live_python + 4 + 1
+    tagged_repos = live_rails_repos + live_python + 4 + 1 + 1
     layout_sentence = (
         "Each crate is a standalone repository."
         if tree_rails == 0
@@ -1381,9 +1380,10 @@ how-and-why posts listed below.
 |---|---|---|---|
 {rows(python)}
 
-The {live_standalone} live standalone repositories carry the `rustports` topic:
+The {tagged_repos} repositories carry the `rustports` topic:
 the {live_rails_repos} Rails crate repositories, the {live_python} live Python
-crate repositories, the four earlier crate repositories and `rust-ports`. Each
+crate repositories, the four earlier crate repositories, `ironauth` and
+`rust-ports`. Each
 crate has tests and CI, and each README, guide and post links back to this
 section.{pending_note}
 
@@ -1559,7 +1559,7 @@ switch and the map and site updates.
   Python packages), plus the four earlier guides, with README, guide, how-and-why
   post, source archive and map entry. {quality_repos} Live
   standalone repositories carry MIT licenses and CI/sync workflows (see
-  `docs/PUBLICATION.md` in the `rails-ports` workspace). All {n['crates'] + 1} ports,
+  `docs/PUBLICATION.md` in the `rails-ports` workspace). All {n['crates'] + 1} ports
   {quality_catalog}are on the unified catalog
   (`docs/PORT_CATALOG.md` and {PROD_URL}/catalog). The `rust-ports` site has
   {n['pages']} pages including `/map` and `/catalog`, and the README map has a row

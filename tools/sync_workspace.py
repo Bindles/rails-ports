@@ -335,15 +335,9 @@ def publication_doc(
             "workspace crates are also included in the workspace counts above:"
         )
     else:
-        extra_summary = (
-            f"plus {len(extra_ports)} extra Rails ports ({len(extra_standalone)} additional "
-            "standalone Rails ports)."
-        )
-        extra_live_sentence = (
-            f"In addition,\n{len(extra_standalone)} extra standalone Rails repositories are live. "
-            f"All {live_top20} top-20 Rails workspace crates also have live standalone repositories."
-        )
-        extra_section_intro = "They are additional standalone repositories on the same site, map and format:"
+        extra_summary = f"plus {len(extra_ports)} extra standalone Rails ports."
+        extra_live_sentence = f"In addition,\n{len(extra_standalone)} extra standalone Rails repositories are live."
+        extra_section_intro = "Each has its own standalone repository:"
     pending_intro_parts = []
     if pending_catalog:
         pending_intro_parts.append(

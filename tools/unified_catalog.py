@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the unified catalog of every port, pending stragglers included.
+"""Build the unified catalog of every port.
 
 The catalog combines:
   - 41 Rails catalog crates and 39 Python catalog crates from the publication catalog;
-  - 20 top-20 Rails crates that live only in the workspace for now;
+  - 20 top-20 Rails crates in the workspace with standalone repositories;
   - 6 additional Rails ports with standalone repositories;
   - 4 earlier Rust crates and the ironauth Go auth port.
 
@@ -927,8 +927,9 @@ def render_body_html(records: list[dict]) -> str:
         else '    <h2 id="pending-standalones">Pending standalone repositories (0)</h2>\n'
         "    <p>None. Every port has a live standalone GitHub repository.</p>\n"
     )
+    meta_pending = f" · {s['pending']} pending standalone" if pending else ""
     return f"""  <article class="post">
-    <p class="meta">Unified catalog · {pc.DATE} · {s['total']} entries · {s['live']} live standalone · {s['pending']} pending standalone</p>
+    <p class="meta">Unified catalog · {pc.DATE} · {s['total']} entries · {s['live']} live standalone{meta_pending}</p>
     <h1>Every port, one detailed list.</h1>
     <p class="sub">All {s['total']} ports in one place: {s['rails']} Rails gems, {s['python']} Python packages, {s['earlier']} earlier Rust crates and the ironauth Go auth port.{sub_pending}</p>
     <div class="callout">

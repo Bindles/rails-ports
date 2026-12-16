@@ -519,9 +519,11 @@ def _install_section(crate: dict, orig_md: str) -> str:
         low = para.lower()
         if "part of the local" in low and "workspace" in low:
             continue
-        if para.startswith("Workspace path dependency"):
+        if "path dependency" in low:
             continue
-        if "not published on crates.io" in low and "path dependency" in low:
+        if low.startswith("not on crates.io yet") or low.startswith("not published on crates.io"):
+            continue
+        if para.endswith(":"):
             continue
         para = re.sub(r'path\s*=\s*"[^"]+"', f'git = "{yaml_url}"', para)
         keep.append(para)

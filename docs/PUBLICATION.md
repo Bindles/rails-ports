@@ -3,13 +3,13 @@
 The publication set covers 106 new port records:
 100 built crate records across the two workspaces (41
 Rails catalog crates, 20 live top-20 Rails crates and 39
-Python crates) plus 6 extra Rails ports (6 additional standalone Rails ports). Every new port record has a README, full guide, how-and-why
+Python crates) plus 6 extra standalone Rails ports. Every new port record has a README, full guide, how-and-why
 post and a row in the Bindles map; every built crate record also has a
 deterministic source archive, and every live standalone repository carries an MIT
 license and CI/sync workflows. As of 16 December 2026, of the 100 built
 crate records (41 Rails catalog crates, 20 top-20
 Rails crates and 39 Python crates), all 100 have live standalone repositories on GitHub. In addition,
-6 extra standalone Rails repositories are live. All 20 top-20 Rails workspace crates also have live standalone repositories. The target URLs and workspace sources
+6 extra standalone Rails repositories are live. The target URLs and workspace sources
 are listed below. The Python crates in the first publication batch were selected
 for broad utility and strong test coverage; `markupsafe` followed because the
 published `markdown` crate installs it from Git.
@@ -201,7 +201,7 @@ The earlier four crates and the Go auth port remain on the site and map:
 
 ## Additional Rails ports on the same site (6)
 
-These Rails ports share the same site, map and format. They are additional standalone repositories on the same site, map and format:
+These Rails ports share the same site, map and format. Each has its own standalone repository:
 
 - `acts-as-list` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/acts-as-list) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/acts-as-list-how-and-why) · [source](https://github.com/Bindles/acts-as-list)
 - `ancestry` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/ancestry) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/ancestry-how-and-why) · [source](https://github.com/Bindles/ancestry)
