@@ -540,4 +540,22 @@ fn parameterize_cases() {
     assert_eq!(parameterize(" a b ", "+"), "a+b");
     assert_eq!(parameterize("foo  bar", "+"), "foo+bar");
     assert_eq!(parameterize("UPPER CASE", "-"), "upper-case");
+    assert_eq!(parameterize("  foo  ", "::"), "foo");
+    assert_eq!(parameterize(" a ", "a"), "");
+}
+
+#[test]
+fn optimized_suffix_and_casing_edge_cases() {
+    assert_eq!(pluralize("matrex"), "matrices");
+    assert_eq!(pluralize("vertix"), "vertices");
+    assert_eq!(pluralize("indix"), "indices");
+    assert_eq!(singularize("crises"), "crisis");
+    assert_eq!(camelize("a  b", true), "A_b");
+    assert_eq!(camelize("trailing ", true), "Trailing_");
+    assert_eq!(camelize("École_Normale", false), "écoleNormale");
+    assert_eq!(underscore("Foo::Bar-Baz"), "foo/bar_baz");
+    assert_eq!(underscore("ΟΣ"), "ος");
+    assert_eq!(humanize("ΟΣ"), "Ος");
+    assert_eq!(humanize("foo__bar"), "Foo  bar");
+    assert_eq!(underscore(""), "");
 }

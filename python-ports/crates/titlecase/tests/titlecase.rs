@@ -302,3 +302,33 @@ fn default_matches_new() {
         "Q&A With Steve Jobs"
     );
 }
+
+#[test]
+fn fast_paths_keep_pinned_edge_outputs() {
+    for (input, expected) in [
+        (
+            "o'reilly's A'S a'' l'école O'REILLY",
+            "O'Reilly's A'S A'' l'École O'REILLY",
+        ),
+        (
+            "I'm a little teapot: short and stout.",
+            "I'm a Little Teapot: Short and Stout.",
+        ),
+        ("foo---bar a/b//c end-to-end", "Foo---Bar A/b//c End-to-End"),
+        ("élan: ÉLÉPHANT à l'école", "Élan: ÉLÉPHANT À l'École"),
+        (
+            "Mr. and Mrs. Dr. Mss mr mrs ms dr",
+            "Mr. And Mrs. Dr. MSS Mr Mrs Ms Dr",
+        ),
+    ] {
+        assert_eq!(titlecase(input), expected, "input: {input:?}");
+    }
+    let custom = Titlecase::new().small_words(&["the", "the.", "of."]);
+    assert_eq!(custom.apply("the of a"), "The of A");
+    assert_eq!(
+        Titlecase::new()
+            .preserve_blank_lines(true)
+            .apply("a\r\nb\r\n\r\nc"),
+        "A\nB\n\nC"
+    );
+}

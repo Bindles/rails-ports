@@ -151,10 +151,10 @@ unknown macros are `InvalidExpression`.
   to the returned value. `next_times` works on a copy, so it never moves the
   cursor. When `get_next` or `get_prev` returns `None`, the cursor stays where
   it was.
-- **Search.** The search advances one calendar date at a time (not one second
-  at a time) and tries the allowed times of day in order. It gives up after
-  400 years from the cursor's date. Impossible dates such as `0 0 31 2 *` and
-  `0 0 30 2 *` therefore return `None` for both directions quickly.
+- **Search.** Fields are stored as bitmasks. The search jumps over disallowed
+  months and years, then selects allowed times of day in order. It gives up
+  after 400 years from the cursor's date. Impossible dates such as `0 0 31 2 *`
+  and `0 0 30 2 *` therefore return `None` for both directions quickly.
 - **Day-of-month / day-of-week OR (Vixie cron).** When both fields are
   restricted (anything other than a plain `*` or `?`), a date matches when
   *either* field matches. For example `0 0 1 * MON` fires on the 1st of every
@@ -211,10 +211,11 @@ Pinned examples (all covered by tests):
 - **Error type.** Croniter raises `CroniterBadCronError` and related
   exceptions for invalid expressions and missing matches; this port returns
   `CroniterError` from `new`/`is_valid` and `Option` from iteration.
-- **Performance:** the search walks dates one by one and tries times inside
-  each allowed date. This is fast for ordinary schedules and for impossible
-  dates (at most about 146,000 date checks for the 400-year horizon), but it is
-  not tuned for very dense second-level schedules over very long spans.
+- **Performance:** bitmask checks and month/year jumps avoid walking every
+  calendar date, and time selection scans allowed values directly. This is
+  fast for ordinary schedules and impossible dates, but very dense
+  second-level schedules over very long spans still take time proportional to
+  the number of matching instants visited.
 - **Lenient extensions:** weekday names may precede `L` and `#` (`FRIL`,
   `FRI#3`), following the same folding rules as bare weekday names.
 

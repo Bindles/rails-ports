@@ -268,3 +268,39 @@ fn language_helpers_and_errors() {
         PyphenError::UnsupportedLanguage(" xx ".to_string())
     );
 }
+
+#[test]
+fn unicode_lowercasing_uses_string_context() {
+    let hy = Hyphenator::from_dic("UTF-8\nο1ς\n").expect("valid Greek dictionary");
+    let hy = hy.left(1).right(1);
+    assert_eq!(hy.positions("ΟΣ"), vec![1]);
+    assert_eq!(hy.positions("ος"), vec![1]);
+}
+
+#[test]
+fn overlapping_patterns_and_minima_fast_paths() {
+    let hy = Hyphenator::from_dic("UTF-8\na1b\nb1c\n").expect("valid overlapping dictionary");
+    let wide = hy.clone().left(1).right(1);
+    assert_eq!(hy.positions("abc"), Vec::<usize>::new());
+    assert_eq!(hy.positions("ab"), Vec::<usize>::new());
+    assert_eq!(wide.positions("ab"), vec![1]);
+    assert_eq!(wide.positions("abc"), vec![1, 2]);
+    assert_eq!(wide.positions("ABC"), vec![1, 2]);
+    assert_eq!(wide.inserted("abc", "-"), "a-b-c");
+    assert_eq!(
+        wide.iterate("abc"),
+        vec![
+            ("ab".to_string(), "c".to_string()),
+            ("a".to_string(), "bc".to_string()),
+        ]
+    );
+    assert_eq!(
+        wide.wrap("abc", 3, "-"),
+        Some(("ab-".to_string(), "c".to_string()))
+    );
+    assert_eq!(
+        wide.wrap("abc", 2, "-"),
+        Some(("a-".to_string(), "bc".to_string()))
+    );
+    assert_eq!(wide.wrap("abc", 1, "-"), None);
+}

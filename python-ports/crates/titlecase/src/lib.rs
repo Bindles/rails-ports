@@ -43,7 +43,42 @@ pub const DEFAULT_SMALL_WORDS: &[&str] = &[
 const PUNCT_RAW: &str = "!\"“#$%&'‘()*+,-–‒—―./:;?@[\\]_`{|}~";
 
 fn is_punct(c: char) -> bool {
-    PUNCT_RAW.contains(c)
+    matches!(
+        c,
+        '!' | '"'
+            | '“'
+            | '#'
+            | '$'
+            | '%'
+            | '&'
+            | '\''
+            | '‘'
+            | '('
+            | ')'
+            | '*'
+            | '+'
+            | ','
+            | '-'
+            | '–'
+            | '‒'
+            | '—'
+            | '―'
+            | '.'
+            | '/'
+            | ':'
+            | ';'
+            | '?'
+            | '@'
+            | '['
+            | '\\'
+            | ']'
+            | '_'
+            | '`'
+            | '{'
+            | '|'
+            | '}'
+            | '~'
+    )
 }
 
 fn is_word_char(c: char) -> bool {
@@ -127,8 +162,11 @@ fn small_words_from_list(words: &[&str]) -> Vec<String> {
 }
 
 fn is_small_word(word: &str, small_words: &[String]) -> bool {
-    let normalized = normalize_small_word(word);
-    !normalized.is_empty() && small_words.iter().any(|small| small == &normalized)
+    let trimmed = word.strip_suffix('.').unwrap_or(word);
+    !trimmed.is_empty()
+        && small_words
+            .iter()
+            .any(|small| small.eq_ignore_ascii_case(trimmed))
 }
 
 fn capitalize_str(s: &str) -> String {
@@ -136,7 +174,8 @@ fn capitalize_str(s: &str) -> String {
     match chars.next() {
         None => String::new(),
         Some(first) => {
-            let mut out: String = first.to_uppercase().collect();
+            let mut out = String::with_capacity(s.len() + 4);
+            out.extend(first.to_uppercase());
             for c in chars {
                 out.extend(c.to_lowercase());
             }
@@ -150,7 +189,8 @@ fn uppercase_first_char(s: &str) -> String {
     match chars.next() {
         None => String::new(),
         Some(first) => {
-            let mut out: String = first.to_uppercase().collect();
+            let mut out = String::with_capacity(s.len() + 4);
+            out.extend(first.to_uppercase());
             out.push_str(chars.as_str());
             out
         }
@@ -159,7 +199,8 @@ fn uppercase_first_char(s: &str) -> String {
 
 /// Titlecase a string with the default Python titlecase 2.4.1 settings.
 pub fn titlecase(text: &str) -> String {
-    Titlecase::new().apply(text)
+    static DEFAULT: OnceLock<Titlecase> = OnceLock::new();
+    DEFAULT.get_or_init(Titlecase::new).apply(text)
 }
 
 /// Builder for title casing options.
@@ -252,49 +293,47 @@ impl Titlecase {
 struct Token {
     text: String,
     immutable: bool,
+    space: Option<char>,
 }
 
-fn split_lines(text: &str, preserve_blank_lines: bool) -> Vec<String> {
-    if preserve_blank_lines {
-        let normalized = text.replace("\r\n", "\n");
-        return normalized.split('\n').map(str::to_string).collect();
-    }
-
-    let mut lines = Vec::new();
-    let mut current = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch == '\r' || ch == '\n' {
-            lines.push(std::mem::take(&mut current));
-            while let Some(&next) = chars.peek() {
-                if next == '\r' || next == '\n' {
-                    chars.next();
-                } else {
-                    break;
-                }
-            }
-        } else {
-            current.push(ch);
+impl Token {
+    fn plain(text: String, immutable: bool) -> Self {
+        Self {
+            text,
+            immutable,
+            space: None,
         }
     }
-    lines.push(current);
-    lines
 }
 
-fn split_words_and_spaces(line: &str) -> (Vec<String>, Vec<char>) {
-    let mut words = Vec::new();
-    let mut spaces = Vec::new();
-    let mut current = String::new();
-    for ch in line.chars() {
-        if ch.is_whitespace() {
-            words.push(std::mem::take(&mut current));
-            spaces.push(ch);
-        } else {
-            current.push(ch);
-        }
+fn line_is_all_caps(line: &str) -> bool {
+    if line.is_ascii() {
+        !line.bytes().any(|byte| byte.is_ascii_lowercase())
+    } else {
+        line.to_uppercase() == line
     }
-    words.push(current);
-    (words, spaces)
+}
+
+fn append_processed_line(
+    out: &mut String,
+    first: &mut bool,
+    line: &str,
+    callback: Option<Callback<'_>>,
+    small_first_last: bool,
+    normalise_space_characters: bool,
+    small_words: &[String],
+) {
+    if !*first {
+        out.push('\n');
+    }
+    *first = false;
+    out.push_str(&process_line(
+        line,
+        callback,
+        small_first_last,
+        normalise_space_characters,
+        small_words,
+    ));
 }
 
 fn titlecase_internal(
@@ -305,18 +344,82 @@ fn titlecase_internal(
     normalise_space_characters: bool,
     small_words: &[String],
 ) -> String {
-    let lines = split_lines(text, preserve_blank_lines);
-    let mut processed = Vec::with_capacity(lines.len());
-    for line in lines {
-        processed.push(process_line(
-            &line,
+    if !text.bytes().any(|byte| byte == b'\r' || byte == b'\n') {
+        return process_line(
+            text,
             callback,
             small_first_last,
             normalise_space_characters,
             small_words,
-        ));
+        );
     }
-    processed.join("\n")
+
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut first = true;
+    let bytes = text.as_bytes();
+    if preserve_blank_lines {
+        let mut start = 0usize;
+        for (index, &byte) in bytes.iter().enumerate() {
+            if byte == b'\n' {
+                let mut line = &text[start..index];
+                if let Some(stripped) = line.strip_suffix('\r') {
+                    line = stripped;
+                }
+                append_processed_line(
+                    &mut out,
+                    &mut first,
+                    line,
+                    callback,
+                    small_first_last,
+                    normalise_space_characters,
+                    small_words,
+                );
+                start = index + 1;
+            }
+        }
+        append_processed_line(
+            &mut out,
+            &mut first,
+            &text[start..],
+            callback,
+            small_first_last,
+            normalise_space_characters,
+            small_words,
+        );
+    } else {
+        let mut start = 0usize;
+        let mut index = 0usize;
+        while index < bytes.len() {
+            if bytes[index] == b'\r' || bytes[index] == b'\n' {
+                append_processed_line(
+                    &mut out,
+                    &mut first,
+                    &text[start..index],
+                    callback,
+                    small_first_last,
+                    normalise_space_characters,
+                    small_words,
+                );
+                index += 1;
+                while index < bytes.len() && (bytes[index] == b'\r' || bytes[index] == b'\n') {
+                    index += 1;
+                }
+                start = index;
+            } else {
+                index += 1;
+            }
+        }
+        append_processed_line(
+            &mut out,
+            &mut first,
+            &text[start..],
+            callback,
+            small_first_last,
+            normalise_space_characters,
+            small_words,
+        );
+    }
+    out
 }
 
 fn process_line(
@@ -326,41 +429,48 @@ fn process_line(
     normalise_space_characters: bool,
     small_words: &[String],
 ) -> String {
-    let all_caps = line.to_uppercase() == line;
-    let (words, spaces) = split_words_and_spaces(line);
-    let mut tokens: Vec<Token> = words
-        .iter()
-        .map(|word| process_token(word, all_caps, callback, small_words))
-        .collect();
+    let all_caps = line_is_all_caps(line);
+    let mut tokens: Vec<Token> = Vec::new();
+    let mut start = 0usize;
+    for (index, ch) in line.char_indices() {
+        if ch.is_whitespace() {
+            let mut token = process_token(&line[start..index], all_caps, callback, small_words);
+            token.space = Some(ch);
+            tokens.push(token);
+            start = index + ch.len_utf8();
+        }
+    }
+    let mut tail = process_token(&line[start..], all_caps, callback, small_words);
+    tail.space = None;
+    tokens.push(tail);
 
     if small_first_last && !tokens.is_empty() {
         if !tokens[0].immutable {
-            tokens[0].text = apply_small_first(&tokens[0].text, small_words);
+            apply_small_first(&mut tokens[0].text, small_words);
         }
         let last_index = tokens.len() - 1;
         if !tokens[last_index].immutable {
-            tokens[last_index].text = apply_small_last(&tokens[last_index].text, small_words);
+            apply_small_last(&mut tokens[last_index].text, small_words);
         }
     }
 
-    let mut result = String::new();
+    let mut assembled = String::with_capacity(line.len() + 8);
     if normalise_space_characters {
         for (index, token) in tokens.iter().enumerate() {
             if index > 0 {
-                result.push(' ');
+                assembled.push(' ');
             }
-            result.push_str(&token.text);
+            assembled.push_str(&token.text);
         }
     } else {
-        for (index, token) in tokens.iter().enumerate() {
-            result.push_str(&token.text);
-            if let Some(space) = spaces.get(index) {
-                result.push(*space);
+        for token in &tokens {
+            assembled.push_str(&token.text);
+            if let Some(space) = token.space {
+                assembled.push(space);
             }
         }
     }
-
-    apply_subphrase(result, small_words)
+    apply_subphrase(assembled, small_words)
 }
 
 fn process_token(
@@ -372,101 +482,180 @@ fn process_token(
     if let Some(cb) = callback {
         if let Some(new_word) = cb(word, all_caps) {
             if !new_word.is_empty() {
-                return Token {
-                    text: new_word,
-                    immutable: true,
-                };
+                return Token::plain(new_word, true);
             }
         }
     }
 
-    if all_caps && re_uc_initials().is_match(word) {
-        return Token {
-            text: word.to_string(),
-            immutable: false,
-        };
+    if all_caps && is_uc_initials(word) {
+        return Token::plain(word.to_string(), false);
     }
 
-    if re_apos_second().is_match(word) {
-        return Token {
-            text: apply_apostrophe_second(word),
-            immutable: false,
-        };
+    if is_apos_second(word) {
+        return Token::plain(apply_apostrophe_second(word), false);
     }
 
-    if let Some(captures) = re_mac_mc().captures(word) {
-        if let (Some(prefix), Some(rest)) = (captures.get(1), captures.get(2)) {
-            let canonical_prefix = capitalize_str(prefix.as_str());
-            let title_rest =
-                titlecase_internal(rest.as_str(), callback, true, false, false, small_words);
-            return Token {
-                text: format!("{}{}", canonical_prefix, title_rest),
-                immutable: false,
-            };
-        }
+    if let Some((prefix, rest)) = mac_mc_split(word) {
+        let canonical_prefix = capitalize_str(prefix);
+        let title_rest = titlecase_internal(rest, callback, true, false, false, small_words);
+        let mut text = String::with_capacity(canonical_prefix.len() + title_rest.len());
+        text.push_str(&canonical_prefix);
+        text.push_str(&title_rest);
+        return Token::plain(text, false);
     }
 
     if is_title_abbreviation(word) {
-        return Token {
-            text: uppercase_first_char(word),
-            immutable: false,
-        };
+        return Token::plain(uppercase_first_char(word), false);
     }
 
-    if re_inline_period().is_match(word) || (!all_caps && re_uc_elsewhere().is_match(word)) {
-        return Token {
-            text: word.to_string(),
-            immutable: false,
-        };
+    if has_inline_period(word) || (!all_caps && has_uc_elsewhere(word)) {
+        return Token::plain(word.to_string(), false);
     }
 
     if is_small_word(word, small_words) {
-        return Token {
-            text: word.to_lowercase(),
-            immutable: false,
-        };
+        return Token::plain(word.to_lowercase(), false);
     }
 
-    if word.contains('/') && !word.contains("//") {
-        let parts: Vec<String> = word
-            .split('/')
-            .map(|part| titlecase_internal(part, callback, false, false, false, small_words))
-            .collect();
-        return Token {
-            text: parts.join("/"),
-            immutable: false,
-        };
+    if let Some(slash) = word.find('/') {
+        if !word[slash..].contains("//") {
+            let mut out = String::with_capacity(word.len() + 4);
+            for (index, part) in word.split('/').enumerate() {
+                if index > 0 {
+                    out.push('/');
+                }
+                out.push_str(&titlecase_internal(
+                    part,
+                    callback,
+                    false,
+                    false,
+                    false,
+                    small_words,
+                ));
+            }
+            return Token::plain(out, false);
+        }
     }
 
     if word.contains('-') {
-        let parts: Vec<String> = word
-            .split('-')
-            .map(|part| titlecase_internal(part, callback, false, false, false, small_words))
-            .collect();
-        return Token {
-            text: parts.join("-"),
-            immutable: false,
-        };
+        let mut out = String::with_capacity(word.len() + 4);
+        for (index, part) in word.split('-').enumerate() {
+            if index > 0 {
+                out.push('-');
+            }
+            out.push_str(&titlecase_internal(
+                part,
+                callback,
+                false,
+                false,
+                false,
+                small_words,
+            ));
+        }
+        return Token::plain(out, false);
     }
 
-    let mut processed = if all_caps {
-        word.to_lowercase()
+    if is_consonant_acronym(word) {
+        return Token::plain(word.to_ascii_uppercase(), false);
+    }
+
+    let processed = if all_caps {
+        let lowered = if word.is_ascii() {
+            word.to_ascii_lowercase()
+        } else {
+            word.to_lowercase()
+        };
+        capfirst(&lowered)
     } else {
-        word.to_string()
+        capfirst(word)
     };
+    Token::plain(processed, false)
+}
 
-    if is_consonant_acronym(&processed) {
-        return Token {
-            text: processed.to_ascii_uppercase(),
-            immutable: false,
-        };
+fn is_uc_initials(word: &str) -> bool {
+    if word.is_ascii() {
+        let bytes = word.as_bytes();
+        if bytes.is_empty()
+            || !bytes[0].is_ascii_uppercase()
+            || !bytes.contains(&b'.')
+            || !bytes
+                .iter()
+                .all(|byte| byte.is_ascii_uppercase() || *byte == b'.')
+        {
+            return false;
+        }
     }
+    re_uc_initials().is_match(word)
+}
 
-    processed = capfirst(&processed);
-    Token {
-        text: processed,
-        immutable: false,
+fn is_apos_second(word: &str) -> bool {
+    if word.is_ascii() {
+        let bytes = word.as_bytes();
+        if bytes.len() < 3
+            || !matches!(bytes[0].to_ascii_lowercase(), b'd' | b'o' | b'l')
+            || bytes[1] != b'\''
+        {
+            return false;
+        }
+        let rest = &bytes[2..];
+        if !rest.is_empty() && rest.iter().all(|byte| byte.is_ascii_alphabetic()) {
+            return true;
+        }
+        return rest.len() >= 3
+            && rest[..rest.len() - 2]
+                .iter()
+                .all(|byte| byte.is_ascii_alphabetic())
+            && rest[rest.len() - 2..]
+                .iter()
+                .all(|byte| *byte == b'\'' || byte.eq_ignore_ascii_case(&b's'));
     }
+    re_apos_second().is_match(word)
+}
+
+fn mac_mc_split(word: &str) -> Option<(&str, &str)> {
+    if word.is_ascii() {
+        let bytes = word.as_bytes();
+        if bytes.len() >= 4
+            && matches!(&bytes[..2], b"Mc" | b"mc" | b"MC")
+            && (bytes[2].is_ascii_alphanumeric() || bytes[2] == b'_')
+        {
+            return Some((&word[..2], &word[2..]));
+        }
+        return None;
+    }
+    re_mac_mc()
+        .captures(word)
+        .and_then(|captures| Some((captures.get(1)?.as_str(), captures.get(2)?.as_str())))
+}
+
+fn has_inline_period(word: &str) -> bool {
+    if word.is_ascii() {
+        return word.as_bytes().windows(3).any(|window| {
+            window[1] == b'.' && window[0].is_ascii_alphabetic() && window[2].is_ascii_alphabetic()
+        });
+    }
+    re_inline_period().is_match(word)
+}
+
+fn has_uc_elsewhere(word: &str) -> bool {
+    if word.is_ascii() {
+        let bytes = word.as_bytes();
+        let mut index = 0usize;
+        while index < bytes.len() && is_punct(bytes[index] as char) {
+            index += 1;
+        }
+        if index >= bytes.len() || !bytes[index].is_ascii_alphabetic() {
+            return false;
+        }
+        index += 1;
+        while index < bytes.len() && bytes[index].is_ascii_alphabetic() {
+            if bytes[index].is_ascii_uppercase() {
+                return true;
+            }
+            index += 1;
+        }
+        return false;
+    }
+    re_uc_elsewhere().is_match(word)
 }
 
 fn is_title_abbreviation(word: &str) -> bool {
@@ -477,12 +666,12 @@ fn is_title_abbreviation(word: &str) -> bool {
 }
 
 fn apply_apostrophe_second(word: &str) -> String {
-    let chars: Vec<char> = word.chars().collect();
-    if chars.len() < 3 {
+    let mut chars = word.chars();
+    let (Some(first), Some(second), Some(third)) = (chars.next(), chars.next(), chars.next())
+    else {
         return word.to_string();
-    }
-    let first = chars[0];
-    let mut out = String::new();
+    };
+    let mut out = String::with_capacity(word.len() + 4);
     if matches!(
         first,
         'a' | 'e' | 'i' | 'o' | 'u' | 'A' | 'E' | 'I' | 'O' | 'U'
@@ -491,25 +680,41 @@ fn apply_apostrophe_second(word: &str) -> String {
     } else {
         out.extend(first.to_lowercase());
     }
-    out.push(chars[1]);
-    out.extend(chars[2].to_uppercase());
-    for c in chars.iter().skip(3) {
-        out.push(*c);
-    }
+    out.push(second);
+    out.extend(third.to_uppercase());
+    out.extend(chars);
     out
 }
 
 fn is_consonant_acronym(word: &str) -> bool {
-    if word.chars().count() <= 2 {
-        return false;
+    let mut count = 0usize;
+    for c in word.chars() {
+        count += 1;
+        if !(c.is_ascii_alphabetic()
+            && !matches!(c.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u' | 'y'))
+        {
+            return false;
+        }
     }
-    word.chars().all(|c| {
-        c.is_ascii_alphabetic()
-            && !matches!(c.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u' | 'y')
-    })
+    count > 2
 }
 
 fn capfirst(word: &str) -> String {
+    if word.is_ascii() {
+        let bytes = word.as_bytes();
+        let mut start = 0usize;
+        while start < bytes.len() && is_punct(bytes[start] as char) {
+            start += 1;
+        }
+        if start >= bytes.len() || !bytes[start].is_ascii_alphabetic() {
+            return word.to_string();
+        }
+        let mut out = String::with_capacity(word.len() + 4);
+        out.push_str(&word[..start]);
+        out.push(bytes[start].to_ascii_uppercase() as char);
+        out.push_str(&word[start + 1..]);
+        return out;
+    }
     let Some(captures) = re_capfirst().captures(word) else {
         return word.to_string();
     };
@@ -531,23 +736,35 @@ fn capfirst(word: &str) -> String {
 fn match_small_at_boundary(text: &str, small_words: &[String]) -> Option<usize> {
     let mut best: Option<usize> = None;
     for small in small_words {
-        let mut text_iter = text.char_indices();
-        let mut matched_bytes = 0usize;
-        let mut matched = true;
-        for target in small.chars() {
-            match text_iter.next() {
-                Some((index, c)) if c.to_ascii_lowercase() == target => {
-                    matched_bytes = index + c.len_utf8();
-                }
-                _ => {
-                    matched = false;
-                    break;
+        let matched_bytes = if small.is_ascii() {
+            let small_bytes = small.as_bytes();
+            if small_bytes.is_empty()
+                || text.len() < small_bytes.len()
+                || !text.as_bytes()[..small_bytes.len()].eq_ignore_ascii_case(small_bytes)
+            {
+                continue;
+            }
+            small_bytes.len()
+        } else {
+            let mut text_iter = text.char_indices();
+            let mut matched_bytes = 0usize;
+            let mut matched = true;
+            for target in small.chars() {
+                match text_iter.next() {
+                    Some((index, c)) if c.to_ascii_lowercase() == target => {
+                        matched_bytes = index + c.len_utf8();
+                    }
+                    _ => {
+                        matched = false;
+                        break;
+                    }
                 }
             }
-        }
-        if !matched || matched_bytes == 0 {
-            continue;
-        }
+            if !matched || matched_bytes == 0 {
+                continue;
+            }
+            matched_bytes
+        };
         let before_word = text[..matched_bytes]
             .chars()
             .next_back()
@@ -565,9 +782,9 @@ fn match_small_at_boundary(text: &str, small_words: &[String]) -> Option<usize> 
     best
 }
 
-fn apply_small_first(token: &str, small_words: &[String]) -> String {
+fn apply_small_first(token: &mut String, small_words: &[String]) {
     if token.is_empty() {
-        return String::new();
+        return;
     }
     let mut punct_end = 0usize;
     for (index, ch) in token.char_indices() {
@@ -578,21 +795,28 @@ fn apply_small_first(token: &str, small_words: &[String]) -> String {
         }
     }
     if punct_end >= token.len() {
-        return token.to_string();
+        return;
     }
     let rest = &token[punct_end..];
     let Some(matched_len) = match_small_at_boundary(rest, small_words) else {
-        return token.to_string();
+        return;
     };
     let mut out = String::with_capacity(token.len() + 4);
     out.push_str(&token[..punct_end]);
     out.push_str(&capitalize_str(&rest[..matched_len]));
     out.push_str(&rest[matched_len..]);
-    out
+    *token = out;
 }
 
 fn match_prefix_ci(text: &str, small: &str) -> Option<usize> {
     if small.is_empty() {
+        return None;
+    }
+    if small.is_ascii() {
+        let len = small.len();
+        if text.len() >= len && text.as_bytes()[..len].eq_ignore_ascii_case(small.as_bytes()) {
+            return Some(len);
+        }
         return None;
     }
     let mut text_chars = text.char_indices();
@@ -613,17 +837,20 @@ fn is_single_punct_suffix(suffix: &str) -> bool {
     matches!((chars.next(), chars.next()), (Some(c), None) if is_punct(c))
 }
 
-fn apply_small_last(token: &str, small_words: &[String]) -> String {
-    let starts: Vec<usize> = token.char_indices().map(|(index, _)| index).collect();
-    for start in starts {
-        let prev = token[..start].chars().next_back();
-        let curr = token[start..].chars().next();
+fn apply_small_last(token: &mut String, small_words: &[String]) {
+    let original = token.as_str();
+    if original.is_empty() {
+        return;
+    }
+    for (start, _) in original.char_indices() {
+        let prev = original[..start].chars().next_back();
+        let curr = original[start..].chars().next();
         let prev_word = prev.map(is_word_char).unwrap_or(false);
         let curr_word = curr.map(is_word_char).unwrap_or(false);
         if prev_word == curr_word {
             continue;
         }
-        let suffix_text = &token[start..];
+        let suffix_text = &original[start..];
         let mut best: Option<usize> = None;
         for small in small_words {
             if let Some(len) = match_prefix_ci(suffix_text, small) {
@@ -636,44 +863,29 @@ fn apply_small_last(token: &str, small_words: &[String]) -> String {
             }
         }
         if best.is_some() {
-            let mut out = String::with_capacity(token.len() + 4);
-            out.push_str(&token[..start]);
+            let mut out = String::with_capacity(original.len() + 4);
+            out.push_str(&original[..start]);
             out.push_str(&capitalize_str(suffix_text));
-            return out;
+            *token = out;
+            return;
         }
     }
-    token.to_string()
-}
-
-fn match_prefix_exact(text: &str, small: &str) -> Option<usize> {
-    if small.is_empty() {
-        return None;
-    }
-    let mut text_chars = text.chars();
-    let mut matched_bytes = 0usize;
-    for target in small.chars() {
-        match text_chars.next() {
-            Some(c) if c == target => matched_bytes += c.len_utf8(),
-            _ => return None,
-        }
-    }
-    Some(matched_bytes)
 }
 
 fn longest_small_prefix(text: &str, small_words: &[String]) -> Option<usize> {
     let mut best: Option<usize> = None;
     for small in small_words {
-        if let Some(len) = match_prefix_exact(text, small) {
-            if len > 0 && best.is_none_or(|best_len| len > best_len) {
-                best = Some(len);
-            }
+        let len = small.len();
+        if len > 0 && text.starts_with(small.as_str()) && best.is_none_or(|best_len| len > best_len)
+        {
+            best = Some(len);
         }
     }
     best
 }
 
 fn apply_subphrase(text: String, small_words: &[String]) -> String {
-    let mut out = String::with_capacity(text.len());
+    let mut out: Option<String> = None;
     let mut cursor = 0usize;
     let mut pos = 0usize;
     while pos < text.len() {
@@ -688,6 +900,7 @@ fn apply_subphrase(text: String, small_words: &[String]) -> String {
                 if small_start < text.len() {
                     if let Some(len) = longest_small_prefix(&text[small_start..], small_words) {
                         let small_end = small_start + len;
+                        let out = out.get_or_insert_with(|| String::with_capacity(text.len() + 4));
                         out.push_str(&text[cursor..small_start]);
                         out.push_str(&capitalize_str(&text[small_start..small_end]));
                         cursor = small_end;
@@ -699,8 +912,32 @@ fn apply_subphrase(text: String, small_words: &[String]) -> String {
         }
         pos += ch_len;
     }
-    if cursor < text.len() {
-        out.push_str(&text[cursor..]);
+    match out {
+        Some(mut out) => {
+            if cursor < text.len() {
+                out.push_str(&text[cursor..]);
+            }
+            out
+        }
+        None => text,
     }
-    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_uc_initials, re_uc_initials};
+
+    #[test]
+    fn ascii_initials_fast_path_matches_regex() {
+        for word in [
+            "A.", "A.B", "U.S.A", "A.B.", "U.S.A.", "A.B.C.D.", "A.BC.D", "A..B", "AB", "NASA",
+            "É.U", "É.U.S", "A.1",
+        ] {
+            assert_eq!(
+                is_uc_initials(word),
+                re_uc_initials().is_match(word),
+                "word: {word:?}"
+            );
+        }
+    }
 }

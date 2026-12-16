@@ -73,9 +73,10 @@ assert!(daily.matches(Utc.with_ymd_and_hms(2026, 12, 21, 9, 0, 0).unwrap()));
   (`0 0 13 * 5` = every Friday or the 13th). If one side is `*`/`?`, only the
   other constrains.
 
-`next_time`/`previous_time` jump by date and then binary-search the allowed
-times within a day. Impossible schedules such as `0 0 30 2 *` return `None`
-after scanning at most one 400-year Gregorian cycle (146,097 days).
+`next_time`/`previous_time` store field sets in bitmasks, jump over
+disallowed dates and months, and select allowed times of day with bit scans.
+Impossible schedules such as `0 0 30 2 *` return `None` after scanning at most
+one 400-year Gregorian cycle (146,097 days).
 
 Two expressions compare equal when they parse to the same field sets, so
 `@daily == 0 0 * * *` and `0 0 * * 7 == 0 0 * * 0`.

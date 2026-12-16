@@ -72,7 +72,7 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{Datelike, Months, NaiveDate, NaiveDateTime, Timelike};
+use chrono::{Datelike, Months, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 use thiserror::Error;
 
 /// Errors returned when a cron expression is parsed.
@@ -182,41 +182,57 @@ impl Croniter {
 const SEARCH_YEARS: u32 = 400;
 const SEARCH_MONTHS: u32 = SEARCH_YEARS * 12;
 
+const YEAR_MIN: i32 = 1970;
+const YEAR_MAX: i32 = 2099;
+const YEAR_COUNT: usize = (YEAR_MAX - YEAR_MIN + 1) as usize;
+const YEAR_WORDS: usize = YEAR_COUNT.div_ceil(64);
+
 #[derive(Debug, Clone)]
 struct CronSpec {
-    seconds: Vec<u8>,
-    minutes: Vec<u8>,
-    hours: Vec<u8>,
-    months: Vec<u8>,
-    dom: DomSpec,
-    dow: DowSpec,
+    seconds: u64,
+    minutes: u64,
+    hours: u32,
+    months: u16,
+    dom_days: u32,
+    dom_last: bool,
+    dom_unrestricted: bool,
+    dow_days: u8,
+    dow_last: u8,
+    dow_nth: u64,
+    dow_unrestricted: bool,
     /// `None` when no year field was given (any year matches). `Some` for a
     /// 7-field expression: only these years (1970..=2099) match.
-    years: Option<Vec<i32>>,
-}
-
-#[derive(Debug, Clone)]
-struct DomSpec {
-    days: Vec<u8>,
-    last_day: bool,
-    /// `true` when the field was a plain `*` or `?`.
-    unrestricted: bool,
-}
-
-#[derive(Debug, Clone)]
-struct DowSpec {
-    days: Vec<u8>,
-    last_dow: Vec<u8>,
-    nth: Vec<(u8, u8)>,
-    /// `true` when the field was a plain `*` or `?`.
-    unrestricted: bool,
+    years: Option<[u64; YEAR_WORDS]>,
 }
 
 impl CronSpec {
+    fn has_second(&self, second: u32) -> bool {
+        self.seconds & (1u64 << second) != 0
+    }
+
+    fn has_minute(&self, minute: u32) -> bool {
+        self.minutes & (1u64 << minute) != 0
+    }
+
+    fn has_hour(&self, hour: u32) -> bool {
+        self.hours & (1u32 << hour) != 0
+    }
+
+    fn month_allowed(&self, month: u32) -> bool {
+        self.months & (1u16 << (month - 1)) != 0
+    }
+
     fn year_matches(&self, year: i32) -> bool {
-        match &self.years {
+        match self.years {
             None => true,
-            Some(years) => years.contains(&year),
+            Some(mask) => {
+                let offset = year - YEAR_MIN;
+                if !(0..YEAR_COUNT as i32).contains(&offset) {
+                    return false;
+                }
+                let index = offset as usize;
+                mask[index / 64] & (1u64 << (index % 64)) != 0
+            }
         }
     }
 
@@ -224,14 +240,14 @@ impl CronSpec {
         if !self.year_matches(date.year()) {
             return false;
         }
-        if !self.months.contains(&(date.month() as u8)) {
+        if !self.month_allowed(date.month()) {
             return false;
         }
         self.day_matches(date)
     }
 
     fn day_matches(&self, date: NaiveDate) -> bool {
-        match (self.dom.unrestricted, self.dow.unrestricted) {
+        match (self.dom_unrestricted, self.dow_unrestricted) {
             (true, true) => true,
             (false, true) => self.dom_matches(date),
             (true, false) => self.dow_matches(date),
@@ -240,26 +256,26 @@ impl CronSpec {
     }
 
     fn dom_matches(&self, date: NaiveDate) -> bool {
-        let day = date.day() as u8;
-        if self.dom.days.contains(&day) {
+        let day = date.day();
+        if self.dom_days & (1u32 << (day - 1)) != 0 {
             return true;
         }
-        self.dom.last_day && day == days_in_month(date.year(), date.month())
+        self.dom_last && day == u32::from(days_in_month(date.year(), date.month()))
     }
 
     fn dow_matches(&self, date: NaiveDate) -> bool {
-        let weekday = date.weekday().num_days_from_sunday() as u8;
-        if self.dow.days.contains(&weekday) {
+        let weekday = date.weekday().num_days_from_sunday();
+        if self.dow_days & (1u8 << weekday) != 0 {
             return true;
         }
-        let day = date.day() as u8;
-        let dim = days_in_month(date.year(), date.month());
-        if self.dow.last_dow.contains(&weekday) && day + 7 > dim {
+        let day = date.day();
+        let dim = u32::from(days_in_month(date.year(), date.month()));
+        if self.dow_last & (1u8 << weekday) != 0 && day + 7 > dim {
             return true;
         }
-        if !self.dow.nth.is_empty() {
+        if self.dow_nth != 0 {
             let occurrence = (day - 1) / 7 + 1;
-            if self.dow.nth.contains(&(weekday, occurrence)) {
+            if self.dow_nth & (1u64 << (weekday * 8 + occurrence)) != 0 {
                 return true;
             }
         }
@@ -273,47 +289,114 @@ impl CronSpec {
         if !self.year_matches(at.year()) {
             return false;
         }
-        if !self.months.contains(&(at.month() as u8)) {
+        if !self.month_allowed(at.month()) {
             return false;
         }
-        if !self.hours.contains(&(at.hour() as u8)) {
+        if !self.has_hour(at.hour()) {
             return false;
         }
-        if !self.minutes.contains(&(at.minute() as u8)) {
+        if !self.has_minute(at.minute()) {
             return false;
         }
-        if !self.seconds.contains(&(at.second() as u8)) {
+        if !self.has_second(at.second()) {
             return false;
         }
         self.day_matches(at.date())
     }
 
+    /// Earliest allowed time-of-day greater than or equal to `h:m:s`.
+    fn earliest_time_from(&self, h: u32, m: u32, s: u32) -> Option<NaiveTime> {
+        let mut hour_bits = self.hours & (!0u32 << h);
+        while hour_bits != 0 {
+            let hh = hour_bits.trailing_zeros();
+            hour_bits &= hour_bits - 1;
+            let m_start = if hh == h { m } else { 0 };
+            let mut minute_bits = self.minutes & (!0u64 << m_start);
+            while minute_bits != 0 {
+                let mm = minute_bits.trailing_zeros();
+                minute_bits &= minute_bits - 1;
+                let s_start = if hh == h && mm == m { s } else { 0 };
+                let second_bits = self.seconds & (!0u64 << s_start);
+                if second_bits != 0 {
+                    let ss = second_bits.trailing_zeros();
+                    return NaiveTime::from_hms_opt(hh, mm, ss);
+                }
+            }
+        }
+        None
+    }
+
+    /// Latest allowed time-of-day less than or equal to `h:m:s`.
+    fn latest_time_until(&self, h: u32, m: u32, s: u32) -> Option<NaiveTime> {
+        let mut hour_bits = if h >= 23 {
+            self.hours
+        } else {
+            self.hours & ((1u32 << (h + 1)) - 1)
+        };
+        while hour_bits != 0 {
+            let hh = 31 - hour_bits.leading_zeros();
+            hour_bits &= !(1u32 << hh);
+            let m_end = if hh == h { m } else { 59 };
+            let mut minute_bits = if m_end >= 59 {
+                self.minutes
+            } else {
+                self.minutes & ((1u64 << (m_end + 1)) - 1)
+            };
+            while minute_bits != 0 {
+                let mm = 63 - minute_bits.leading_zeros();
+                minute_bits &= !(1u64 << mm);
+                let s_end = if hh == h && mm == m { s } else { 59 };
+                let second_bits = if s_end >= 59 {
+                    self.seconds
+                } else {
+                    self.seconds & ((1u64 << (s_end + 1)) - 1)
+                };
+                if second_bits != 0 {
+                    let ss = 63 - second_bits.leading_zeros();
+                    return NaiveTime::from_hms_opt(hh, mm, ss);
+                }
+            }
+        }
+        None
+    }
+
     /// Earliest match strictly after `cursor`, searching at most 400 years.
     fn next_after(&self, cursor: NaiveDateTime) -> Option<NaiveDateTime> {
         let limit = cursor.date().checked_add_months(Months::new(SEARCH_MONTHS));
-        let mut date = cursor.date();
+        let cursor_date = cursor.date();
+        let mut date = cursor_date;
         loop {
             if let Some(limit) = limit {
                 if date > limit {
                     return None;
                 }
             }
+            if !self.year_matches(date.year()) {
+                let next_year = date.year().checked_add(1)?;
+                date = NaiveDate::from_ymd_opt(next_year, 1, 1)?;
+                continue;
+            }
+            if !self.month_allowed(date.month()) {
+                date = next_allowed_month_start(date, self.months)?;
+                continue;
+            }
             if self.date_allowed(date) {
-                for &hour in &self.hours {
-                    for &minute in &self.minutes {
-                        for &second in &self.seconds {
-                            let Some(time) = date.and_hms_opt(
-                                u32::from(hour),
-                                u32::from(minute),
-                                u32::from(second),
-                            ) else {
-                                continue;
-                            };
-                            if time > cursor {
-                                return Some(time);
-                            }
-                        }
+                let time = if date == cursor_date {
+                    let (h, m, s) = (cursor.hour(), cursor.minute(), cursor.second());
+                    if s < 59 {
+                        self.earliest_time_from(h, m, s + 1)
+                    } else if m < 59 {
+                        self.earliest_time_from(h, m + 1, 0)
+                    } else if h < 23 {
+                        self.earliest_time_from(h + 1, 0, 0)
+                    } else {
+                        None
                     }
+                } else {
+                    self.earliest_time_from(0, 0, 0)
+                };
+                if let Some(time) = time {
+                    return Some(date.and_time(time));
                 }
             }
             date = date.succ_opt()?;
@@ -323,32 +406,141 @@ impl CronSpec {
     /// Latest match strictly before `cursor`, searching at most 400 years.
     fn prev_before(&self, cursor: NaiveDateTime) -> Option<NaiveDateTime> {
         let limit = cursor.date().checked_sub_months(Months::new(SEARCH_MONTHS));
-        let mut date = cursor.date();
+        let cursor_date = cursor.date();
+        let mut date = cursor_date;
         loop {
             if let Some(limit) = limit {
                 if date < limit {
                     return None;
                 }
             }
+            if !self.year_matches(date.year()) {
+                let prev_year = date.year().checked_sub(1)?;
+                date = NaiveDate::from_ymd_opt(prev_year, 12, 31)?;
+                continue;
+            }
+            if !self.month_allowed(date.month()) {
+                date = previous_allowed_month_end(date, self.months)?;
+                continue;
+            }
             if self.date_allowed(date) {
-                for &hour in self.hours.iter().rev() {
-                    for &minute in self.minutes.iter().rev() {
-                        for &second in self.seconds.iter().rev() {
-                            let Some(time) = date.and_hms_opt(
-                                u32::from(hour),
-                                u32::from(minute),
-                                u32::from(second),
-                            ) else {
-                                continue;
-                            };
-                            if time < cursor {
-                                return Some(time);
-                            }
-                        }
+                let bounds = if date == cursor_date {
+                    let (h, m, s) = (cursor.hour(), cursor.minute(), cursor.second());
+                    if cursor.nanosecond() > 0 {
+                        Some((h, m, s))
+                    } else if s > 0 {
+                        Some((h, m, s - 1))
+                    } else if m > 0 {
+                        Some((h, m - 1, 59))
+                    } else if h > 0 {
+                        Some((h - 1, 59, 59))
+                    } else {
+                        None
+                    }
+                } else {
+                    Some((23, 59, 59))
+                };
+                if let Some((h, m, s)) = bounds {
+                    if let Some(time) = self.latest_time_until(h, m, s) {
+                        return Some(date.and_time(time));
                     }
                 }
             }
             date = date.pred_opt()?;
+        }
+    }
+}
+
+fn field_mask_u64(values: &BTreeSet<i64>) -> u64 {
+    values
+        .iter()
+        .fold(0u64, |mask, &value| mask | (1u64 << (value as u32)))
+}
+
+fn field_mask_u32(values: &BTreeSet<i64>) -> u32 {
+    values
+        .iter()
+        .fold(0u32, |mask, &value| mask | (1u32 << (value as u32)))
+}
+
+fn field_mask_months(values: &BTreeSet<i64>) -> u16 {
+    values
+        .iter()
+        .fold(0u16, |mask, &value| mask | (1u16 << (value as u32 - 1)))
+}
+
+fn field_mask_dom_days(values: &BTreeSet<i64>) -> u32 {
+    values
+        .iter()
+        .fold(0u32, |mask, &value| mask | (1u32 << (value as u32 - 1)))
+}
+
+fn field_mask_dow_days(values: &BTreeSet<i64>) -> u8 {
+    values
+        .iter()
+        .fold(0u8, |mask, &value| mask | (1u8 << (value as u32)))
+}
+
+fn field_mask_dow_set(values: &BTreeSet<u8>) -> u8 {
+    values
+        .iter()
+        .fold(0u8, |mask, &value| mask | (1u8 << value))
+}
+
+fn field_mask_nth_dow(values: &[(u8, u8)]) -> u64 {
+    values.iter().fold(0u64, |mask, &(weekday, nth)| {
+        mask | (1u64 << (u32::from(weekday) * 8 + u32::from(nth)))
+    })
+}
+
+fn field_mask_years(values: &BTreeSet<i64>) -> [u64; YEAR_WORDS] {
+    let mut mask = [0u64; YEAR_WORDS];
+    for &value in values {
+        let offset = value - i64::from(YEAR_MIN);
+        if (0..YEAR_COUNT as i64).contains(&offset) {
+            let index = offset as usize;
+            mask[index / 64] |= 1u64 << (index % 64);
+        }
+    }
+    mask
+}
+
+/// First day of the next allowed month after `date`'s month.
+fn next_allowed_month_start(date: NaiveDate, months: u16) -> Option<NaiveDate> {
+    if months == 0 {
+        return None;
+    }
+    let mut year = date.year();
+    let mut month = date.month() + 1;
+    loop {
+        while month <= 12 {
+            if months & (1u16 << (month - 1)) != 0 {
+                return NaiveDate::from_ymd_opt(year, month, 1);
+            }
+            month += 1;
+        }
+        year = year.checked_add(1)?;
+        month = 1;
+    }
+}
+
+/// Last day of the previous allowed month before `date`'s month.
+fn previous_allowed_month_end(date: NaiveDate, months: u16) -> Option<NaiveDate> {
+    if months == 0 {
+        return None;
+    }
+    let mut year = date.year();
+    let mut month = date.month();
+    loop {
+        if month == 1 {
+            year = year.checked_sub(1)?;
+            month = 12;
+        } else {
+            month -= 1;
+        }
+        if months & (1u16 << (month - 1)) != 0 {
+            let day = u32::from(days_in_month(year, month));
+            return NaiveDate::from_ymd_opt(year, month, day);
         }
     }
 }
@@ -718,10 +910,6 @@ fn macro_expansion(trimmed: &str) -> Result<&'static str, CroniterError> {
     }
 }
 
-fn to_u8_vec(values: BTreeSet<i64>) -> Vec<u8> {
-    values.into_iter().map(|value| value as u8).collect()
-}
-
 fn parse_expression(expr: &str) -> Result<CronSpec, CroniterError> {
     let trimmed = expr.trim();
     if trimmed.is_empty() {
@@ -756,33 +944,23 @@ fn parse_expression(expr: &str) -> Result<CronSpec, CroniterError> {
     };
     let years = if count == 7 {
         let year_field = parse_field(fields[6], FieldKind::Year)?;
-        Some(
-            year_field
-                .values
-                .into_iter()
-                .map(|value| value as i32)
-                .collect::<Vec<i32>>(),
-        )
+        Some(field_mask_years(&year_field.values))
     } else {
         None
     };
 
     Ok(CronSpec {
-        seconds: to_u8_vec(seconds.values),
-        minutes: to_u8_vec(minutes.values),
-        hours: to_u8_vec(hours.values),
-        months: to_u8_vec(months.values),
-        dom: DomSpec {
-            days: to_u8_vec(dom.values),
-            last_day: dom.last_day,
-            unrestricted: dom.unrestricted,
-        },
-        dow: DowSpec {
-            days: to_u8_vec(dow.values),
-            last_dow: dow.last_dow.into_iter().collect(),
-            nth: dow.nth_dow,
-            unrestricted: dow.unrestricted,
-        },
+        seconds: field_mask_u64(&seconds.values),
+        minutes: field_mask_u64(&minutes.values),
+        hours: field_mask_u32(&hours.values),
+        months: field_mask_months(&months.values),
+        dom_days: field_mask_dom_days(&dom.values),
+        dom_last: dom.last_day,
+        dom_unrestricted: dom.unrestricted,
+        dow_days: field_mask_dow_days(&dow.values),
+        dow_last: field_mask_dow_set(&dow.last_dow),
+        dow_nth: field_mask_nth_dow(&dow.nth_dow),
+        dow_unrestricted: dow.unrestricted,
         years,
     })
 }

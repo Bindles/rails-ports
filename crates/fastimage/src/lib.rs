@@ -700,52 +700,48 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     if first != Some(b'<') {
         return false;
     }
-    let limit = trimmed.len().min(8192);
-    let lower: Vec<u8> = trimmed[..limit].to_ascii_lowercase();
-    find_subslice(&lower, b"<svg")
+    let head = &trimmed[..trimmed.len().min(8192)];
+    find_svg_start(head)
         .map(|i| {
             matches!(
-                lower.get(i + 4),
+                head.get(i + 4),
                 Some(b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/')
             )
         })
         .unwrap_or(false)
 }
 
-fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() || haystack.len() < needle.len() {
-        return None;
-    }
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+fn find_svg_start(bytes: &[u8]) -> Option<usize> {
+    bytes.windows(4).position(|window| {
+        window[0] == b'<'
+            && window[1].eq_ignore_ascii_case(&b's')
+            && window[2].eq_ignore_ascii_case(&b'v')
+            && window[3].eq_ignore_ascii_case(&b'g')
+    })
 }
 
 fn parse_svg(bytes: &[u8]) -> Result<ImageInfo, FastImageError> {
     let text = String::from_utf8_lossy(bytes);
-    let lower = text.to_ascii_lowercase();
-    let start = find_subslice(lower.as_bytes(), b"<svg").ok_or(FastImageError::UnknownFormat)?;
+    let start = find_svg_start(text.as_bytes()).ok_or(FastImageError::UnknownFormat)?;
     let Some(rel_end) = text[start..].find('>') else {
         return Err(FastImageError::Truncated);
     };
     let tag = &text[start..start + rel_end + 1];
 
-    let width = svg_attr(tag, "width").and_then(|v| parse_svg_length(&v));
-    let height = svg_attr(tag, "height").and_then(|v| parse_svg_length(&v));
+    let width = svg_attr(tag, "width").and_then(parse_svg_length);
+    let height = svg_attr(tag, "height").and_then(parse_svg_length);
 
     if let (Some(w), Some(h)) = (width, height) {
         return info(ImageFormat::Svg, w, h, false, None);
     }
 
     if let Some(view_box) = svg_attr(tag, "viewbox") {
-        let nums: Vec<f64> = view_box
+        let mut nums = view_box
             .split(|c: char| c.is_whitespace() || c == ',')
             .filter(|s| !s.is_empty())
-            .filter_map(|s| s.parse::<f64>().ok())
-            .collect();
-        if nums.len() >= 4 {
-            let w = nums[2];
-            let h = nums[3];
+            .filter_map(|s| s.parse::<f64>().ok());
+        let _ = (nums.next(), nums.next());
+        if let (Some(w), Some(h)) = (nums.next(), nums.next()) {
             if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 {
                 let w = w.round();
                 let h = h.round();
@@ -761,14 +757,14 @@ fn parse_svg(bytes: &[u8]) -> Result<ImageInfo, FastImageError> {
 
 fn parse_svg_length(raw: &str) -> Option<u32> {
     let value = raw.trim();
-    let lower = value.to_ascii_lowercase();
-    let number = if let Some(stripped) = lower.strip_suffix("px") {
-        stripped.trim()
-    } else if lower
-        .chars()
-        .all(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E'))
+    let bytes = value.as_bytes();
+    let number = if bytes.len() >= 2 && bytes[bytes.len() - 2..].eq_ignore_ascii_case(b"px") {
+        value[..value.len() - 2].trim()
+    } else if bytes
+        .iter()
+        .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-' | b'e' | b'E'))
     {
-        lower.as_str()
+        value
     } else {
         return None;
     };
@@ -784,7 +780,7 @@ fn parse_svg_length(raw: &str) -> Option<u32> {
 }
 
 /// Find an attribute value in an opening SVG tag (ASCII attribute names).
-fn svg_attr(tag: &str, name: &str) -> Option<String> {
+fn svg_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let bytes = tag.as_bytes();
     let mut i = 4usize; // after "<svg"
     while i < bytes.len() {
@@ -841,7 +837,7 @@ fn svg_attr(tag: &str, name: &str) -> Option<String> {
             value = &tag[vstart..j];
         }
         if attr_name.eq_ignore_ascii_case(name) {
-            return Some(value.to_string());
+            return Some(value);
         }
         i = j;
     }

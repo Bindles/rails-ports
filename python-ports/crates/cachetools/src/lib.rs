@@ -152,9 +152,160 @@ impl<K: Eq + Hash + Clone, V> FifoCache<K, V> {
 }
 
 #[derive(Debug, Clone)]
-struct RecencyEntry<V> {
+struct RecencyNode<K, V> {
+    key: K,
     value: V,
-    last_used: u64,
+    prev: Option<usize>,
+    next: Option<usize>,
+}
+
+#[derive(Debug, Clone)]
+struct RecencyStore<K, V> {
+    map: HashMap<K, usize>,
+    nodes: Vec<Option<RecencyNode<K, V>>>,
+    free: Vec<usize>,
+    head: Option<usize>,
+    tail: Option<usize>,
+}
+
+impl<K: Eq + Hash + Clone, V> RecencyStore<K, V> {
+    fn new() -> Self {
+        Self {
+            map: HashMap::new(),
+            nodes: Vec::new(),
+            free: Vec::new(),
+            head: None,
+            tail: None,
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.map.len()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.map.is_empty()
+    }
+
+    fn contains(&self, key: &K) -> bool {
+        self.map.contains_key(key)
+    }
+
+    fn detach(&mut self, index: usize) -> RecencyNode<K, V> {
+        let node = self.nodes[index].take().expect("cache node must exist");
+        match node.prev {
+            Some(prev) => {
+                self.nodes[prev].as_mut().expect("previous cache node").next = node.next;
+            }
+            None => self.head = node.next,
+        }
+        match node.next {
+            Some(next) => {
+                self.nodes[next].as_mut().expect("next cache node").prev = node.prev;
+            }
+            None => self.tail = node.prev,
+        }
+        node
+    }
+
+    fn attach_tail(&mut self, index: usize, mut node: RecencyNode<K, V>) {
+        node.prev = self.tail;
+        node.next = None;
+        if let Some(tail) = self.tail {
+            self.nodes[tail].as_mut().expect("tail cache node").next = Some(index);
+        } else {
+            self.head = Some(index);
+        }
+        self.tail = Some(index);
+        self.nodes[index] = Some(node);
+    }
+
+    fn move_to_tail(&mut self, index: usize) {
+        if self.tail == Some(index) {
+            return;
+        }
+        let node = self.detach(index);
+        self.attach_tail(index, node);
+    }
+
+    fn get(&mut self, key: &K) -> Option<&V> {
+        let &index = self.map.get(key)?;
+        self.move_to_tail(index);
+        self.nodes[index].as_ref().map(|node| &node.value)
+    }
+
+    fn peek(&self, key: &K) -> Option<&V> {
+        let index = *self.map.get(key)?;
+        self.nodes[index].as_ref().map(|node| &node.value)
+    }
+
+    fn remove_node(&mut self, index: usize) -> RecencyNode<K, V> {
+        let node = self.detach(index);
+        self.free.push(index);
+        node
+    }
+
+    fn evict(&mut self, from_tail: bool) {
+        let victim = if from_tail {
+            self.tail.or(self.head)
+        } else {
+            self.head.or(self.tail)
+        };
+        if let Some(index) = victim {
+            let node = self.remove_node(index);
+            self.map.remove(&node.key);
+        }
+    }
+
+    fn insert(&mut self, key: K, value: V, maxsize: usize, evict_most_recent: bool) -> Option<V> {
+        if let Some(&index) = self.map.get(&key) {
+            self.move_to_tail(index);
+            let node = self.nodes[index].as_mut().expect("cache node must exist");
+            return Some(std::mem::replace(&mut node.value, value));
+        }
+        if maxsize > 0 && self.map.len() >= maxsize {
+            self.evict(evict_most_recent);
+        }
+        let index = self.free.pop().unwrap_or(self.nodes.len());
+        if index == self.nodes.len() {
+            self.nodes.push(None);
+        }
+        self.map.insert(key.clone(), index);
+        self.attach_tail(
+            index,
+            RecencyNode {
+                key,
+                value,
+                prev: None,
+                next: None,
+            },
+        );
+        None
+    }
+
+    fn remove(&mut self, key: &K) -> Option<V> {
+        let index = self.map.remove(key)?;
+        Some(self.remove_node(index).value)
+    }
+
+    fn clear(&mut self) {
+        self.map.clear();
+        self.nodes.clear();
+        self.free.clear();
+        self.head = None;
+        self.tail = None;
+    }
+
+    fn keys(&self) -> Vec<K> {
+        let mut keys = Vec::with_capacity(self.map.len());
+        let mut next = self.head;
+        while let Some(index) = next {
+            let node = self.nodes[index].as_ref().expect("cache node must exist");
+            keys.push(node.key.clone());
+            next = node.next;
+        }
+        keys
+    }
 }
 
 /// A least-recently-used cache. When full, the least recently used key is
@@ -178,8 +329,7 @@ struct RecencyEntry<V> {
 #[derive(Debug, Clone)]
 pub struct LruCache<K, V> {
     maxsize: usize,
-    map: HashMap<K, RecencyEntry<V>>,
-    tick: u64,
+    store: RecencyStore<K, V>,
 }
 
 impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
@@ -188,15 +338,8 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
     pub fn new(maxsize: usize) -> LruCache<K, V> {
         LruCache {
             maxsize,
-            map: HashMap::new(),
-            tick: 0,
+            store: RecencyStore::new(),
         }
-    }
-
-    fn next_tick(&mut self) -> u64 {
-        let tick = self.tick;
-        self.tick = self.tick.wrapping_add(1);
-        tick
     }
 
     /// Returns the configured capacity (`0` means unbounded).
@@ -206,36 +349,29 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
 
     /// Returns the number of stored entries.
     pub fn len(&self) -> usize {
-        self.map.len()
+        self.store.len()
     }
 
     /// Returns `true` when the cache holds no entries.
     pub fn is_empty(&self) -> bool {
-        self.map.is_empty()
+        self.store.is_empty()
     }
 
     /// Returns `true` when `key` is stored. Does not count as a use.
     pub fn contains(&self, key: &K) -> bool {
-        self.map.contains_key(key)
+        self.store.contains(key)
     }
 
     /// Returns a reference to the value stored for `key` and marks `key` as
     /// most recently used.
     pub fn get(&mut self, key: &K) -> Option<&V> {
-        let tick = self.next_tick();
-        match self.map.get_mut(key) {
-            Some(entry) => {
-                entry.last_used = tick;
-                Some(&entry.value)
-            }
-            None => None,
-        }
+        self.store.get(key)
     }
 
     /// Returns a reference to the value stored for `key` without marking it as
     /// used.
     pub fn peek(&self, key: &K) -> Option<&V> {
-        self.map.get(key).map(|entry| &entry.value)
+        self.store.peek(key)
     }
 
     /// Inserts `value` for `key` and marks it as most recently used.
@@ -244,47 +380,23 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
     /// A new key on a full cache evicts the least recently used entry and
     /// returns `None`.
     pub fn insert(&mut self, key: K, value: V) -> Option<V> {
-        let tick = self.next_tick();
-        if let Some(entry) = self.map.get_mut(&key) {
-            entry.last_used = tick;
-            return Some(std::mem::replace(&mut entry.value, value));
-        }
-        if self.maxsize > 0 && self.map.len() >= self.maxsize {
-            if let Some(victim) = self
-                .map
-                .iter()
-                .min_by_key(|(_, entry)| entry.last_used)
-                .map(|(stored, _)| stored.clone())
-            {
-                self.map.remove(&victim);
-            }
-        }
-        self.map.insert(
-            key,
-            RecencyEntry {
-                value,
-                last_used: tick,
-            },
-        );
-        None
+        self.store.insert(key, value, self.maxsize, false)
     }
 
     /// Removes `key` and returns its value, if present.
     pub fn remove(&mut self, key: &K) -> Option<V> {
-        self.map.remove(key).map(|entry| entry.value)
+        self.store.remove(key)
     }
 
     /// Removes all entries.
     pub fn clear(&mut self) {
-        self.map.clear();
+        self.store.clear();
     }
 
     /// Returns the stored keys from least recently used (the next victim) to
     /// most recently used.
     pub fn keys(&self) -> Vec<K> {
-        let mut entries: Vec<(&K, &RecencyEntry<V>)> = self.map.iter().collect();
-        entries.sort_by_key(|(_, entry)| entry.last_used);
-        entries.into_iter().map(|(key, _)| key.clone()).collect()
+        self.store.keys()
     }
 }
 
@@ -310,8 +422,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
 #[derive(Debug, Clone)]
 pub struct MruCache<K, V> {
     maxsize: usize,
-    map: HashMap<K, RecencyEntry<V>>,
-    tick: u64,
+    store: RecencyStore<K, V>,
 }
 
 impl<K: Eq + Hash + Clone, V> MruCache<K, V> {
@@ -320,15 +431,8 @@ impl<K: Eq + Hash + Clone, V> MruCache<K, V> {
     pub fn new(maxsize: usize) -> MruCache<K, V> {
         MruCache {
             maxsize,
-            map: HashMap::new(),
-            tick: 0,
+            store: RecencyStore::new(),
         }
-    }
-
-    fn next_tick(&mut self) -> u64 {
-        let tick = self.tick;
-        self.tick = self.tick.wrapping_add(1);
-        tick
     }
 
     /// Returns the configured capacity (`0` means unbounded).
@@ -338,36 +442,29 @@ impl<K: Eq + Hash + Clone, V> MruCache<K, V> {
 
     /// Returns the number of stored entries.
     pub fn len(&self) -> usize {
-        self.map.len()
+        self.store.len()
     }
 
     /// Returns `true` when the cache holds no entries.
     pub fn is_empty(&self) -> bool {
-        self.map.is_empty()
+        self.store.is_empty()
     }
 
     /// Returns `true` when `key` is stored. Does not count as a use.
     pub fn contains(&self, key: &K) -> bool {
-        self.map.contains_key(key)
+        self.store.contains(key)
     }
 
     /// Returns a reference to the value stored for `key` and marks `key` as
     /// most recently used.
     pub fn get(&mut self, key: &K) -> Option<&V> {
-        let tick = self.next_tick();
-        match self.map.get_mut(key) {
-            Some(entry) => {
-                entry.last_used = tick;
-                Some(&entry.value)
-            }
-            None => None,
-        }
+        self.store.get(key)
     }
 
     /// Returns a reference to the value stored for `key` without marking it as
     /// used.
     pub fn peek(&self, key: &K) -> Option<&V> {
-        self.map.get(key).map(|entry| &entry.value)
+        self.store.peek(key)
     }
 
     /// Inserts `value` for `key` and marks it as most recently used.
@@ -376,47 +473,23 @@ impl<K: Eq + Hash + Clone, V> MruCache<K, V> {
     /// A new key on a full cache evicts the most recently used entry and
     /// returns `None`.
     pub fn insert(&mut self, key: K, value: V) -> Option<V> {
-        let tick = self.next_tick();
-        if let Some(entry) = self.map.get_mut(&key) {
-            entry.last_used = tick;
-            return Some(std::mem::replace(&mut entry.value, value));
-        }
-        if self.maxsize > 0 && self.map.len() >= self.maxsize {
-            if let Some(victim) = self
-                .map
-                .iter()
-                .max_by_key(|(_, entry)| entry.last_used)
-                .map(|(stored, _)| stored.clone())
-            {
-                self.map.remove(&victim);
-            }
-        }
-        self.map.insert(
-            key,
-            RecencyEntry {
-                value,
-                last_used: tick,
-            },
-        );
-        None
+        self.store.insert(key, value, self.maxsize, true)
     }
 
     /// Removes `key` and returns its value, if present.
     pub fn remove(&mut self, key: &K) -> Option<V> {
-        self.map.remove(key).map(|entry| entry.value)
+        self.store.remove(key)
     }
 
     /// Removes all entries.
     pub fn clear(&mut self) {
-        self.map.clear();
+        self.store.clear();
     }
 
     /// Returns the stored keys from least recently used to most recently used
     /// (the next victim is the last key).
     pub fn keys(&self) -> Vec<K> {
-        let mut entries: Vec<(&K, &RecencyEntry<V>)> = self.map.iter().collect();
-        entries.sort_by_key(|(_, entry)| entry.last_used);
-        entries.into_iter().map(|(key, _)| key.clone()).collect()
+        self.store.keys()
     }
 }
 
@@ -882,21 +955,16 @@ impl<K: Eq + Hash + Clone, V> TtlCache<K, V> {
 
     /// Removes every entry expired at `now` and returns how many were removed.
     pub fn remove_expired(&mut self, now: Instant) -> usize {
-        let expired: Vec<K> = self
-            .map
-            .iter()
-            .filter(|(_, entry)| Self::is_expired_at(entry.inserted_at, self.ttl, now))
-            .map(|(key, _)| key.clone())
-            .collect();
-        if expired.is_empty() {
-            return 0;
+        let before = self.map.len();
+        let ttl = self.ttl;
+        self.map
+            .retain(|_, entry| !Self::is_expired_at(entry.inserted_at, ttl, now));
+        let removed = before - self.map.len();
+        if removed > 0 {
+            let map = &self.map;
+            self.order.retain(|stored| map.contains_key(stored));
         }
-        for key in &expired {
-            self.map.remove(key);
-        }
-        let map = &self.map;
-        self.order.retain(|stored| map.contains_key(stored));
-        expired.len()
+        removed
     }
 
     /// Removes all entries, expired or not.

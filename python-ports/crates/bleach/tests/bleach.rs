@@ -593,3 +593,44 @@ fn defaults_display_and_traits() {
         "Cleaner { tags: 1, attributes: 1, protocols: 1, strip: true, strip_comments: true }"
     );
 }
+
+#[test]
+fn allow_lists_and_protocol_decoding_fast_paths() {
+    let cleaner = Cleaner::new()
+        .tags(&["a", "b", "i", "b"])
+        .add_tags(&["i", "u"])
+        .attributes("a", &["href", "title"])
+        .add_attributes("a", &["href", "rel"])
+        .protocols(&["HTTPS", "https", "mailto"]);
+    assert_eq!(
+        cleaner.to_string(),
+        "Cleaner { tags: 4, attributes: 1, protocols: 2, strip: false, strip_comments: true }"
+    );
+    assert_eq!(
+        cleaner.clean("<b>x</b><i>y</i><u>z</u>"),
+        "<b>x</b><i>y</i><u>z</u>"
+    );
+    assert_eq!(
+        cleaner.clean("<a href=\"h&#116;tps://example.com\">x</a>"),
+        "<a href=\"https://example.com\">x</a>"
+    );
+    assert_eq!(
+        cleaner.clean("<a href=\"java&#x09;script:alert(1)\">x</a>"),
+        "<a>x</a>"
+    );
+    let duplicate = Cleaner::new().attributes("a", &["href"]);
+    assert_eq!(
+        duplicate.clean("<a href=\"javascript:1\" href=\"https://ok\">x</a>"),
+        "<a>x</a>"
+    );
+    let attr = Cleaner::new().attributes("a", &["title"]);
+    assert_eq!(
+        attr.clean("<a title=\"plain &amp; <tag> &quot;x&quot; &unknown;\">x</a>"),
+        "<a title=\"plain &amp; &lt;tag&gt; &quot;x&quot; &amp;unknown;\">x</a>"
+    );
+    let upper = Cleaner::new().attributes("A", &["HREF", "TITLE"]);
+    assert_eq!(
+        upper.clean("<a HREF=\"https://example.com\" title=\"x\">x</a>"),
+        "<a href=\"https://example.com\" title=\"x\">x</a>"
+    );
+}

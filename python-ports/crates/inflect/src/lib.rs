@@ -104,14 +104,17 @@ fn first_char(s: &str) -> char {
 }
 
 fn ends_ci(chars: &[char], suffix: &str) -> bool {
-    let suffix_chars: Vec<char> = suffix.chars().collect();
-    if chars.len() < suffix_chars.len() {
-        return false;
+    let mut suffix_chars = suffix.chars().rev();
+    let mut chars_iter = chars.iter().rev();
+    loop {
+        match suffix_chars.next() {
+            Some(expected) => match chars_iter.next() {
+                Some(actual) if actual.eq_ignore_ascii_case(&expected) => {}
+                _ => return false,
+            },
+            None => return true,
+        }
     }
-    chars[chars.len() - suffix_chars.len()..]
-        .iter()
-        .zip(suffix_chars.iter())
-        .all(|(a, b)| a.eq_ignore_ascii_case(b))
 }
 
 fn is_vowel_or_y(ch: char) -> bool {
@@ -291,13 +294,10 @@ pub fn pluralize(word: &str) -> String {
         return assemble(&c[..n - 8], &c[n - 8..n - 2], "sby");
     }
     // 7. (matr|vert|ind)(?:ix|ex)$ -> \1ices
-    for stem in ["matr", "vert", "ind"] {
-        for ending in ["ix", "ex"] {
-            let suffix = format!("{stem}{ending}");
-            if ends_ci(&c, &suffix) {
-                let l = suffix.len();
-                return assemble(&c[..n - l], &c[n - l..n - 2], "ices");
-            }
+    for suffix in ["matrix", "matrex", "vertix", "vertex", "indix", "index"] {
+        if ends_ci(&c, suffix) {
+            let l = suffix.len();
+            return assemble(&c[..n - l], &c[n - l..n - 2], "ices");
         }
     }
     // 8. (x|ch|ss|sh)$ -> \1es
@@ -350,9 +350,8 @@ pub fn pluralize(word: &str) -> String {
         return assemble(&c[..n - 3], &c[n - 3..n - 2], "a");
     }
     // 16. (buffal|potat|tomat)o$ -> \1oes
-    for stem in ["buffal", "potat", "tomat"] {
-        let suffix = format!("{stem}o");
-        if ends_ci(&c, &suffix) {
+    for suffix in ["buffalo", "potato", "tomato"] {
+        if ends_ci(&c, suffix) {
             let l = suffix.len();
             return assemble(&c[..n - l], &c[n - l..n - 1], "oes");
         }
@@ -375,17 +374,15 @@ pub fn pluralize(word: &str) -> String {
         return assemble(&c[..n - 4], &c[n - 4..], "es");
     }
     // 19. (octop|vir)i$ -> \1i
-    for stem in ["octop", "vir"] {
-        let suffix = format!("{stem}i");
-        if ends_ci(&c, &suffix) {
+    for suffix in ["octopi", "viri"] {
+        if ends_ci(&c, suffix) {
             let l = suffix.len();
             return assemble(&c[..n - l], &c[n - l..n - 1], "i");
         }
     }
     // 20. (octop|vir)us$ -> \1i
-    for stem in ["octop", "vir"] {
-        let suffix = format!("{stem}us");
-        if ends_ci(&c, &suffix) {
+    for suffix in ["octopus", "virus"] {
+        if ends_ci(&c, suffix) {
             let l = suffix.len();
             return assemble(&c[..n - l], &c[n - l..n - 2], "i");
         }
@@ -479,14 +476,15 @@ pub fn singularize(word: &str) -> String {
         return word.to_string();
     }
     // 8. (octop|vir)(us|i)$ -> \1us
-    for stem in ["octop", "vir"] {
-        for ending in ["us", "i"] {
-            let suffix = format!("{stem}{ending}");
-            if ends_ci(&c, &suffix) {
-                let l = suffix.len();
-                let tail = ending.len();
-                return assemble(&c[..n - l], &c[n - l..n - tail], "us");
-            }
+    for (suffix, tail) in [
+        ("octopus", 2usize),
+        ("octopi", 1),
+        ("virus", 2),
+        ("viri", 1),
+    ] {
+        if ends_ci(&c, suffix) {
+            let l = suffix.len();
+            return assemble(&c[..n - l], &c[n - l..n - tail], "us");
         }
     }
     // 9. ^(a)x[ie]s$ -> \1xis
@@ -494,11 +492,9 @@ pub fn singularize(word: &str) -> String {
         return assemble(&[], &c[..1], "xis");
     }
     // 10. (cris|test)(is|es)$ -> \1is
-    for stem in ["cris", "test"] {
-        for ending in ["is", "es"] {
-            if ends_ci(&c, &format!("{stem}{ending}")) {
-                return assemble(&c[..n - 6], &c[n - 6..n - 2], "is");
-            }
+    for suffix in ["crisis", "crises", "testis", "testes"] {
+        if ends_ci(&c, suffix) {
+            return assemble(&c[..n - 6], &c[n - 6..n - 2], "is");
         }
     }
     // 11. (shoe)s$ -> \1
@@ -628,30 +624,31 @@ pub fn singularize(word: &str) -> String {
 /// assert_eq!(inflect::camelize("active record", true), "ActiveRecord");
 /// ```
 pub fn camelize(word: &str, uppercase_first_letter: bool) -> String {
-    let mut result = word
-        .split('/')
-        .map(camelize_segment)
-        .collect::<Vec<String>>()
-        .join("::");
+    let mut result = String::with_capacity(word.len() + 4);
+    for (index, segment) in word.split('/').enumerate() {
+        if index > 0 {
+            result.push_str("::");
+        }
+        push_camelize_segment(segment, &mut result);
+    }
     if !uppercase_first_letter {
         if let Some(first) = result.chars().next() {
             let lowered: String = first.to_lowercase().collect();
-            let rest = &result[first.len_utf8()..];
-            result = format!("{lowered}{rest}");
+            result.replace_range(..first.len_utf8(), &lowered);
         }
     }
     result
 }
 
-fn camelize_segment(segment: &str) -> String {
-    let normalized = segment.replace(' ', "_");
-    let mut out = String::with_capacity(normalized.len());
+fn push_camelize_segment(segment: &str, out: &mut String) {
+    let mut chars = segment.chars();
     let mut upper_next = true;
-    let mut chars = normalized.chars();
-    while let Some(ch) = chars.next() {
+    while let Some(raw) = chars.next() {
+        let ch = if raw == ' ' { '_' } else { raw };
         if ch == '_' {
             match chars.next() {
-                Some(next) => {
+                Some(next_raw) => {
+                    let next = if next_raw == ' ' { '_' } else { next_raw };
                     out.extend(next.to_uppercase());
                     upper_next = false;
                 }
@@ -664,7 +661,6 @@ fn camelize_segment(segment: &str) -> String {
             out.push(ch);
         }
     }
-    out
 }
 
 /// Makes an underscored, lowercase form of a CamelCase name.
@@ -681,29 +677,41 @@ fn camelize_segment(segment: &str) -> String {
 /// ```
 pub fn underscore(word: &str) -> String {
     let chars: Vec<char> = word.chars().collect();
-    let mut step1 = String::with_capacity(word.len() + 4);
-    for (i, &ch) in chars.iter().enumerate() {
-        step1.push(ch);
+    let mut out = String::with_capacity(word.len() + 4);
+    let mut previous: Option<char> = None;
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        if let Some(prev) = previous {
+            if (prev.is_ascii_lowercase() || prev.is_ascii_digit()) && ch.is_ascii_uppercase() {
+                out.push('_');
+            }
+        }
+        if ch == '-' {
+            out.push('_');
+            previous = Some('_');
+            i += 1;
+            continue;
+        }
+        if ch == ':' && i + 1 < chars.len() && chars[i + 1] == ':' {
+            out.push('/');
+            previous = Some('/');
+            i += 2;
+            continue;
+        }
+        out.push(ch);
+        previous = Some(ch);
         if ch.is_ascii_uppercase()
             && i + 2 < chars.len()
             && chars[i + 1].is_ascii_uppercase()
             && chars[i + 2].is_ascii_lowercase()
         {
-            step1.push('_');
+            out.push('_');
+            previous = Some('_');
         }
+        i += 1;
     }
-    let step1_chars: Vec<char> = step1.chars().collect();
-    let mut step2 = String::with_capacity(step1.len() + 4);
-    for (i, &ch) in step1_chars.iter().enumerate() {
-        if i > 0 {
-            let prev = step1_chars[i - 1];
-            if (prev.is_ascii_lowercase() || prev.is_ascii_digit()) && ch.is_ascii_uppercase() {
-                step2.push('_');
-            }
-        }
-        step2.push(ch);
-    }
-    step2.replace('-', "_").replace("::", "/").to_lowercase()
+    out.to_lowercase()
 }
 
 /// Replaces underscores with dashes.
@@ -729,14 +737,16 @@ pub fn dasherize(word: &str) -> String {
 pub fn humanize(word: &str) -> String {
     let trimmed = word.trim_matches('_');
     let without_id = trimmed.strip_suffix("_id").unwrap_or(trimmed);
-    let spaced = without_id.replace('_', " ").to_lowercase();
-    let mut chars = spaced.chars();
-    let mut out = String::with_capacity(spaced.len());
-    if let Some(first) = chars.next() {
-        out.extend(first.to_uppercase());
-        out.push_str(chars.as_str());
+    let mut spaced = String::with_capacity(without_id.len());
+    for ch in without_id.chars() {
+        spaced.push(if ch == '_' { ' ' } else { ch });
     }
-    out
+    let mut lowered = spaced.to_lowercase();
+    if let Some(first) = lowered.chars().next() {
+        let upper: String = first.to_uppercase().collect();
+        lowered.replace_range(..first.len_utf8(), &upper);
+    }
+    lowered
 }
 
 /// Capitalizes every word of a phrase like a title.
@@ -777,13 +787,16 @@ pub fn titleize(word: &str) -> String {
 /// right before a CamelCase word (`2NDPlace` -> `2ndPlace`).
 fn lowercase_ordinal_suffixes(word: &str) -> String {
     let chars: Vec<char> = word.chars().collect();
-    let mut out = chars.clone();
+    let mut out = String::with_capacity(word.len());
     let mut i = 0;
     while i < chars.len() {
         if chars[i].is_ascii_digit() {
             let start = i;
             while i < chars.len() && chars[i].is_ascii_digit() {
                 i += 1;
+            }
+            for &digit in &chars[start..i] {
+                out.push(digit);
             }
             let preceded_by_digit = start > 0 && chars[start - 1].is_ascii_digit();
             if !preceded_by_digit && i + 1 < chars.len() {
@@ -801,17 +814,18 @@ fn lowercase_ordinal_suffixes(word: &str) -> String {
                             && after + 1 < chars.len()
                             && chars[after + 1].is_lowercase());
                     if at_boundary {
-                        out[i] = first;
-                        out[i + 1] = second;
+                        out.push(first);
+                        out.push(second);
                         i += 2;
                     }
                 }
             }
             continue;
         }
+        out.push(chars[i]);
         i += 1;
     }
-    out.into_iter().collect()
+    out
 }
 
 /// Creates the plural name of a table from a class or entity name.
@@ -875,7 +889,10 @@ pub fn ordinalize(input: &str) -> String {
             _ => "th",
         }
     };
-    format!("{input}{suffix}")
+    let mut out = String::with_capacity(input.len() + suffix.len());
+    out.push_str(input);
+    out.push_str(suffix);
+    out
 }
 
 /// Transforms a phrase into a URL-friendly parameter.
@@ -904,11 +921,16 @@ pub fn parameterize(input: &str, separator: &str) -> String {
         }
     }
     if !separator.is_empty() {
-        while let Some(rest) = out.strip_prefix(separator) {
-            out = rest.to_string();
+        let mut start = 0;
+        while out[start..].starts_with(separator) {
+            start += separator.len();
         }
-        while let Some(rest) = out.strip_suffix(separator) {
-            out = rest.to_string();
+        let mut end = out.len();
+        while end >= start + separator.len() && out[..end].ends_with(separator) {
+            end -= separator.len();
+        }
+        if start > 0 || end < out.len() {
+            return out[start..end].to_string();
         }
     }
     out

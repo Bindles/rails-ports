@@ -38,10 +38,14 @@ use std::hash::Hash;
 /// assert_eq!(more_itertools::chunked::<i32>(&[1, 2], 0), Vec::<Vec<i32>>::new());
 /// ```
 pub fn chunked<T: Clone>(items: &[T], size: usize) -> Vec<Vec<T>> {
-    if size == 0 {
+    if size == 0 || items.is_empty() {
         return Vec::new();
     }
-    items.chunks(size).map(<[T]>::to_vec).collect()
+    let mut chunks = Vec::with_capacity(items.len().div_ceil(size));
+    for chunk in items.chunks(size) {
+        chunks.push(chunk.to_vec());
+    }
+    chunks
 }
 
 /// Returns all overlapping windows of length `n`.
@@ -57,7 +61,11 @@ pub fn windowed<T: Clone>(items: &[T], n: usize) -> Vec<Vec<T>> {
     if n == 0 || items.len() < n {
         return Vec::new();
     }
-    items.windows(n).map(<[T]>::to_vec).collect()
+    let mut windows = Vec::with_capacity(items.len() - n + 1);
+    for window in items.windows(n) {
+        windows.push(window.to_vec());
+    }
+    windows
 }
 
 /// Returns consecutive pairs `(items[i], items[i + 1])`.
@@ -69,10 +77,11 @@ pub fn windowed<T: Clone>(items: &[T], n: usize) -> Vec<Vec<T>> {
 /// assert!(more_itertools::pairwise(&[1]).is_empty());
 /// ```
 pub fn pairwise<T: Clone>(items: &[T]) -> Vec<(T, T)> {
-    items
-        .windows(2)
-        .map(|window| (window[0].clone(), window[1].clone()))
-        .collect()
+    let mut pairs = Vec::with_capacity(items.len().saturating_sub(1));
+    for window in items.windows(2) {
+        pairs.push((window[0].clone(), window[1].clone()));
+    }
+    pairs
 }
 
 /// Returns the first item that matches `predicate`, or `default`.
@@ -103,8 +112,8 @@ where
 /// );
 /// ```
 pub fn unique_everseen<T: Eq + Hash + Clone>(items: &[T]) -> Vec<T> {
-    let mut seen: HashSet<&T> = HashSet::new();
-    let mut out = Vec::new();
+    let mut seen: HashSet<&T> = HashSet::with_capacity(items.len());
+    let mut out = Vec::with_capacity(items.len());
     for item in items {
         if seen.insert(item) {
             out.push(item.clone());
@@ -124,7 +133,7 @@ pub fn unique_everseen<T: Eq + Hash + Clone>(items: &[T]) -> Vec<T> {
 /// );
 /// ```
 pub fn unique_justseen<T: Eq + Clone>(items: &[T]) -> Vec<T> {
-    let mut out: Vec<T> = Vec::new();
+    let mut out: Vec<T> = Vec::with_capacity(items.len());
     for item in items {
         if out.last() != Some(item) {
             out.push(item.clone());
@@ -167,8 +176,14 @@ where
 /// assert_eq!(more_itertools::roundrobin(&lists), vec![1, 4, 6, 2, 5, 3]);
 /// ```
 pub fn roundrobin<T: Clone>(lists: &[Vec<T>]) -> Vec<T> {
-    let max_len = lists.iter().map(Vec::len).max().unwrap_or(0);
-    let mut out = Vec::with_capacity(lists.iter().map(Vec::len).sum());
+    let mut total = 0usize;
+    let mut max_len = 0usize;
+    for list in lists {
+        let len = list.len();
+        total += len;
+        max_len = max_len.max(len);
+    }
+    let mut out = Vec::with_capacity(total);
     for index in 0..max_len {
         for list in lists {
             if let Some(item) = list.get(index) {
@@ -188,7 +203,7 @@ pub fn roundrobin<T: Clone>(lists: &[Vec<T>]) -> Vec<T> {
 pub fn flatten<T: Clone>(lists: &[Vec<T>]) -> Vec<T> {
     let mut out = Vec::with_capacity(lists.iter().map(Vec::len).sum());
     for list in lists {
-        out.extend(list.iter().cloned());
+        out.extend_from_slice(list);
     }
     out
 }
@@ -206,22 +221,16 @@ pub fn flatten<T: Clone>(lists: &[Vec<T>]) -> Vec<T> {
 /// assert_eq!(more_itertools::grouper(&[1, 2, 3], 3, 0), vec![vec![1, 2, 3]]);
 /// ```
 pub fn grouper<T: Clone>(items: &[T], n: usize, fill: T) -> Vec<Vec<T>> {
-    if n == 0 {
+    if n == 0 || items.is_empty() {
         return Vec::new();
     }
-    let mut groups = Vec::new();
-    let mut current: Vec<T> = Vec::with_capacity(n);
-    for item in items {
-        current.push(item.clone());
-        if current.len() == n {
-            groups.push(std::mem::replace(&mut current, Vec::with_capacity(n)));
+    let mut groups = Vec::with_capacity(items.len().div_ceil(n));
+    for chunk in items.chunks(n) {
+        let mut group = chunk.to_vec();
+        if group.len() < n {
+            group.resize(n, fill.clone());
         }
-    }
-    if !current.is_empty() {
-        while current.len() < n {
-            current.push(fill.clone());
-        }
-        groups.push(current);
+        groups.push(group);
     }
     groups
 }
@@ -263,7 +272,7 @@ where
 /// assert_eq!(more_itertools::take(&[1, 2, 3], 10), vec![1, 2, 3]);
 /// ```
 pub fn take<T: Clone>(items: &[T], n: usize) -> Vec<T> {
-    items.iter().take(n).cloned().collect()
+    items[..n.min(items.len())].to_vec()
 }
 
 /// Returns a copy of the items after skipping the first `n` items.
@@ -275,5 +284,5 @@ pub fn take<T: Clone>(items: &[T], n: usize) -> Vec<T> {
 /// assert!(more_itertools::drop_n(&[1, 2], 5).is_empty());
 /// ```
 pub fn drop_n<T: Clone>(items: &[T], n: usize) -> Vec<T> {
-    items.iter().skip(n).cloned().collect()
+    items[n.min(items.len())..].to_vec()
 }

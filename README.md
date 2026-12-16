@@ -10,8 +10,8 @@ Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) al
 **Status:** 0.1.0 delivered — the original 25 cards (30 crates), the 6 Wave 6
 backlog cards (7 crates), Wave 7 (4 cards: 4 crates) and the top 20 Rails gems
 wave (20 crates) are done: 61 crates in this workspace, an Axum example app,
-and a backlog of more gems for the next boards. A performance and redundancy
-polish pass optimized hot paths and reduced temporary allocations across both
+and a backlog of more gems for the next boards. Two performance and redundancy
+polish passes optimized hot paths and reduced temporary allocations across both
 workspaces without changing public contracts; see the delivery log in
 [`TASKS.md`](TASKS.md). Workspace CI runs fmt, clippy
 (`-D warnings`) and `cargo test --workspace --all-features --locked`. See

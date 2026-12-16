@@ -291,7 +291,7 @@ gem.
 - **Runtime dependencies:** none.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 22 test functions across `src/` and `tests/`; files: `tests/bleach.rs`; workspace command: `cd python-ports && cargo test -p bleach --all-features --locked --offline`.
+- **Tests:** 23 test functions across `src/` and `tests/`; files: `tests/bleach.rs`; workspace command: `cd python-ports && cargo test -p bleach --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour · Divergences and limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -326,7 +326,7 @@ view, views, associations, roots, render-many).
 - **Runtime dependencies:** none.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 27 test functions across `src/` and `tests/`; files: `tests/cachetools.rs`; workspace command: `cd python-ports && cargo test -p cachetools --all-features --locked --offline`.
+- **Tests:** 31 test functions across `src/` and `tests/`; files: `tests/cachetools.rs`; workspace command: `cd python-ports && cargo test -p cachetools --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour · Divergences from the Python package · Limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -429,7 +429,7 @@ view, views, associations, roots, render-many).
 - **Runtime dependencies:** `chrono 0.4`, `thiserror 2`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 26 test functions across `src/` and `tests/`; files: `tests/croniter.rs`; workspace command: `cd python-ports && cargo test -p croniter --all-features --locked --offline`.
+- **Tests:** 28 test functions across `src/` and `tests/`; files: `tests/croniter.rs`; workspace command: `cd python-ports && cargo test -p croniter --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Expression syntax · Behaviour · Divergences from the Python package and limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -616,7 +616,7 @@ Shopify gem).
 - **Runtime dependencies:** `thiserror 2`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 31 test functions across `src/` and `tests/`; files: `tests/fastimage.rs`; workspace command: `cargo test -p fastimage --all-features --locked --offline`.
+- **Tests:** 32 test functions across `src/` and `tests/`; files: `tests/fastimage.rs`; workspace command: `cargo test -p fastimage --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Formats read · Behaviour notes and divergences · Limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -720,7 +720,7 @@ subset of `EtOrbi` natural-language phrases).
 - **Runtime dependencies:** `chrono 0.4`, `thiserror 2`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 25 test functions across `src/` and `tests/`; files: `tests/fugit.rs`; workspace command: `cargo test -p fugit --all-features --locked --offline`.
+- **Tests:** 27 test functions across `src/` and `tests/`; files: `tests/fugit.rs`; workspace command: `cargo test -p fugit --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Cron syntax · Duration · EtOrbi subset · Limits and divergences · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -892,7 +892,7 @@ algorithm, <https://hashids.org>).
 - **Runtime dependencies:** `deunicode 1`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 17 test functions across `src/` and `tests/`; files: `tests/inflect.rs`; workspace command: `cd python-ports && cargo test -p inflect --all-features --locked --offline`.
+- **Tests:** 18 test functions across `src/` and `tests/`; files: `tests/inflect.rs`; workspace command: `cd python-ports && cargo test -p inflect --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour · Divergences from the Python package · Limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -1269,7 +1269,7 @@ encodings, charsets and attachments.
 - **Runtime dependencies:** none.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 24 test functions across `src/` and `tests/`; files: `tests/more_itertools.rs`; workspace command: `cd python-ports && cargo test -p more-itertools --all-features --locked --offline`.
+- **Tests:** 27 test functions across `src/` and `tests/`; files: `tests/more_itertools.rs`; workspace command: `cd python-ports && cargo test -p more-itertools --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour notes and divergences · Limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -1479,7 +1479,7 @@ authorization and policy scoping.
 - **Runtime dependencies:** `thiserror 2`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 8 test functions across `src/` and `tests/`; files: `tests/pyphen.rs`; workspace command: `cd python-ports && cargo test -p pyphen --all-features --locked --offline`.
+- **Tests:** 10 test functions across `src/` and `tests/`; files: `tests/pyphen.rs`; workspace command: `cd python-ports && cargo test -p pyphen --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour · Divergences and limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -1514,7 +1514,7 @@ gem (predicates, `_or_` field groups, `q[s]` sorting).
 - **Runtime dependencies:** `form_urlencoded 1`, `serde_json 1`, `thiserror 2`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 23 test functions across `src/` and `tests/`; files: `tests/ransack.rs`; workspace command: `cargo test -p ransack --all-features --locked --offline`.
+- **Tests:** 25 test functions across `src/` and `tests/`; files: `tests/ransack.rs`; workspace command: `cargo test -p ransack --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Query syntax · Predicates · Sorting · Divergences and limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -1776,7 +1776,7 @@ deterministic 0–4 score.
 - **Runtime dependencies:** none.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 34 test functions across `src/` and `tests/`; files: `tests/tabulate.rs`; workspace command: `cd python-ports && cargo test -p tabulate --all-features --locked --offline`.
+- **Tests:** 35 test functions across `src/` and `tests/`; files: `tests/tabulate.rs`; workspace command: `cd python-ports && cargo test -p tabulate --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour · Divergences and limits from Python `tabulate` · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.
@@ -1845,7 +1845,7 @@ thread-local `freeze` and `travel`, plus a `Clock` trait, `SystemClock` and
 - **Runtime dependencies:** `regex 1`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 11 test functions across `src/` and `tests/`; files: `tests/titlecase.rs`; workspace command: `cd python-ports && cargo test -p titlecase --all-features --locked --offline`.
+- **Tests:** 13 test functions across `src/` and `tests/`; files: `tests/titlecase.rs`; workspace command: `cd python-ports && cargo test -p titlecase --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Behaviour · Divergences and limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Standalone repository tree, MIT license, CI workflow, sync workflow and source archive are prepared; repository creation waits for GitHub's limit of 10 new repositories per UTC hour.
@@ -2016,7 +2016,7 @@ and array schemas, typed fields, constraints, nested paths and error messages).
 - **Runtime dependencies:** `percent-encoding 2`, `thiserror 2`.
 - **Dev dependencies:** none.
 - **Features:** none.
-- **Tests:** 32 test functions across `src/` and `tests/`; files: `tests/werkzeug.rs`; workspace command: `cd python-ports && cargo test -p werkzeug --all-features --locked --offline`.
+- **Tests:** 34 test functions across `src/` and `tests/`; files: `tests/werkzeug.rs`; workspace command: `cd python-ports && cargo test -p werkzeug --all-features --locked --offline`.
 - **README outline:** Install · Quick start · API · Rule syntax · Behaviour · Divergences and limits · Tests · License.
 - **Rustdoc coverage:** every public item documented; `#![warn(missing_docs)]` enabled; strict `cargo doc` passes.
 - **Publication status:** Live standalone GitHub repository with MIT license, CI workflow, sync workflow and GitHub source archive.

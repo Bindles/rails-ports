@@ -76,12 +76,17 @@ struct DowSpec {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cron {
-    seconds: BTreeSet<u32>,
-    minutes: BTreeSet<u32>,
-    hours: BTreeSet<u32>,
-    dom: DomSpec,
-    months: BTreeSet<u32>,
-    dow: DowSpec,
+    seconds: u64,
+    minutes: u64,
+    hours: u32,
+    months: u16,
+    dom_any: bool,
+    dom_last: bool,
+    dom_days: u32,
+    dow_any: bool,
+    dow_days: u8,
+    dow_last: u8,
+    dow_nth: u64,
     dom_wildcard: bool,
     dow_wildcard: bool,
 }
@@ -155,12 +160,17 @@ impl Cron {
         let (dow, dow_wildcard) = parse_dow(dow_field)?;
 
         Ok(Cron {
-            seconds,
-            minutes,
-            hours,
-            dom,
-            months,
-            dow,
+            seconds: mask_u64(&seconds),
+            minutes: mask_u64(&minutes),
+            hours: mask_u32(&hours),
+            months: mask_months(&months),
+            dom_any: dom.any,
+            dom_last: dom.last,
+            dom_days: mask_dom_days(&dom.days),
+            dow_any: dow.any,
+            dow_days: mask_dow(&dow.days),
+            dow_last: mask_dow(&dow.last_weekdays),
+            dow_nth: mask_nth(&dow.nth),
             dom_wildcard,
             dow_wildcard,
         })
@@ -206,10 +216,26 @@ impl Cron {
     /// Sub-second components are ignored.
     pub fn matches(&self, at: DateTime<Utc>) -> bool {
         let time = at.time();
-        self.seconds.contains(&time.second())
-            && self.minutes.contains(&time.minute())
-            && self.hours.contains(&time.hour())
+        self.has_second(time.second())
+            && self.has_minute(time.minute())
+            && self.has_hour(time.hour())
             && self.date_matches(at.date_naive())
+    }
+
+    fn has_second(&self, second: u32) -> bool {
+        self.seconds & (1u64 << second) != 0
+    }
+
+    fn has_minute(&self, minute: u32) -> bool {
+        self.minutes & (1u64 << minute) != 0
+    }
+
+    fn has_hour(&self, hour: u32) -> bool {
+        self.hours & (1u32 << hour) != 0
+    }
+
+    fn month_allowed(&self, month: u32) -> bool {
+        self.months & (1u16 << (month - 1)) != 0
     }
 
     fn find_from(&self, start: DateTime<Utc>) -> Option<DateTime<Utc>> {
@@ -217,8 +243,22 @@ impl Cron {
         let time = start.time();
         let (start_h, start_m, start_s) = (time.hour(), time.minute(), time.second());
         let mut date = start_date;
+        let mut remaining = DAYS_IN_400_YEARS;
 
-        for _ in 0..DAYS_IN_400_YEARS {
+        loop {
+            if remaining == 0 {
+                return None;
+            }
+            if !self.month_allowed(date.month()) {
+                let next = next_allowed_month_start(date, self.months)?;
+                let skipped = (next - date).num_days();
+                if skipped < 0 || skipped as usize > remaining {
+                    return None;
+                }
+                remaining -= skipped as usize;
+                date = next;
+                continue;
+            }
             if self.date_matches(date) {
                 let candidate = if date == start_date {
                     self.earliest_time_from(start_h, start_m, start_s)
@@ -230,8 +270,8 @@ impl Cron {
                 }
             }
             date = date.succ_opt()?;
+            remaining -= 1;
         }
-        None
     }
 
     fn find_before(&self, start: DateTime<Utc>) -> Option<DateTime<Utc>> {
@@ -239,8 +279,22 @@ impl Cron {
         let time = start.time();
         let (start_h, start_m, start_s) = (time.hour(), time.minute(), time.second());
         let mut date = start_date;
+        let mut remaining = DAYS_IN_400_YEARS;
 
-        for _ in 0..DAYS_IN_400_YEARS {
+        loop {
+            if remaining == 0 {
+                return None;
+            }
+            if !self.month_allowed(date.month()) {
+                let prev = previous_allowed_month_end(date, self.months)?;
+                let skipped = (date - prev).num_days();
+                if skipped < 0 || skipped as usize > remaining {
+                    return None;
+                }
+                remaining -= skipped as usize;
+                date = prev;
+                continue;
+            }
             if self.date_matches(date) {
                 let candidate = if date == start_date {
                     self.latest_time_until(start_h, start_m, start_s)
@@ -252,18 +306,26 @@ impl Cron {
                 }
             }
             date = date.pred_opt()?;
+            remaining -= 1;
         }
-        None
     }
 
     /// Earliest allowed time-of-day greater than or equal to the given lower
     /// bound (`h:m:s`).
     fn earliest_time_from(&self, h: u32, m: u32, s: u32) -> Option<NaiveTime> {
-        for &hh in self.hours.range(h..) {
+        let mut hour_bits = self.hours & (!0u32 << h);
+        while hour_bits != 0 {
+            let hh = hour_bits.trailing_zeros();
+            hour_bits &= hour_bits - 1;
             let m_start = if hh == h { m } else { 0 };
-            for &mm in self.minutes.range(m_start..) {
+            let mut minute_bits = self.minutes & (!0u64 << m_start);
+            while minute_bits != 0 {
+                let mm = minute_bits.trailing_zeros();
+                minute_bits &= minute_bits - 1;
                 let s_start = if hh == h && mm == m { s } else { 0 };
-                if let Some(&ss) = self.seconds.range(s_start..).next() {
+                let second_bits = self.seconds & (!0u64 << s_start);
+                if second_bits != 0 {
+                    let ss = second_bits.trailing_zeros();
                     return NaiveTime::from_hms_opt(hh, mm, ss);
                 }
             }
@@ -274,11 +336,31 @@ impl Cron {
     /// Latest allowed time-of-day less than or equal to the given upper bound
     /// (`h:m:s`).
     fn latest_time_until(&self, h: u32, m: u32, s: u32) -> Option<NaiveTime> {
-        for &hh in self.hours.range(..=h).rev() {
+        let mut hour_bits = if h >= 23 {
+            self.hours
+        } else {
+            self.hours & ((1u32 << (h + 1)) - 1)
+        };
+        while hour_bits != 0 {
+            let hh = 31 - hour_bits.leading_zeros();
+            hour_bits &= !(1u32 << hh);
             let m_end = if hh == h { m } else { 59 };
-            for &mm in self.minutes.range(..=m_end).rev() {
+            let mut minute_bits = if m_end >= 59 {
+                self.minutes
+            } else {
+                self.minutes & ((1u64 << (m_end + 1)) - 1)
+            };
+            while minute_bits != 0 {
+                let mm = 63 - minute_bits.leading_zeros();
+                minute_bits &= !(1u64 << mm);
                 let s_end = if hh == h && mm == m { s } else { 59 };
-                if let Some(&ss) = self.seconds.range(..=s_end).next_back() {
+                let second_bits = if s_end >= 59 {
+                    self.seconds
+                } else {
+                    self.seconds & ((1u64 << (s_end + 1)) - 1)
+                };
+                if second_bits != 0 {
+                    let ss = 63 - second_bits.leading_zeros();
                     return NaiveTime::from_hms_opt(hh, mm, ss);
                 }
             }
@@ -286,42 +368,128 @@ impl Cron {
         None
     }
 
+    fn dom_matches(&self, date: NaiveDate) -> bool {
+        if self.dom_any {
+            return true;
+        }
+        let day = date.day();
+        if self.dom_days & (1u32 << (day - 1)) != 0 {
+            return true;
+        }
+        self.dom_last && day == last_day_of_month(date.year(), date.month())
+    }
+
+    fn dow_matches(&self, date: NaiveDate, dow_num: u32) -> bool {
+        if self.dow_any || self.dow_days & (1u8 << dow_num) != 0 {
+            return true;
+        }
+        let day = date.day();
+        if self.dow_last & (1u8 << dow_num) != 0
+            && day + 7 > last_day_of_month(date.year(), date.month())
+        {
+            return true;
+        }
+        if self.dow_nth != 0 {
+            let nth = (day - 1) / 7 + 1;
+            if self.dow_nth & (1u64 << (dow_num * 8 + nth)) != 0 {
+                return true;
+            }
+        }
+        false
+    }
+
     fn date_matches(&self, date: NaiveDate) -> bool {
-        if !self.months.contains(&date.month()) {
+        if !self.month_allowed(date.month()) {
             return false;
         }
 
-        let dom_ok = || {
-            self.dom.any
-                || self.dom.days.contains(&date.day())
-                || (self.dom.last && date.day() == last_day_of_month(date.year(), date.month()))
-        };
-
-        let dow_num = date.weekday().num_days_from_sunday();
-        let dow_ok = || {
-            if self.dow.any || self.dow.days.contains(&dow_num) {
-                return true;
-            }
-            if self.dow.last_weekdays.contains(&dow_num) {
-                let last = last_day_of_month(date.year(), date.month());
-                if date.day() + 7 > last {
-                    return true;
-                }
-            }
-            if !self.dow.nth.is_empty() {
-                let nth = (date.day() - 1) / 7 + 1;
-                if self.dow.nth.contains(&(dow_num, nth)) {
-                    return true;
-                }
-            }
-            false
-        };
-
         match (self.dom_wildcard, self.dow_wildcard) {
             (true, true) => true,
-            (true, false) => dow_ok(),
-            (false, true) => dom_ok(),
-            (false, false) => dom_ok() || dow_ok(),
+            (true, false) => {
+                let dow_num = date.weekday().num_days_from_sunday();
+                self.dow_matches(date, dow_num)
+            }
+            (false, true) => self.dom_matches(date),
+            (false, false) => {
+                self.dom_matches(date)
+                    || self.dow_matches(date, date.weekday().num_days_from_sunday())
+            }
+        }
+    }
+}
+
+fn mask_u64(values: &BTreeSet<u32>) -> u64 {
+    values
+        .iter()
+        .fold(0u64, |mask, &value| mask | (1u64 << value))
+}
+
+fn mask_u32(values: &BTreeSet<u32>) -> u32 {
+    values
+        .iter()
+        .fold(0u32, |mask, &value| mask | (1u32 << value))
+}
+
+fn mask_months(values: &BTreeSet<u32>) -> u16 {
+    values
+        .iter()
+        .fold(0u16, |mask, &value| mask | (1u16 << (value - 1)))
+}
+
+fn mask_dom_days(values: &BTreeSet<u32>) -> u32 {
+    values
+        .iter()
+        .fold(0u32, |mask, &value| mask | (1u32 << (value - 1)))
+}
+
+fn mask_dow(values: &BTreeSet<u32>) -> u8 {
+    values
+        .iter()
+        .fold(0u8, |mask, &value| mask | (1u8 << (value % 7)))
+}
+
+fn mask_nth(values: &BTreeSet<(u32, u32)>) -> u64 {
+    values.iter().fold(0u64, |mask, &(weekday, nth)| {
+        mask | (1u64 << (weekday * 8 + nth))
+    })
+}
+
+/// First day of the next allowed month after `date`'s month.
+fn next_allowed_month_start(date: NaiveDate, months: u16) -> Option<NaiveDate> {
+    if months == 0 {
+        return None;
+    }
+    let mut year = date.year();
+    let mut month = date.month() + 1;
+    loop {
+        while month <= 12 {
+            if months & (1u16 << (month - 1)) != 0 {
+                return NaiveDate::from_ymd_opt(year, month, 1);
+            }
+            month += 1;
+        }
+        year = year.checked_add(1)?;
+        month = 1;
+    }
+}
+
+/// Last day of the previous allowed month before `date`'s month.
+fn previous_allowed_month_end(date: NaiveDate, months: u16) -> Option<NaiveDate> {
+    if months == 0 {
+        return None;
+    }
+    let mut year = date.year();
+    let mut month = date.month();
+    loop {
+        if month == 1 {
+            year = year.checked_sub(1)?;
+            month = 12;
+        } else {
+            month -= 1;
+        }
+        if months & (1u16 << (month - 1)) != 0 {
+            let day = last_day_of_month(year, month);
+            return NaiveDate::from_ymd_opt(year, month, day);
         }
     }
 }

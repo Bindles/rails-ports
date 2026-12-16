@@ -565,6 +565,30 @@ fn svg_without_dimensions_is_invalid() {
     ));
 }
 
+#[test]
+fn svg_mixed_case_bom_whitespace_and_viewbox_tokens() {
+    let svg = b"\xEF\xBB\xBF \n<SVG WIDTH='120PX' HEIGHT=\"80px\"></SVG>";
+    let info = FastImage::from_bytes(svg).unwrap();
+    assert_eq!(info.format, ImageFormat::Svg);
+    assert_eq!((info.width, info.height), (120, 80));
+
+    let svg = br#"<SVG VIEWBOX = "0, 0, 30, 40, 50, 60" stroke-width="2"></SVG>"#;
+    let info = FastImage::from_bytes(svg).unwrap();
+    assert_eq!((info.width, info.height), (30, 40));
+
+    let svg = br#"<svg viewBox="x y 30 40"></svg>"#;
+    assert!(matches!(
+        FastImage::from_bytes(svg),
+        Err(FastImageError::Invalid(_))
+    ));
+
+    let svg = b"<svgfoo width=\"10\" height=\"10\">";
+    assert!(matches!(
+        FastImage::from_bytes(svg),
+        Err(FastImageError::UnknownFormat)
+    ));
+}
+
 // ---------------------------------------------------------------------------
 // PSD
 // ---------------------------------------------------------------------------

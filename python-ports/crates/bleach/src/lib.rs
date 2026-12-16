@@ -78,7 +78,7 @@
 //! - There is no linkifier, no `BleachSanitizerFilter` tree filter and no
 //!   pluggable parser.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 const DEFAULT_TAGS: [&str; 12] = [
@@ -125,9 +125,9 @@ const URL_ATTRIBUTES: [&str; 11] = [
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cleaner {
-    tags: Vec<String>,
-    attributes: BTreeMap<String, Vec<String>>,
-    protocols: Vec<String>,
+    tags: BTreeSet<String>,
+    attributes: BTreeMap<String, BTreeSet<String>>,
+    protocols: BTreeSet<String>,
     strip: bool,
     strip_comments: bool,
 }
@@ -147,11 +147,14 @@ impl Cleaner {
     /// comments are removed (`strip_comments = true`).
     pub fn new() -> Cleaner {
         let mut attributes = BTreeMap::new();
-        attributes.insert("a".to_owned(), vec!["href".to_owned(), "title".to_owned()]);
+        attributes.insert(
+            "a".to_owned(),
+            BTreeSet::from(["href".to_owned(), "title".to_owned()]),
+        );
         Cleaner {
-            tags: normalize_list(&DEFAULT_TAGS),
+            tags: normalize_set(&DEFAULT_TAGS),
             attributes,
-            protocols: normalize_list(&DEFAULT_PROTOCOLS),
+            protocols: normalize_set(&DEFAULT_PROTOCOLS),
             strip: false,
             strip_comments: true,
         }
@@ -161,17 +164,13 @@ impl Cleaner {
     /// deduplicated. Attributes registered for other tags are kept but have
     /// no effect until those tags are allowed again.
     pub fn tags(mut self, tags: &[&str]) -> Cleaner {
-        self.tags = normalize_list(tags);
+        self.tags = normalize_set(tags);
         self
     }
 
     /// Add tags to the allowed tag set (no duplicates).
     pub fn add_tags(mut self, tags: &[&str]) -> Cleaner {
-        for tag in normalize_list(tags) {
-            if !self.tags.contains(&tag) {
-                self.tags.push(tag);
-            }
-        }
+        self.tags.extend(normalize_set(tags));
         self
     }
 
@@ -179,21 +178,16 @@ impl Cleaner {
     /// attributes from that tag. Tag and attribute names are lowercased.
     pub fn attributes(mut self, tag: &str, attrs: &[&str]) -> Cleaner {
         self.attributes
-            .insert(tag.trim().to_ascii_lowercase(), normalize_list(attrs));
+            .insert(tag.trim().to_ascii_lowercase(), normalize_set(attrs));
         self
     }
 
     /// Add attributes to one tag's allow-list (no duplicates).
     pub fn add_attributes(mut self, tag: &str, attrs: &[&str]) -> Cleaner {
-        let entry = self
-            .attributes
+        self.attributes
             .entry(tag.trim().to_ascii_lowercase())
-            .or_default();
-        for attr in normalize_list(attrs) {
-            if !entry.contains(&attr) {
-                entry.push(attr);
-            }
-        }
+            .or_default()
+            .extend(normalize_set(attrs));
         self
     }
 
@@ -201,7 +195,7 @@ impl Cleaner {
     /// deduplicated; give names without a trailing colon (for example
     /// `"https"`).
     pub fn protocols(mut self, protocols: &[&str]) -> Cleaner {
-        self.protocols = normalize_list(protocols);
+        self.protocols = normalize_set(protocols);
         self
     }
 
@@ -297,7 +291,7 @@ impl Cleaner {
     }
 
     fn tag_allowed(&self, name: &str) -> bool {
-        self.tags.iter().any(|tag| tag == name)
+        self.tags.contains(name)
     }
 
     fn handle_start_tag(
@@ -364,44 +358,48 @@ impl Cleaner {
         let Some(allowed) = self.attributes.get(tag) else {
             return String::new();
         };
-        let mut seen: Vec<&str> = Vec::new();
-        let mut out = String::new();
+        let mut seen: Vec<&str> = Vec::with_capacity(attrs.len());
+        let mut out = String::with_capacity(attrs.len() * 16);
         for (name, value) in attrs {
             if seen.contains(&name.as_str()) {
                 continue;
             }
             seen.push(name.as_str());
-            if !allowed.iter().any(|attr| attr == name) {
-                continue;
-            }
-            if is_url_attribute(name) && !self.protocol_allowed(value) {
+            if !allowed.contains(name) {
                 continue;
             }
             let decoded = decode_entities(value);
+            if is_url_attribute(name) && !self.protocol_allowed_decoded(&decoded) {
+                continue;
+            }
             out.push(' ');
             out.push_str(name);
             out.push_str("=\"");
-            out.push_str(&escape_attr(&decoded));
+            push_escaped_attr(&mut out, &decoded);
             out.push('"');
         }
         out
     }
 
-    fn protocol_allowed(&self, raw_value: &str) -> bool {
-        let decoded = decode_entities(raw_value);
-        let cleaned: String = decoded
-            .chars()
-            .filter(|ch| !is_scheme_ignorable(*ch))
-            .collect();
-        let Some(colon) = cleaned.find(':') else {
-            return true;
-        };
-        let prefix = &cleaned[..colon];
-        if !is_scheme(prefix) {
+    fn protocol_allowed_decoded(&self, decoded: &str) -> bool {
+        let mut prefix = String::new();
+        let mut found_colon = false;
+        for ch in decoded.chars() {
+            if is_scheme_ignorable(ch) {
+                continue;
+            }
+            if ch == ':' {
+                found_colon = true;
+                break;
+            }
+            prefix.push(ch);
+        }
+        if !found_colon || !is_scheme(&prefix) {
             return true;
         }
-        let scheme = prefix.to_ascii_lowercase();
-        self.protocols.iter().any(|protocol| protocol == &scheme)
+        self.protocols
+            .iter()
+            .any(|protocol| protocol.eq_ignore_ascii_case(&prefix))
     }
 }
 
@@ -432,15 +430,12 @@ pub fn clean(html: &str) -> String {
     Cleaner::new().clean(html)
 }
 
-fn normalize_list(items: &[&str]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for item in items {
-        let value = item.trim().to_ascii_lowercase();
-        if !value.is_empty() && !out.contains(&value) {
-            out.push(value);
-        }
-    }
-    out
+fn normalize_set(items: &[&str]) -> BTreeSet<String> {
+    items
+        .iter()
+        .map(|item| item.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty())
+        .collect()
 }
 
 fn close_open_tags_to(name: &str, open: &mut Vec<String>, out: &mut String) {
@@ -520,8 +515,7 @@ fn escape_text_into(out: &mut String, text: &str) {
     }
 }
 
-fn escape_attr(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
+fn push_escaped_attr(out: &mut String, value: &str) {
     for ch in value.chars() {
         match ch {
             '&' => out.push_str("&amp;"),
@@ -531,7 +525,6 @@ fn escape_attr(value: &str) -> String {
             _ => out.push(ch),
         }
     }
-    out
 }
 
 /// Returns the length of a recognizable entity reference starting at the `&`
@@ -586,22 +579,24 @@ fn entity_len_at(text: &str, amp: usize) -> Option<usize> {
 /// references must be in [`lookup_named`]. Legacy named references without a
 /// semicolon are also decoded.
 fn decode_entities(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut i = 0usize;
-    while i < input.len() {
-        if input.as_bytes()[i] == b'&' {
-            if let Some((decoded, consumed)) = decode_entity_at(input, i) {
-                out.push_str(&decoded);
-                i += consumed;
-                continue;
-            }
-        }
-        let Some(ch) = input[i..].chars().next() else {
-            break;
-        };
-        out.push(ch);
-        i += ch.len_utf8();
+    if !input.as_bytes().contains(&b'&') {
+        return input.to_owned();
     }
+    let mut out = String::with_capacity(input.len());
+    let mut plain_start = 0usize;
+    let mut i = 0usize;
+    while let Some(offset) = input[i..].find('&') {
+        let amp = i + offset;
+        if let Some((decoded, consumed)) = decode_entity_at(input, amp) {
+            out.push_str(&input[plain_start..amp]);
+            out.push_str(&decoded);
+            i = amp + consumed;
+            plain_start = i;
+        } else {
+            i = amp + 1;
+        }
+    }
+    out.push_str(&input[plain_start..]);
     out
 }
 
@@ -893,7 +888,9 @@ fn parse_construct<'a>(html: &'a str, start: usize) -> Option<(Construct<'a>, us
             let quote = bytes[pos];
             if quote == b'"' || quote == b'\'' {
                 let value_start = pos + 1;
-                let close_rel = html.get(value_start..)?.find(quote as char)?;
+                let close_rel = bytes[value_start..]
+                    .iter()
+                    .position(|&byte| byte == quote)?;
                 let value_end = value_start + close_rel;
                 value = html[value_start..value_end].to_owned();
                 pos = value_end + 1;

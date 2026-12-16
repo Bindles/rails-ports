@@ -1,4 +1,4 @@
-use chrono::{DateTime, Datelike, TimeZone, Utc, Weekday};
+use chrono::{DateTime, Datelike, TimeZone, Timelike, Utc, Weekday};
 use fugit::{Cron, Duration, EtOrbi, FugitError};
 
 fn utc(year: i32, month: u32, day: u32, hour: u32, minute: u32, second: u32) -> DateTime<Utc> {
@@ -978,4 +978,115 @@ fn etorbi_rejects_unsupported_phrases() {
             "error should name the input {phrase:?}: {err}"
         );
     }
+}
+
+#[test]
+fn sparse_calendar_fast_paths() {
+    let leap = cron("0 0 29 2 *");
+    assert_eq!(
+        leap.next_time(utc(2025, 3, 1, 0, 0, 0)),
+        Some(utc(2028, 2, 29, 0, 0, 0))
+    );
+    assert_eq!(
+        leap.previous_time(utc(2027, 1, 1, 0, 0, 0)),
+        Some(utc(2024, 2, 29, 0, 0, 0))
+    );
+    assert!(leap.matches(utc(2024, 2, 29, 0, 0, 0)));
+    assert!(!leap.matches(utc(2025, 2, 28, 0, 0, 0)));
+
+    let months = cron("0 0 1 3,11 *");
+    assert_eq!(
+        months.next_time(utc(2026, 12, 15, 0, 0, 0)),
+        Some(utc(2027, 3, 1, 0, 0, 0))
+    );
+    assert_eq!(
+        months.previous_time(utc(2027, 2, 15, 0, 0, 0)),
+        Some(utc(2026, 11, 1, 0, 0, 0))
+    );
+
+    let edge = cron("59 23 31 12 *");
+    assert_eq!(
+        edge.next_time(utc(2026, 12, 31, 23, 59, 0)),
+        Some(utc(2027, 12, 31, 23, 59, 0))
+    );
+    assert_eq!(
+        edge.previous_time(utc(2027, 1, 1, 0, 0, 0)),
+        Some(utc(2026, 12, 31, 23, 59, 0))
+    );
+
+    let max = cron("59 59 23 31 12 *");
+    assert_eq!(
+        max.next_time(utc(2026, 12, 31, 23, 59, 58)),
+        Some(utc(2026, 12, 31, 23, 59, 59))
+    );
+    assert_eq!(
+        max.next_time(utc(2026, 12, 31, 23, 59, 59)),
+        Some(utc(2027, 12, 31, 23, 59, 59))
+    );
+    assert_eq!(
+        max.previous_time(utc(2027, 1, 1, 0, 0, 0)),
+        Some(utc(2026, 12, 31, 23, 59, 59))
+    );
+    assert!(max.matches(utc(2026, 12, 31, 23, 59, 59)));
+}
+
+#[test]
+fn month_skip_complex_rules_and_subseconds() {
+    let or_rule = cron("0 0 13 11 1");
+    assert_eq!(
+        or_rule.next_time(utc(2026, 11, 1, 0, 0, 0)),
+        Some(utc(2026, 11, 2, 0, 0, 0))
+    );
+    assert_eq!(
+        or_rule.next_time(utc(2026, 11, 2, 0, 0, 0)),
+        Some(utc(2026, 11, 9, 0, 0, 0))
+    );
+    assert_eq!(
+        or_rule.next_time(utc(2026, 11, 9, 0, 0, 0)),
+        Some(utc(2026, 11, 13, 0, 0, 0))
+    );
+    assert_eq!(
+        or_rule.next_time(utc(2026, 11, 27, 0, 0, 0)),
+        Some(utc(2026, 11, 30, 0, 0, 0))
+    );
+    assert!(or_rule.matches(utc(2026, 11, 13, 0, 0, 0)));
+    assert!(or_rule.matches(utc(2026, 11, 16, 0, 0, 0)));
+    assert!(!or_rule.matches(utc(2026, 11, 17, 0, 0, 0)));
+
+    let last_friday = cron("0 0 0 * 2 5L");
+    assert_eq!(
+        last_friday.next_time(utc(2026, 1, 1, 0, 0, 0)),
+        Some(utc(2026, 2, 27, 0, 0, 0))
+    );
+    assert_eq!(
+        last_friday.previous_time(utc(2027, 3, 1, 0, 0, 0)),
+        Some(utc(2027, 2, 26, 0, 0, 0))
+    );
+
+    let first_monday = cron("0 0 0 * 2 1#1");
+    assert_eq!(
+        first_monday.next_time(utc(2026, 1, 1, 0, 0, 0)),
+        Some(utc(2026, 2, 2, 0, 0, 0))
+    );
+    assert!(first_monday.matches(utc(2026, 2, 2, 0, 0, 0)));
+    assert!(!first_monday.matches(utc(2026, 2, 9, 0, 0, 0)));
+
+    let impossible = cron("0 0 31 2 *");
+    assert_eq!(impossible.next_time(utc(2026, 1, 1, 0, 0, 0)), None);
+    assert_eq!(impossible.previous_time(utc(2026, 1, 1, 0, 0, 0)), None);
+
+    let sub = cron("0 * * * * *");
+    let with_ns = utc(2026, 12, 15, 10, 30, 0)
+        .with_nanosecond(500_000_000)
+        .unwrap();
+    assert!(sub.matches(with_ns));
+    assert_eq!(sub.next_time(with_ns), Some(utc(2026, 12, 15, 10, 31, 0)));
+    assert_eq!(
+        sub.previous_time(with_ns),
+        Some(utc(2026, 12, 15, 10, 30, 0))
+    );
+    assert_eq!(
+        sub.previous_time(utc(2026, 12, 15, 10, 30, 0)),
+        Some(utc(2026, 12, 15, 10, 29, 0))
+    );
 }

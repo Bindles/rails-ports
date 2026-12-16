@@ -18,6 +18,38 @@ This file is the workload. It has two layers:
 
 ## Delivery log
 
+- **Performance polish 2 (2026-12-16)** — second hot-path pass across 12
+  crates without public API changes: `fugit` and Python `croniter` use
+  bitmask fields with month jumps (`croniter` also jumps years) and bit-scan
+  time selection; Python
+  `bleach` keeps allow-lists in `BTreeSet`s and scans entities, attributes and
+  protocols with fewer allocations; `werkzeug` precomputes rule specificity
+  and endpoint maps, uses `Cow` path segments and allocates less; `cachetools`
+  LRU/MRU updates use a slab-backed doubly linked list (`O(1)` operations) and
+  TTL cleanup uses `retain`; `more-itertools` preallocates outputs, computes
+  `roundrobin` limits in one pass and uses bulk copies; Python `titlecase` caches the default
+  builder and streams slices with ASCII fast paths; `pyphen` uses `Vec<char>`
+  keys and ASCII lookup with fewer split/wrap allocations; Python `inflect`
+  removes suffix/probe allocations and streams casing; `tabulate` buffers
+  output directly with ASCII fast paths and direct HTML escaping; Rails
+  `ransack` uses allocation-free ASCII case-insensitive substring search,
+  clones matched records once and parses sort tokens without a vector;
+  `fastimage` drops lowercase copies, borrows SVG attributes and parses
+  `viewBox` with iterators. In local release microbenchmarks against the
+  previous tree, Python `titlecase` fell from about 12.1 µs to 3.3 µs per
+  call, `inflect` mixed calls from 56.8 µs to 12.6 µs per batch, `tabulate`
+  40-row output from 12.6 µs to 6.5 µs,   `cachetools` LRU 8-operation batches
+  from 1.16 µs to 164 ns, Python `croniter` sparse next date from 910 ns to
+  114 ns, `fugit` sparse next time from 995 ns to 63 ns, `fastimage` SVG
+  parsing from 258 ns to 180 ns, `pyphen` curated lookup from 97 ns to 25 ns
+  and pattern lookup from 1.09 µs to 801 ns, `bleach` cleaning from 3.83 µs to
+  3.17 µs, `werkzeug` match plus build from 758 ns to 547 ns and `ransack` a
+  filtered, sorted query on 1,000 JSON records from 70.4 µs to 45.0 µs;
+  `more-itertools` `roundrobin` was unchanged within noise (about 0.27 µs per
+  call). Regression tests were added in all 12 crates;
+  fmt, clippy (`-D warnings`), workspace tests and strict rustdoc pass in both
+  workspaces (Rails 1054 tests, Python 1084 tests).
+
 - **Performance + redundancy polish (2026-12-16)** — hot paths and temporary
   allocations were reduced without public API changes: `html-entities`
   binary-searches its sorted named table and copies text/byte spans during

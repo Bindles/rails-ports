@@ -324,3 +324,113 @@ fn drop_n_basics() {
     let slices = ["x", "y", "z"];
     assert_eq!(drop_n(&slices, 2), vec!["z"]);
 }
+
+#[test]
+fn optimized_helpers_clone_items_only_as_needed() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[derive(Debug)]
+    struct Tracked {
+        id: i32,
+        clones: Rc<Cell<usize>>,
+    }
+
+    impl Clone for Tracked {
+        fn clone(&self) -> Self {
+            self.clones.set(self.clones.get() + 1);
+            Self {
+                id: self.id,
+                clones: Rc::clone(&self.clones),
+            }
+        }
+    }
+
+    impl PartialEq for Tracked {
+        fn eq(&self, other: &Self) -> bool {
+            self.id == other.id
+        }
+    }
+
+    let clones = Rc::new(Cell::new(0));
+    let items: Vec<Tracked> = [1, 2, 3, 4]
+        .into_iter()
+        .map(|id| Tracked {
+            id,
+            clones: Rc::clone(&clones),
+        })
+        .collect();
+    assert_eq!(
+        take(&items, 2),
+        vec![
+            Tracked {
+                id: 1,
+                clones: Rc::clone(&clones)
+            },
+            Tracked {
+                id: 2,
+                clones: Rc::clone(&clones)
+            }
+        ]
+    );
+    assert_eq!(clones.get(), 2);
+    clones.set(0);
+    assert_eq!(
+        drop_n(&items, 2),
+        vec![
+            Tracked {
+                id: 3,
+                clones: Rc::clone(&clones)
+            },
+            Tracked {
+                id: 4,
+                clones: Rc::clone(&clones)
+            }
+        ]
+    );
+    assert_eq!(clones.get(), 2);
+
+    clones.set(0);
+    let fill = Tracked {
+        id: 0,
+        clones: Rc::clone(&clones),
+    };
+    let groups = grouper(&items, 2, fill);
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0][0], items[0]);
+    assert_eq!(groups[1][1].id, 4);
+    assert_eq!(clones.get(), 4); // four items, no fill clones for complete groups
+
+    clones.set(0);
+    let padded = grouper(
+        &items[..3],
+        2,
+        Tracked {
+            id: 9,
+            clones: Rc::clone(&clones),
+        },
+    );
+    assert_eq!(padded.len(), 2);
+    assert_eq!(padded[1][1].id, 9);
+    assert_eq!(clones.get(), 4); // three items plus one padding clone
+}
+
+#[test]
+fn roundrobin_skips_empty_lists_and_preserves_clone_order() {
+    let lists = vec![vec![], vec![1, 2], vec![], vec![3], vec![]];
+    assert_eq!(roundrobin(&lists), vec![1, 3, 2]);
+    let many_empty: Vec<Vec<i32>> = vec![vec![]; 64];
+    assert!(roundrobin(&many_empty).is_empty());
+}
+
+#[test]
+fn chunked_and_windowed_large_inputs_keep_exact_sizes() {
+    let input: Vec<i32> = (0..101).collect();
+    let chunks = chunked(&input, 10);
+    assert_eq!(chunks.len(), 11);
+    assert_eq!(chunks.last().unwrap(), &vec![100]);
+    let windows = windowed(&input, 100);
+    assert_eq!(windows.len(), 2);
+    assert_eq!(windows[0], input[..100]);
+    assert_eq!(windows[1], input[1..]);
+}

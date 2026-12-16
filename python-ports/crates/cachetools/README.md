@@ -185,8 +185,10 @@ The plain `insert`, `get`, `peek` and `contains` of `TtlCache` delegate with
 
 - Keys must be `Eq + Hash + Clone`; values need no trait bounds.
 - `keys()` allocates a new `Vec<K>` on every call.
-- Eviction scans all entries for LRU, MRU and LFU (`O(n)` per eviction) and
-  removes keys from a `VecDeque` for FIFO/TTL (`O(n)` per removal).
+- LRU and MRU recency updates use a slab-backed doubly linked list, so
+  lookup, insert and eviction are `O(1)` expected time. LFU eviction scans
+  entries for the smallest use count (`O(n)`), and FIFO/TTL key removal
+  shifts the queue (`O(n)` per removal).
 - Recency ticks and LFU counters are 64-bit; ticks wrap after `2^64`
   operations and use counts saturate at `u64::MAX` (not reachable in
   practice).

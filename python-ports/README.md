@@ -5,12 +5,15 @@ Rust ports of Python ecosystem packages, shaped for the `axum` / `tower` /
 Axum app. Each crate keeps the Python package's concepts, defaults and
 well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 
-**Polish:** all 39 crates passed a performance and redundancy polish pass.
-Hot paths in `base58`, `semver-lite`, `jsonpointer`, `jsonpatch` and
-`shortuuid` use lookup tables, borrowed tokens and direct slicing instead of
-temporary collections and strings, and redundant closures were removed across
-the workspace. Public contracts are unchanged; see [`TASKS.md`](TASKS.md) for
-measured notes.
+**Polish:** two performance and redundancy polish passes optimized hot paths in
+14 Python crates without changing public contracts. The first pass covered
+`base58`, `semver-lite`, `jsonpointer`, `jsonpatch` and `shortuuid` with
+lookup tables, borrowed tokens and direct slicing. The second pass covered
+`croniter`, `cachetools`, `bleach`, `werkzeug`, `more-itertools`, `titlecase`,
+`pyphen`, `inflect` and `tabulate`: bitmask cron search with month/year jumps,
+`O(1)` slab-backed LRU/MRU updates, set-based allow-lists, precomputed routes,
+and fewer allocations. Redundant closures were removed across the workspace;
+see [`TASKS.md`](TASKS.md) for measured notes.
 
 **Publication:** site guides, how-and-why posts and source archives exist
 for all 39 crates. On GitHub, 33 standalone Python

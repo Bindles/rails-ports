@@ -945,3 +945,58 @@ fn error_display_and_traits() {
     let cloned = invalid.clone();
     assert_eq!(cloned, invalid);
 }
+
+#[test]
+fn sparse_calendar_and_year_fast_paths() {
+    let mut leap = cron("0 0 29 2 *", dt(2025, 3, 1, 0, 0, 0));
+    assert_eq!(leap.get_next(), Some(dt(2028, 2, 29, 0, 0, 0)));
+    let mut leap_prev = cron("0 0 29 2 *", dt(2027, 1, 1, 0, 0, 0));
+    assert_eq!(leap_prev.get_prev(), Some(dt(2024, 2, 29, 0, 0, 0)));
+    assert!(leap.matches(dt(2028, 2, 29, 0, 0, 0)));
+    assert!(!leap.matches(dt(2025, 2, 28, 0, 0, 0)));
+
+    let mut months = cron("0 0 1 3,11 *", dt(2026, 12, 15, 0, 0, 0));
+    assert_eq!(months.get_next(), Some(dt(2027, 3, 1, 0, 0, 0)));
+    let mut months_prev = cron("0 0 1 3,11 *", dt(2027, 2, 15, 0, 0, 0));
+    assert_eq!(months_prev.get_prev(), Some(dt(2026, 11, 1, 0, 0, 0)));
+
+    let mut year = cron("0 0 1 1 * 0 2030", dt(2026, 6, 1, 0, 0, 0));
+    assert_eq!(year.get_next(), Some(dt(2030, 1, 1, 0, 0, 0)));
+    let mut year_prev = cron("0 0 1 1 * 0 2030", dt(2031, 1, 1, 0, 0, 0));
+    assert_eq!(year_prev.get_prev(), Some(dt(2030, 1, 1, 0, 0, 0)));
+    assert!(year.matches(dt(2030, 1, 1, 0, 0, 0)));
+    assert!(!year.matches(dt(2029, 1, 1, 0, 0, 0)));
+}
+
+#[test]
+fn sparse_rules_and_subseconds_match_old_contract() {
+    let mut max_next = cron("59 23 31 12 * 59", dt(2026, 12, 31, 23, 59, 58));
+    assert_eq!(max_next.get_next(), Some(dt(2026, 12, 31, 23, 59, 59)));
+    assert_eq!(max_next.get_next(), Some(dt(2027, 12, 31, 23, 59, 59)));
+    let mut max_prev = cron("59 23 31 12 * 59", dt(2027, 1, 1, 0, 0, 0));
+    assert_eq!(max_prev.get_prev(), Some(dt(2026, 12, 31, 23, 59, 59)));
+
+    let mut or_rule = cron("0 0 13 11 1", dt(2026, 11, 1, 0, 0, 0));
+    assert_eq!(or_rule.get_next(), Some(dt(2026, 11, 2, 0, 0, 0)));
+    assert_eq!(or_rule.get_next(), Some(dt(2026, 11, 9, 0, 0, 0)));
+    assert_eq!(or_rule.get_next(), Some(dt(2026, 11, 13, 0, 0, 0)));
+    assert_eq!(or_rule.get_next(), Some(dt(2026, 11, 16, 0, 0, 0)));
+    assert!(or_rule.matches(dt(2026, 11, 13, 0, 0, 0)));
+    assert!(!or_rule.matches(dt(2026, 11, 17, 0, 0, 0)));
+
+    let mut impossible = cron("0 0 31 2 *", dt(2026, 1, 1, 0, 0, 0));
+    assert_eq!(impossible.get_next(), None);
+    assert_eq!(impossible.get_prev(), None);
+    assert!(!impossible.matches(dt(2026, 1, 1, 0, 0, 0)));
+
+    let with_ns = dt(2026, 1, 1, 0, 0, 0)
+        .with_nanosecond(500_000_000)
+        .unwrap();
+    let mut next = cron("0 0 1 1 * 0", with_ns);
+    assert!(!next.matches(with_ns));
+    assert_eq!(next.get_next(), Some(dt(2027, 1, 1, 0, 0, 0)));
+    let mut prev = cron("0 0 1 1 * 0", with_ns);
+    assert_eq!(prev.get_prev(), Some(dt(2026, 1, 1, 0, 0, 0)));
+    let mut prev_exact = cron("0 0 1 1 * 0", dt(2026, 1, 1, 0, 0, 0));
+    assert_eq!(prev_exact.get_prev(), Some(dt(2025, 1, 1, 0, 0, 0)));
+}

@@ -713,3 +713,153 @@ fn ttl_plain_methods_delegate_to_now() {
     assert!(cache.contains(&"d"));
     assert_eq!(cache.get(&"d"), Some(&4));
 }
+
+#[test]
+fn lru_order_survives_remove_middle_and_slot_reuse() {
+    let mut cache = LruCache::new(3);
+    for (key, value) in [("a", 1), ("b", 2), ("c", 3)] {
+        assert_eq!(cache.insert(key, value), None);
+    }
+    assert_eq!(cache.remove(&"b"), Some(2));
+    assert_eq!(cache.keys(), vec!["a", "c"]);
+    assert_eq!(cache.get(&"a"), Some(&1));
+    assert_eq!(cache.keys(), vec!["c", "a"]);
+    assert_eq!(cache.insert("d", 4), None);
+    assert_eq!(cache.keys(), vec!["c", "a", "d"]);
+    assert_eq!(cache.insert("e", 5), None); // evicts "c"
+    assert_eq!(cache.keys(), vec!["a", "d", "e"]);
+    assert_eq!(cache.remove(&"d"), Some(4));
+    assert_eq!(cache.insert("f", 6), None);
+    assert_eq!(cache.keys(), vec!["a", "e", "f"]);
+    assert_eq!(cache.insert("a", 10), Some(1)); // update moves "a" to newest
+    assert_eq!(cache.keys(), vec!["e", "f", "a"]);
+    assert_eq!(cache.remove(&"a"), Some(10));
+    assert_eq!(cache.remove(&"f"), Some(6));
+    assert_eq!(cache.keys(), vec!["e"]);
+    cache.clear();
+    assert!(cache.is_empty());
+    assert_eq!(cache.insert("x", 7), None);
+    assert_eq!(cache.keys(), vec!["x"]);
+}
+
+#[test]
+fn mru_order_survives_remove_middle_and_slot_reuse() {
+    let mut cache = MruCache::new(3);
+    for (key, value) in [("a", 1), ("b", 2), ("c", 3)] {
+        assert_eq!(cache.insert(key, value), None);
+    }
+    assert_eq!(cache.remove(&"b"), Some(2));
+    assert_eq!(cache.get(&"a"), Some(&1));
+    assert_eq!(cache.keys(), vec!["c", "a"]);
+    assert_eq!(cache.insert("d", 4), None);
+    assert_eq!(cache.insert("e", 5), None); // evicts most recent "d"
+    assert_eq!(cache.keys(), vec!["c", "a", "e"]);
+    assert_eq!(cache.insert("a", 10), Some(1));
+    assert_eq!(cache.insert("f", 6), None); // evicts updated "a"
+    assert_eq!(cache.keys(), vec!["c", "e", "f"]);
+    assert_eq!(cache.remove(&"c"), Some(3));
+    assert_eq!(cache.remove(&"f"), Some(6));
+    assert_eq!(cache.keys(), vec!["e"]);
+    let cloned = cache.clone();
+    assert_eq!(cache.insert("g", 7), None);
+    assert_eq!(cache.keys(), vec!["e", "g"]);
+    assert_eq!(cloned.keys(), vec!["e"]);
+}
+
+#[test]
+fn ttl_remove_expired_keeps_live_order_and_reports_count() {
+    let t0 = Instant::now();
+    let at = |millis: u64| t0 + Duration::from_millis(millis);
+    let mut cache = TtlCache::new(4, Duration::from_secs(5));
+    assert_eq!(cache.insert_at("a", 1, t0), None);
+    assert_eq!(cache.insert_at("b", 2, at(2_000)), None);
+    assert_eq!(cache.insert_at("c", 3, at(5_000)), None);
+    assert_eq!(cache.insert_at("d", 4, at(7_000)), None);
+    assert_eq!(cache.remove_expired(at(7_000)), 2); // a and b expired
+    assert_eq!(cache.len(), 2);
+    assert_eq!(cache.keys(), vec!["c", "d"]);
+    assert_eq!(cache.get_at(&"c", at(9_999)), Some(&3));
+    assert_eq!(cache.get_at(&"c", at(10_000)), None);
+    assert_eq!(cache.keys(), vec!["d"]);
+    assert_eq!(cache.remove_expired(at(7_000)), 0);
+    assert_eq!(cache.insert_at("e", 5, at(7_000)), None);
+    assert_eq!(cache.keys(), vec!["d", "e"]);
+}
+
+#[test]
+fn lru_and_mru_match_reference_order_under_mixed_operations() {
+    fn model_insert(model: &mut Vec<(i32, i32)>, key: i32, value: i32, cap: usize, mru: bool) {
+        if let Some(pos) = model.iter().position(|(stored, _)| *stored == key) {
+            model.remove(pos);
+            model.push((key, value));
+            return;
+        }
+        if model.len() >= cap {
+            if mru {
+                model.pop();
+            } else {
+                model.remove(0);
+            }
+        }
+        model.push((key, value));
+    }
+
+    fn model_touch(model: &mut Vec<(i32, i32)>, key: i32) -> Option<i32> {
+        let pos = model.iter().position(|(stored, _)| *stored == key)?;
+        let entry = model.remove(pos);
+        model.push(entry);
+        Some(entry.1)
+    }
+
+    let mut lru = LruCache::new(4);
+    let mut lru_model: Vec<(i32, i32)> = Vec::new();
+    let mut mru = MruCache::new(4);
+    let mut mru_model: Vec<(i32, i32)> = Vec::new();
+    for step in 0..400i32 {
+        let key = (step * 37) % 13;
+        match step % 7 {
+            0 => {
+                assert_eq!(
+                    lru.remove(&key),
+                    lru_model
+                        .iter()
+                        .position(|(k, _)| *k == key)
+                        .map(|pos| lru_model.remove(pos).1)
+                );
+                assert_eq!(
+                    mru.remove(&key),
+                    mru_model
+                        .iter()
+                        .position(|(k, _)| *k == key)
+                        .map(|pos| mru_model.remove(pos).1)
+                );
+            }
+            1..=3 => {
+                assert_eq!(
+                    lru.insert(key, step),
+                    lru_model.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+                );
+                model_insert(&mut lru_model, key, step, 4, false);
+                assert_eq!(
+                    mru.insert(key, step),
+                    mru_model.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+                );
+                model_insert(&mut mru_model, key, step, 4, true);
+            }
+            _ => {
+                assert_eq!(lru.get(&key).copied(), model_touch(&mut lru_model, key));
+                assert_eq!(mru.get(&key).copied(), model_touch(&mut mru_model, key));
+            }
+        }
+        assert_eq!(
+            lru.keys(),
+            lru_model.iter().map(|(k, _)| *k).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            mru.keys(),
+            mru_model.iter().map(|(k, _)| *k).collect::<Vec<_>>()
+        );
+        assert_eq!(lru.len(), lru_model.len());
+        assert_eq!(mru.len(), mru_model.len());
+    }
+}

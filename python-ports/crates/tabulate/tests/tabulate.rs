@@ -918,3 +918,22 @@ fn cases_with_zero_width_columns() {
         "<table>\n<thead>\n<tr>\n<th align=\"left\"></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\"></td>\n</tr>\n<tr>\n<td align=\"left\"></td>\n</tr>\n</tbody>\n</table>"
     );
 }
+
+#[test]
+fn direct_renderers_preserve_unicode_and_empty_cells() {
+    let data = rows(&[&["", "é"], &["x", ""]]);
+    assert_eq!(
+        Table::new(&data)
+            .format(TableFormat::Plain)
+            .tabulate()
+            .unwrap(),
+        "   é\nx   "
+    );
+    let centered = Table::new(&data)
+        .headers(&["A", "B"])
+        .format(TableFormat::Github)
+        .align(Alignment::Center)
+        .tabulate()
+        .unwrap();
+    assert_eq!(centered, "| A | B |\n| - | - |\n|   | é |\n| x |   |");
+}

@@ -212,7 +212,9 @@ impl Table {
         self.headers = if headers.is_empty() {
             None
         } else {
-            Some(headers.iter().map(|cell| (*cell).to_string()).collect())
+            let mut owned = Vec::with_capacity(headers.len());
+            owned.extend(headers.iter().map(|cell| (*cell).to_string()));
+            Some(owned)
         };
         self
     }
@@ -272,31 +274,27 @@ impl Table {
 
         let mut widths = vec![0usize; ncols];
         if let Some(headers) = &self.headers {
-            for (col, cell) in headers.iter().enumerate() {
-                if let Some(width) = widths.get_mut(col) {
-                    *width = (*width).max(display_width(cell));
-                }
+            for (width, cell) in widths.iter_mut().zip(headers) {
+                *width = (*width).max(display_width(cell));
             }
         }
         for row in &self.rows {
-            for (col, cell) in row.iter().enumerate() {
-                if let Some(width) = widths.get_mut(col) {
-                    *width = (*width).max(display_width(cell));
-                }
+            for (width, cell) in widths.iter_mut().zip(row) {
+                *width = (*width).max(display_width(cell));
             }
         }
 
         let aligns = self.resolve_alignments(ncols);
-
-        let lines = match self.format {
-            TableFormat::Plain => self.render_plain(&widths, &aligns),
-            TableFormat::Simple => self.render_simple(&widths, &aligns),
-            TableFormat::Github => self.render_github(&widths, &aligns),
-            TableFormat::Grid => self.render_grid(&widths, &aligns),
-            TableFormat::Pipe => self.render_pipe(&widths, &aligns),
-            TableFormat::Html => self.render_html(&aligns),
-        };
-        Ok(lines.join("\n"))
+        let mut out = String::new();
+        match self.format {
+            TableFormat::Plain => self.render_plain(&mut out, &widths, &aligns),
+            TableFormat::Simple => self.render_simple(&mut out, &widths, &aligns),
+            TableFormat::Github => self.render_github(&mut out, &widths, &aligns),
+            TableFormat::Grid => self.render_grid(&mut out, &widths, &aligns),
+            TableFormat::Pipe => self.render_pipe(&mut out, &widths, &aligns),
+            TableFormat::Html => self.render_html(&mut out, &aligns),
+        }
+        Ok(out)
     }
 
     /// Resolve the effective alignment of every column.
@@ -334,142 +332,125 @@ impl Table {
         }
     }
 
-    /// Pad a row's cells to the column widths using the column alignments.
-    fn padded_cells(
-        &self,
-        cells: &[String],
-        widths: &[usize],
-        aligns: &[Alignment],
-    ) -> Vec<String> {
-        cells
-            .iter()
-            .enumerate()
-            .map(|(col, cell)| {
-                let width = widths.get(col).copied().unwrap_or(0);
-                let align = aligns.get(col).copied().unwrap_or(Alignment::Left);
-                pad_cell(cell, width, align)
-            })
-            .collect()
-    }
-
-    /// Pad the header cells, if any, to the column widths.
-    fn padded_header(&self, widths: &[usize], aligns: &[Alignment]) -> Option<Vec<String>> {
-        self.headers
-            .as_ref()
-            .map(|headers| self.padded_cells(headers, widths, aligns))
-    }
-
     /// `Plain`: header line (optional) and data lines, no separator.
-    fn render_plain(&self, widths: &[usize], aligns: &[Alignment]) -> Vec<String> {
-        let mut lines = Vec::new();
-        if let Some(header) = self.padded_header(widths, aligns) {
-            lines.push(header.join("  "));
+    fn render_plain(&self, out: &mut String, widths: &[usize], aligns: &[Alignment]) {
+        let mut first = true;
+        if let Some(headers) = &self.headers {
+            write_padded_row(out, headers, widths, aligns, "", "  ", "");
+            first = false;
         }
         for row in &self.rows {
-            lines.push(self.padded_cells(row, widths, aligns).join("  "));
+            if !first {
+                out.push('\n');
+            }
+            write_padded_row(out, row, widths, aligns, "", "  ", "");
+            first = false;
         }
-        lines
     }
 
     /// `Simple`: like `Plain`, with a dash line under the header.
-    fn render_simple(&self, widths: &[usize], aligns: &[Alignment]) -> Vec<String> {
-        let mut lines = Vec::new();
-        if let Some(header) = self.padded_header(widths, aligns) {
-            lines.push(header.join("  "));
-            let separator: Vec<String> = widths.iter().map(|width| "-".repeat(*width)).collect();
-            lines.push(separator.join("  "));
+    fn render_simple(&self, out: &mut String, widths: &[usize], aligns: &[Alignment]) {
+        let mut first = true;
+        if let Some(headers) = &self.headers {
+            write_padded_row(out, headers, widths, aligns, "", "  ", "");
+            out.push('\n');
+            write_separator(out, widths, None, "", "  ", "");
+            first = false;
         }
         for row in &self.rows {
-            lines.push(self.padded_cells(row, widths, aligns).join("  "));
+            if !first {
+                out.push('\n');
+            }
+            write_padded_row(out, row, widths, aligns, "", "  ", "");
+            first = false;
         }
-        lines
     }
 
     /// `Github`: pipe-delimited rows and a dash separator under the header.
-    fn render_github(&self, widths: &[usize], aligns: &[Alignment]) -> Vec<String> {
-        let mut lines = Vec::new();
-        if let Some(header) = self.padded_header(widths, aligns) {
-            lines.push(bar_line(&header));
-            let separator: Vec<String> = widths.iter().map(|width| "-".repeat(*width)).collect();
-            lines.push(bar_line(&separator));
+    fn render_github(&self, out: &mut String, widths: &[usize], aligns: &[Alignment]) {
+        let mut first = true;
+        if let Some(headers) = &self.headers {
+            write_padded_row(out, headers, widths, aligns, "| ", " | ", " |");
+            out.push('\n');
+            write_separator(out, widths, None, "| ", " | ", " |");
+            first = false;
         }
         for row in &self.rows {
-            lines.push(bar_line(&self.padded_cells(row, widths, aligns)));
+            if !first {
+                out.push('\n');
+            }
+            write_padded_row(out, row, widths, aligns, "| ", " | ", " |");
+            first = false;
         }
-        lines
     }
 
     /// `Grid`: full grid with borders around every row.
-    fn render_grid(&self, widths: &[usize], aligns: &[Alignment]) -> Vec<String> {
-        let border = grid_border(widths);
-        let mut lines = vec![border.clone()];
-        if let Some(header) = self.padded_header(widths, aligns) {
-            lines.push(bar_line(&header));
-            lines.push(border.clone());
+    fn render_grid(&self, out: &mut String, widths: &[usize], aligns: &[Alignment]) {
+        write_grid_border(out, widths);
+        if let Some(headers) = &self.headers {
+            out.push('\n');
+            write_padded_row(out, headers, widths, aligns, "| ", " | ", " |");
+            out.push('\n');
+            write_grid_border(out, widths);
         }
         for row in &self.rows {
-            lines.push(bar_line(&self.padded_cells(row, widths, aligns)));
-            lines.push(border.clone());
+            out.push('\n');
+            write_padded_row(out, row, widths, aligns, "| ", " | ", " |");
+            out.push('\n');
+            write_grid_border(out, widths);
         }
-        lines
     }
 
     /// `Pipe`: like `Github`, with alignment markers in the separator.
-    fn render_pipe(&self, widths: &[usize], aligns: &[Alignment]) -> Vec<String> {
-        let mut lines = Vec::new();
-        if let Some(header) = self.padded_header(widths, aligns) {
-            lines.push(bar_line(&header));
-            let separator: Vec<String> = widths
-                .iter()
-                .enumerate()
-                .map(|(col, width)| {
-                    let align = aligns.get(col).copied().unwrap_or(Alignment::Left);
-                    pipe_marker(*width, align)
-                })
-                .collect();
-            lines.push(bar_line(&separator));
+    fn render_pipe(&self, out: &mut String, widths: &[usize], aligns: &[Alignment]) {
+        let mut first = true;
+        if let Some(headers) = &self.headers {
+            write_padded_row(out, headers, widths, aligns, "| ", " | ", " |");
+            out.push('\n');
+            write_separator(out, widths, Some(aligns), "| ", " | ", " |");
+            first = false;
         }
         for row in &self.rows {
-            lines.push(bar_line(&self.padded_cells(row, widths, aligns)));
+            if !first {
+                out.push('\n');
+            }
+            write_padded_row(out, row, widths, aligns, "| ", " | ", " |");
+            first = false;
         }
-        lines
     }
 
     /// `Html`: `<table>` markup with `align` attributes and escaped text.
-    fn render_html(&self, aligns: &[Alignment]) -> Vec<String> {
-        let mut lines = vec!["<table>".to_string()];
+    fn render_html(&self, out: &mut String, aligns: &[Alignment]) {
+        out.push_str("<table>");
         if let Some(headers) = &self.headers {
-            lines.push("<thead>".to_string());
-            lines.push("<tr>".to_string());
+            out.push_str("\n<thead>\n<tr>");
             for (col, header) in headers.iter().enumerate() {
                 let align = aligns.get(col).copied().unwrap_or(Alignment::Left);
-                lines.push(format!(
-                    "<th align=\"{}\">{}</th>",
-                    align.name(),
-                    escape_html(header)
-                ));
+                out.push_str("\n<th align=\"");
+                out.push_str(align.name());
+                out.push_str("\">");
+                push_escaped_html(out, header);
+                out.push_str("</th>");
             }
-            lines.push("</tr>".to_string());
-            lines.push("</thead>".to_string());
+            out.push_str("\n</tr>\n</thead>");
         }
         if !self.rows.is_empty() {
-            lines.push("<tbody>".to_string());
+            out.push_str("\n<tbody>");
             for row in &self.rows {
-                lines.push("<tr>".to_string());
+                out.push_str("\n<tr>");
                 for (col, cell) in row.iter().enumerate() {
                     let align = aligns.get(col).copied().unwrap_or(Alignment::Left);
-                    lines.push(format!(
-                        "<td align=\"{}\">{}</td>",
-                        align.name(),
-                        escape_html(cell)
-                    ));
+                    out.push_str("\n<td align=\"");
+                    out.push_str(align.name());
+                    out.push_str("\">");
+                    push_escaped_html(out, cell);
+                    out.push_str("</td>");
                 }
-                lines.push("</tr>".to_string());
+                out.push_str("\n</tr>");
             }
-            lines.push("</tbody>".to_string());
+            out.push_str("\n</tbody>");
         }
-        lines.push("</table>".to_string());
-        lines
+        out.push_str("\n</table>");
     }
 }
 
@@ -504,7 +485,11 @@ pub fn tabulate(rows: &[Vec<String>], headers: Option<&[&str]>) -> Result<String
 
 /// Display width in Unicode scalar values (`char` count).
 fn display_width(text: &str) -> usize {
-    text.chars().count()
+    if text.is_ascii() {
+        text.len()
+    } else {
+        text.chars().count()
+    }
 }
 
 /// True when `cell` parses as an `i64` or a finite `f64` with no surrounding
@@ -522,69 +507,113 @@ fn is_number(cell: &str) -> bool {
     }
 }
 
-/// Pad `cell` to `width` characters according to `align`.
-fn pad_cell(cell: &str, width: usize, align: Alignment) -> String {
-    let padding = width.saturating_sub(display_width(cell));
-    if padding == 0 {
-        return cell.to_string();
+/// Write one padded row of cells with optional framing and separators.
+fn write_padded_row(
+    out: &mut String,
+    cells: &[String],
+    widths: &[usize],
+    aligns: &[Alignment],
+    open: &str,
+    separator: &str,
+    close: &str,
+) {
+    out.push_str(open);
+    for (col, cell) in cells.iter().enumerate() {
+        if col > 0 {
+            out.push_str(separator);
+        }
+        let width = widths.get(col).copied().unwrap_or(0);
+        let align = aligns.get(col).copied().unwrap_or(Alignment::Left);
+        let padding = width.saturating_sub(display_width(cell));
+        match align {
+            Alignment::Left => {
+                out.push_str(cell);
+                push_repeat(out, ' ', padding);
+            }
+            Alignment::Right => {
+                push_repeat(out, ' ', padding);
+                out.push_str(cell);
+            }
+            Alignment::Center => {
+                let left = padding / 2;
+                push_repeat(out, ' ', left);
+                out.push_str(cell);
+                push_repeat(out, ' ', padding - left);
+            }
+        }
     }
-    let mut out = String::with_capacity(cell.len() + padding);
+    out.push_str(close);
+}
+
+/// Write a separator row of dashes or pipe alignment markers.
+fn write_separator(
+    out: &mut String,
+    widths: &[usize],
+    aligns: Option<&[Alignment]>,
+    open: &str,
+    separator: &str,
+    close: &str,
+) {
+    out.push_str(open);
+    for (col, &width) in widths.iter().enumerate() {
+        if col > 0 {
+            out.push_str(separator);
+        }
+        match aligns {
+            Some(aligns) => {
+                let align = aligns.get(col).copied().unwrap_or(Alignment::Left);
+                write_pipe_marker(out, width, align);
+            }
+            None => push_repeat(out, '-', width),
+        }
+    }
+    out.push_str(close);
+}
+
+/// Write a `Grid` border: `+` plus `width + 2` dashes per column, joined by `+`.
+fn write_grid_border(out: &mut String, widths: &[usize]) {
+    out.push('+');
+    for &width in widths {
+        push_repeat(out, '-', width + 2);
+        out.push('+');
+    }
+}
+
+/// Write one separator cell for `Pipe`, exactly `width` characters long.
+fn write_pipe_marker(out: &mut String, width: usize, align: Alignment) {
+    if width == 0 {
+        return;
+    }
     match align {
         Alignment::Left => {
-            out.push_str(cell);
-            out.push_str(&" ".repeat(padding));
+            out.push(':');
+            push_repeat(out, '-', width - 1);
         }
         Alignment::Right => {
-            out.push_str(&" ".repeat(padding));
-            out.push_str(cell);
+            push_repeat(out, '-', width - 1);
+            out.push(':');
         }
-        Alignment::Center => {
-            let left = padding / 2;
-            let right = padding - left;
-            out.push_str(&" ".repeat(left));
-            out.push_str(cell);
-            out.push_str(&" ".repeat(right));
-        }
-    }
-    out
-}
-
-/// Wrap cells as a pipe-delimited row: `"| " + cells.join(" | ") + " |"`.
-fn bar_line(cells: &[String]) -> String {
-    format!("| {} |", cells.join(" | "))
-}
-
-/// Border for `Grid`: `+` plus `width + 2` dashes per column, joined by `+`.
-fn grid_border(widths: &[usize]) -> String {
-    let mut border = String::from("+");
-    for width in widths {
-        border.push_str(&"-".repeat(width + 2));
-        border.push('+');
-    }
-    border
-}
-
-/// Separator cell for `Pipe`, exactly `width` characters long.
-fn pipe_marker(width: usize, align: Alignment) -> String {
-    if width == 0 {
-        return String::new();
-    }
-    match align {
-        Alignment::Left => format!(":{}", "-".repeat(width - 1)),
-        Alignment::Right => format!("{}:", "-".repeat(width - 1)),
         Alignment::Center => {
             if width == 1 {
-                ":".to_string()
+                out.push(':');
             } else {
-                format!(":{}:", "-".repeat(width - 2))
+                out.push(':');
+                push_repeat(out, '-', width - 2);
+                out.push(':');
             }
         }
     }
 }
 
-/// Escape text for HTML cell content: `&`, `<`, `>`, `"`.
-fn escape_html(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
+/// Append `count` copies of `ch` to `out`.
+fn push_repeat(out: &mut String, ch: char, count: usize) {
+    for _ in 0..count {
+        out.push(ch);
+    }
+}
+
+/// Escape text for HTML cell content directly into `out`: `&`, `<`, `>`, `"`.
+fn push_escaped_html(out: &mut String, text: &str) {
     for ch in text.chars() {
         match ch {
             '&' => out.push_str("&amp;"),
@@ -594,5 +623,4 @@ fn escape_html(text: &str) -> String {
             _ => out.push(ch),
         }
     }
-    out
 }
