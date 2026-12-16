@@ -45,8 +45,8 @@ assert!(recorder.play(&request).is_err());
 
 - `play` returns the response of the first unused matching interaction and marks it used. If all matches are used it returns `Exhausted`; with no match it returns `NoMatch`.
 - An empty matcher list defaults to `Method` and `Uri`. `Method` comparison ignores case; `Headers` compares the full header map.
-- `Once` records only when the cassette is empty; `None` never records; `NewEpisodes` appends; `All` clears earlier interactions before the first new record.
-- `filter_header(name)` removes that header (case-insensitive) from stored requests and responses.
+- `Once` records only when the cassette is empty; `None` never records; `NewEpisodes` appends; `All` clears earlier interactions before each new record.
+- `filter_header(name)` removes that header (case-insensitive) from stored requests and responses and from incoming request headers during matching.
 
 ## Divergences and limits
 
