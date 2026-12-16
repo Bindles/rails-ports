@@ -154,7 +154,7 @@ def repo_url(name: str) -> str:
 def standalone_live(name: str, group: str) -> bool:
     """Return True when the standalone GitHub repository already exists."""
     if group == "rails":
-        return name not in PENDING_RAILS_REPOS
+        return name not in PENDING_RAILS_REPOS and name not in TOP20_RAILS_CRATES
     return name in LIVE_PYTHON_REPOS
 
 
@@ -525,7 +525,7 @@ def standalone_cargo_toml(crate: dict) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def load_crates() -> list[dict]:
+def load_crates(include_top20: bool = False) -> list[dict]:
     crates: list[dict] = []
     specs = [
         ("rails", ROOT / "crates", "1.85"),
@@ -539,7 +539,7 @@ def load_crates() -> list[dict]:
         for d in sorted(base.iterdir()):
             if not d.is_dir() or not (d / "Cargo.toml").exists():
                 continue
-            if group == "rails" and d.name in TOP20_RAILS_CRATES:
+            if group == "rails" and not include_top20 and d.name in TOP20_RAILS_CRATES:
                 continue
             manifest = tomllib.loads((d / "Cargo.toml").read_text())
             pkg = manifest["package"]

@@ -88,7 +88,8 @@ This file is the workload. It has two layers:
   (41 Rails, 25 Python); 14 await GitHub's
   repository creation limit. Every crate has a README, MIT license, CI or
   workspace tests, source archive, guide and how-and-why post; static site
-  updated to 230 pages with `/map`; map README, release checklist and
+  updated to 231 pages with `/map` and `/catalog`; unified
+  catalog generated at `docs/PORT_CATALOG.md`; map README, release checklist and
   scorecard synced. See `docs/PUBLICATION.md`.
 
 The API contract for every crate on the board is in

@@ -15,8 +15,23 @@ The target URLs and workspace sources are listed below. The Python crates in the
 first publication batch were selected for broad utility and strong test coverage;
 `markupsafe` followed because the published `markdown` crate installs it from Git.
 
+## Unified catalog
+
+The single, detailed list of every port is [`docs/PORT_CATALOG.md`](PORT_CATALOG.md)
+and its site rendering is <https://bindles-rust-ports-7k5h3q.freebuff.site/catalog>. It covers all
+111 entries on one
+alphabetical list and has a detailed record for each: the 41 Rails
+catalog crates, 39 Python catalog crates, the
+20 top-20 Rails workspace crates, the
+6 extra standalone Rails ports, the four earlier Rust crates
+and `ironauth`, with workspace source, standalone status, documentation links,
+manifest metadata, dependencies, features, tests and README outline. The pending
+standalone stragglers share the same list and tables; this document remains the
+publication and deployment checklist.
+
 
 - Live site: <https://bindles-rust-ports-7k5h3q.freebuff.site>
+- Unified catalog: [`docs/PORT_CATALOG.md`](PORT_CATALOG.md) — <https://bindles-rust-ports-7k5h3q.freebuff.site/catalog>
 - Port map: <https://bindles-rust-ports-7k5h3q.freebuff.site/map>
 - Docs index: <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/>
 - Blog index: <https://bindles-rust-ports-7k5h3q.freebuff.site/blog/>
@@ -178,7 +193,7 @@ queued for a later window.
 ## Site and map sync
 
 - `Bindles/rust-ports` is synced from <https://bindles-rust-ports-7k5h3q.freebuff.site/packages/site-repo.tar.gz.base64.txt>.
-  It holds the 230-page static site, tests, link checker, deploy manifest and
+  It holds the 231-page static site, tests, link checker, deploy manifest and
   the base64 source archives under `public/packages/`.
 - `Bindles/bindles` is synced from <https://bindles-rust-ports-7k5h3q.freebuff.site/packages/bindles-repo.tar.gz.base64.txt>.
   It holds the updated README map, `RELEASE.md` and `QUALITY.md`.
@@ -245,10 +260,10 @@ above:
 - `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
   `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
   the 80 catalog crates, their standalone repository trees and archives,
-  the merged 230-page site repository, map repository and deploy folder
+  the merged 231-page site repository, map repository and deploy folder
   in `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
-  all 230 pages and internal links.
+  all 231 pages and internal links.
 - `cd /tmp/railspy-export/verify && cargo test --workspace --all-features --offline`
   compiles and tests all 80 catalog crates together (path deps substituted
   for the two git deps).

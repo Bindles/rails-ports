@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import port_catalog as pc  # noqa: E402
+import unified_catalog as uc  # noqa: E402
 
 OUT = Path("/tmp/railspy-export")
 REF_SITE = Path("/tmp/ref-rust-ports")
@@ -80,7 +81,7 @@ def publication_counts(crates: list[dict]) -> dict[str, int]:
         "guides": guides,
         "posts": posts,
         "crates": guides,
-        "pages": guides + posts + 8,
+        "pages": guides + posts + 9,
         "repos": new + 4 + 1,
         "live_rails": live_rails,
         "pending_rails": pending_rails,
@@ -544,49 +545,52 @@ def old_page_meta(path: Path) -> dict:
 def map_page(crates: list[dict]) -> str:
     rails, python = site_groups(crates)
     n = publication_counts(crates)
+    catalog_records = uc.collect(REF_SITE)
+    catalog_by_name = {r["name"]: r for r in catalog_records}
 
     def table(items: list[dict]) -> str:
         rows = []
         for c in items:
             label = crate_label(c)
+            rec = catalog_by_name.get(c["name"])
+            status = rec["status_label"] if rec else ("Live" if crate_is_live(c) else "Pending")
             rows.append(
                 "<tr>"
                 f'<td><a href="/docs/{c["name"]}"><code>{html.escape(label)}</code></a></td>'
+                f'<td>{status}</td>'
                 f'<td>{_render_ports_line(c)}</td>'
                 f'<td>{html.escape(c["description"])}</td>'
                 f'<td><a href="{crate_repo_url(c)}">GitHub</a> · '
+                f'<a href="/catalog#{c["name"]}">catalog</a> · '
                 f'<a href="/docs/{c["name"]}">docs</a> · '
                 f'<a href="{pc.blog_url(c["name"])}">how and why</a></td>'
                 "</tr>"
             )
         return (
             '<div class="table-wrap"><table><thead><tr>'
-            "<th>Package</th><th>Original package</th><th>What it is</th><th>Links</th>"
+            "<th>Package</th><th>Standalone</th><th>Original package</th><th>What it is</th><th>Links</th>"
             "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
         )
 
-    earlier_rows = [
-        ("active-job", "https://github.com/Bindles/active-job", "/docs/active-job", "/blog/sidekiq-wire-format", "ActiveJob-shaped jobs on Sidekiq's Redis wire format."),
-        ("toggles", "https://github.com/Bindles/toggles", "/docs/toggles", "/blog/flags-without-a-service", "Flipper-shaped feature flags with boolean, actor and percentage gates."),
-        ("inbound-email", "https://github.com/Bindles/inbound-email", "/docs/inbound-email", "/blog/webhook-to-inbox", "Action Mailbox-shaped inbound mail webhooks, MIME parsing and storage."),
-        ("fictory", "https://github.com/Bindles/fictory", "/docs/fictory", None, "FactoryBot, fixtures and faker for Rust."),
-    ]
-    earlier_html = "".join(
-        f'<tr><td><a href="{docs}"><code>{name}</code></a></td><td>{desc}</td>'
-        f'<td><a href="{repo}">GitHub</a> · <a href="{docs}">docs</a>'
-        + (f' · <a href="{how}">how and why</a>' if how else "")
-        + "</td></tr>"
-        for name, repo, docs, how, desc in earlier_rows
-    )
-    earlier_html += (
-        '<tr><td><a href="/blog/go-auth-port"><code>ironauth</code></a></td>'
-        "<td>Go authentication port written in Rust.</td>"
-        '<td><a href="https://github.com/Bindles/ironauth">GitHub</a> · <a href="/blog/go-auth-port">how and why</a></td></tr>'
-    )
+    earlier_rows = []
+    for rec in [r for r in catalog_records if r["is_earlier"]]:
+        links = [f'<a href="{rec["repo_url"]}">GitHub</a>', f'<a href="/catalog#{rec["name"]}">catalog</a>']
+        if rec["docs_url"]:
+            links.append(f'<a href="/docs/{rec["name"]}">docs</a>')
+        if rec["overview_url"]:
+            links.append(f'<a href="/{rec["name"]}">overview</a>')
+        if rec["blog_url"]:
+            links.append(f'<a href="{rec["blog_url"].removeprefix(pc.SITE_URL)}">how and why</a>')
+        earlier_rows.append(
+            f'<tr><td><a href="/catalog#{rec["name"]}"><code>{rec["name"]}</code></a></td>'
+            f'<td>{rec["status_label"]}</td><td>{html.escape(rec["description"])}</td>'
+            f'<td>{" · ".join(links)}</td></tr>'
+        )
+    earlier_html = "".join(earlier_rows)
     body = f"""  <article class="post">
-    <p class="meta">Port map · {pc.DATE} · {n['crates']} crates · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates</p>
+    <p class="meta">Port map · {pc.DATE} · {n['crates']} crates · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates · 1 Go auth port · {n['pending']} pending standalone</p>
     <h1>Every port in one place.</h1>
-    <p class="sub">One map for the whole set. Each crate links to its source, its guide and the how-and-why post that explains its design and limits.</p>
+    <p class="sub">One map for the whole set, pending stragglers included. Each crate links to its source, its detailed catalog record, its guide and the how-and-why post that explains its design and limits.</p>
     <div class="callout">
       <strong>Start with a guide.</strong> Every package has a README, MIT license,
       CI workflow, a full guide and a how-and-why post. {n['live_rails']} of {n['rails']} Rails ports
@@ -595,8 +599,10 @@ def map_page(crates: list[dict]) -> str:
       repositories are pending GitHub's repository creation limit; their source lives in
       <code>rails-ports</code>, and links below go to the workspace source when a standalone
       repository is still queued. The pending list is in
-      <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The
-      <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map README</a>
+      <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>.
+      The <a href="/catalog">unified catalog</a> has a detailed record for every port,
+      pending stragglers included: source, status, metadata, tests, docs and archives.
+      The <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map README</a>
       mirrors this list, and the <a href="/docs/">guide index</a> and <a href="/blog/">blog index</a>
       link every page.
     </div>
@@ -604,6 +610,7 @@ def map_page(crates: list[dict]) -> str:
       <div class="card"><span class="kicker">Rails gems</span><strong>{n['rails']} crates</strong><p>Original Ruby gem APIs, ported to small Rust crates.</p></div>
       <div class="card"><span class="kicker">Python packages</span><strong>{n['python']} crates</strong><p>Python package behaviour, ported with Rust types and errors.</p></div>
       <div class="card"><span class="kicker">Earlier ports</span><strong>4 crates + ironauth</strong><p>The first ports and the Go auth module, kept on the same map.</p></div>
+      <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>Every port on one list, with status, source, metadata, tests, docs and archives; pending stragglers included.</p></a>
     </div>
     <h2 id="rails-gems">Rails gems</h2>
     <p>{n['rails']} ports of Ruby and Rails gems. Each row links to its source repository (standalone, or in <code>rails-ports</code> for the newest batch); the only cross-crate dependencies are <code>friendly-id</code> on <code>inflector</code>.</p>
@@ -612,10 +619,22 @@ def map_page(crates: list[dict]) -> str:
     <p>{n['python']} ports of Python packages. The only cross-crate dependency is <code>markdown</code> on <code>markupsafe</code>.</p>
     {table(python)}
     <h2 id="earlier-ports">Earlier ports</h2>
-    <div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>{earlier_html}</tbody></table></div>
-    <p class="back"><a href="/docs/">All guides</a> · <a href="/blog/">All posts</a> · <a href="/">Home</a></p>
+    <div class="table-wrap"><table><thead><tr><th>Package</th><th>Standalone</th><th>What it is</th><th>Links</th></tr></thead><tbody>{earlier_html}</tbody></table></div>
+    <p class="back"><a href="/catalog">Unified detailed catalog</a> · <a href="/docs/">All guides</a> · <a href="/blog/">All posts</a> · <a href="/">Home</a></p>
   </article>"""
-    return page_shell("Port map — every Rust port — Bindles Rust", f"Map of all {n['crates']} Rust ports: {n['rails']} Rails gems, {n['python']} Python packages, 4 earlier crates and the ironauth Go port, with links to code, guides and design posts.", body, active="map")
+    return page_shell("Port map — every port — Bindles Rust", f"Map of all {n['crates']} Rust ports and the ironauth Go port: {n['rails']} Rails gems, {n['python']} Python packages, 4 earlier crates and ironauth, with status, details, code, guides and design posts.", body, active="map")
+
+
+def catalog_page(crates: list[dict]) -> str:
+    records = uc.collect(REF_SITE)
+    s = uc.summary(records)
+    body = uc.render_body_html(records)
+    return page_shell(
+        "Unified port catalog — every port and straggler — Bindles Rust",
+        f"Detailed catalog of all {s['total']} ports: {s['rails']} Rails gems, {s['python']} Python packages, {s['earlier']} earlier Rust crates and ironauth, with status, workspace source, metadata, tests, docs, archives and pending list.",
+        body,
+        active="catalog",
+    )
 
 
 def landing_page(crates: list[dict]) -> str:
@@ -659,6 +678,7 @@ All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python pack
       </div>
       <div class="cards">
         <a class="card" href="/map"><span class="kicker">Map</span><strong>{n['crates']} crates · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
+        <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>One list with status, metadata, tests, docs and archives; pending stragglers included.</p></a>
         <a class="card" href="/docs/"><span class="kicker">Guides</span><strong>{n['guides']} full guides</strong><p>Install, quick start, API, behaviour and limits.</p></a>
         <a class="card" href="/blog/"><span class="kicker">Blog</span><strong>{n['posts']} how-and-why posts</strong><p>The design of each port and the lines it does not cross.</p></a>
         <a class="card" href="https://github.com/Bindles/bindles#rust-ports-rustports"><span class="kicker">Map README</span><strong>Bindles/bindles</strong><p>The single index of the whole #rustports set.</p></a>
@@ -690,7 +710,7 @@ All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python pack
         <a class="card" href="/toggles"><span class="kicker">toggles</span><strong>Flags</strong><p>Boolean, actor and percentage gates with pluggable stores.</p></a>
         <a class="card" href="/inbound-email"><span class="kicker">inbound-email</span><strong>Email</strong><p>Webhook to mailbox, with MIME parsing and store.</p></a>
         <a class="card" href="/fictory"><span class="kicker">fictory</span><strong>Factories</strong><p>Typed factories, fixtures and deterministic fake values.</p></a>
-        <a class="card" href="/blog/go-auth-port"><span class="kicker">ironauth</span><strong>Go auth</strong><p>Authentication shapes from Go, built with Iron.</p></a>
+        <a class="card" href="/blog/go-auth-port"><span class="kicker">ironauth</span><strong>Go auth</strong><p>Devise-shaped authentication layer for Go's net/http.</p></a>
         <a class="card" href="/blog/rust-ports-launch"><span class="kicker">Launch post</span><strong>The first finished set</strong><p>How the first four crates set the rhythm.</p></a>
       </div>
     </div>
@@ -716,7 +736,7 @@ All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python pack
 slugify = {{ git = "https://github.com/Bindles/slugify" }}
 money = {{ git = "https://github.com/Bindles/money" }}
 markdown = {{ git = "https://github.com/Bindles/markdown" }}</code></pre>
-      <p>Pick any crate on the <a href="/map">port map</a>, or read the <a href="/blog/why-rust-ports">case for porting Rails gems and Python packages</a>.</p>
+      <p>Pick any crate on the <a href="/map">port map</a>, read the <a href="/catalog">unified catalog</a> for detailed records of every port (pending stragglers included), or read the <a href="/blog/why-rust-ports">case for porting Rails gems and Python packages</a>.</p>
     </div>
   </section>"""
     return page_shell("Bindles Rust — Rails and Python ports in Rust", f"{n['crates']} small Rust ports of Rails gems and Python packages: every crate has a README, CI, docs guide and how-and-why post, with live repository links.", body, active="home")
@@ -753,7 +773,7 @@ def docs_index_page(crates: list[dict], old_docs: dict) -> str:
     <p class="meta">Docs · {n['guides']} guides · {n['new']} new guides · {pc.DATE}</p>
     <h1>Guides for every port.</h1>
     <p class="sub">Install, quick start, API tables, behaviour, divergences and tests. Every guide is generated from the crate README, so the repo and the site say the same thing.</p>
-    <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/blog/">How-and-why posts</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+    <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/catalog">Unified catalog</a> · <a href="/blog/">How-and-why posts</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
     <h2 id="rails-gems">Rails gems · {n['rails']}</h2>
 {section(rails, "Rails gems", "rails-gems")}
 {section(python, "Python packages · " + str(n['python']), "python-packages")}
@@ -793,7 +813,7 @@ def blog_index_page(crates: list[dict], old_blog: dict) -> str:
     <p class="meta">Blog · {n['posts']} posts · {n['new']} new how-and-why posts · {pc.DATE}</p>
     <h1>How it works, and why.</h1>
     <p class="sub">The design behind each port: the original package's shape, what the Rust crate keeps, where it stops, and how to use it.</p>
-    <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/docs/">All guides</a> · <a href="/blog/why-rust-ports">Why port these?</a></p>
+    <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/catalog">Unified catalog</a> · <a href="/docs/">All guides</a> · <a href="/blog/why-rust-ports">Why port these?</a></p>
     <h2 id="earlier-posts">Earlier posts</h2>
     <ul class="post-list">{"".join(old_items)}</ul>
     <h2 id="rails-gems">Rails gems · {n['rails']} new posts</h2>
@@ -865,6 +885,17 @@ test("the map links every guide and index links every post", async () => {
   const posts = pages.filter((p) => p.startsWith("blog/") && p !== "blog/index.html").map((p) => p.slice(5, -5));
   expect(posts.length).toBe(__POSTS__);
   for (const slug of posts) expect(blogIndex).toContain(`/blog/${slug}`);
+});
+
+test("the unified catalog has one detailed record per port", async () => {
+  const catalog = await readFile(join(publicDir, "catalog.html"), "utf8");
+  expect((catalog.match(/<h3 id="/g) || []).length).toBe(__CATALOG_RECORDS__);
+  expect(catalog).toContain('id="ironauth"');
+  expect(catalog).toContain("Pending standalone repositories (__PENDING__)");
+  const guides = pages
+    .filter((p) => p.startsWith("docs/") && p !== "docs/index.html")
+    .map((p) => p.slice(5, -5));
+  for (const slug of guides) expect(catalog).toContain(`id="${slug}"`);
 });
 
 test("pages stay static and self-contained", async () => {
@@ -996,7 +1027,9 @@ no JavaScript, no tracking, no external assets, no client-side routing.
 Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
 The original GEM workload plan and its mapping to the current boards live in
-[WORKLOAD.md](WORKLOAD.md).
+[WORKLOAD.md](WORKLOAD.md). The single detailed list of every port, pending
+stragglers included, is the unified catalog: <{pc.SITE_URL}/catalog>
+(also linked from the map, docs index and blog index).
 
 ## Live site
 
@@ -1018,7 +1051,8 @@ is still pending.
 | Path | Page |
 |---|---|
 | `/` | Landing page: the full set, count cards, all {n['new']} new crates, earlier ports, choices, install. |
-| `/map` | Port map: {n['crates']} crates and ironauth with links to source, guide and post. |
+| `/map` | Port map: {n['crates']} crates and ironauth with status and links to source, guide and post. |
+| `/catalog` | Unified catalog: all {n['crates'] + 1} ports on one list with detailed records, pending stragglers, manifest metadata, tests and docs. |
 | `/docs/` | Guide index: {n['guides']} guides, grouped by Rails, Python and earlier ports. |
 | `/docs/<crate>` | Full guide generated from the crate README: install to tests. {n['new']} new pages. |
 | `/docs/active-job`, `/docs/toggles`, `/docs/inbound-email`, `/docs/fictory` | Earlier full guides. |
@@ -1162,13 +1196,14 @@ def build_site(crates: list[dict], archives: list[Path]) -> Path:
         write_text(public / "docs" / f"{crate['name']}.html", doc_page(crate))
         write_text(public / "blog" / f"{crate['name']}-how-and-why.html", blog_page(crate))
     write_text(public / "map.html", map_page(crates))
+    write_text(public / "catalog.html", catalog_page(crates))
     write_text(public / "index.html", landing_page(crates))
     write_text(public / "docs" / "index.html", docs_index_page(crates, old_docs))
     write_text(public / "blog" / "index.html", blog_index_page(crates, old_blog))
 
     # Keep every earlier hand-written page, with the map link added to its nav.
     overwritten = {
-        "index.html", "map.html", "docs/index.html", "blog/index.html",
+        "index.html", "map.html", "catalog.html", "docs/index.html", "blog/index.html",
         *{"docs/" + c["name"] + ".html" for c in crates},
         *{"blog/" + c["name"] + "-how-and-why.html" for c in crates},
     }
@@ -1186,6 +1221,8 @@ def build_site(crates: list[dict], archives: list[Path]) -> Path:
         SITE_TEST_JS.replace("__PAGES__", str(n["pages"]))
         .replace("__GUIDES__", str(n["guides"]))
         .replace("__POSTS__", str(n["posts"]))
+        .replace("__CATALOG_RECORDS__", str(n["crates"] + 1))
+        .replace("__PENDING__", str(n["pending_rails"] + n["pending_python"]))
     )
     write_text(site_repo / "tests/site.test.mjs", test_js)
     check_links = (REF_SITE / "check-links.mjs").read_text()
@@ -1249,13 +1286,24 @@ def build_bindles(crates: list[dict]) -> Path:
         joined = "; and ".join(pieces)
         pending_note = " " + joined[0].upper() + joined[1:] + "."
 
-    earlier_table = "\n".join([
-        "| [active-job](https://github.com/Bindles/active-job) | 0.1.0 | ActiveJob-shaped jobs on Sidekiq's Redis wire format: retries, a dead set and a dashboard. | [README](https://github.com/Bindles/active-job#readme) · [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/active-job) · [overview](https://bindles-rust-ports-7k5h3q.freebuff.site/active-job) |",
-        "| [toggles](https://github.com/Bindles/toggles) | 0.2.0 | Flipper-shaped flags: boolean, actor and percentage gates; memory, file, SQLite and Postgres. | [README](https://github.com/Bindles/toggles#readme) · [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/toggles) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/flags-without-a-service) |",
-        "| [inbound-email](https://github.com/Bindles/inbound-email) | 0.1.0 | Action Mailbox-shaped inbound mail: Postmark and Mailgun webhooks, MIME parsing, address routes and storage. | [README](https://github.com/Bindles/inbound-email#readme) · [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inbound-email) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/webhook-to-inbox) |",
-        "| [fictory](https://github.com/Bindles/fictory) | 0.1.0 | FactoryBot, fixtures and faker for Rust: typed factories with overrides, TOML fixtures with named rows and references, and deterministic fake values. | [README](https://github.com/Bindles/fictory#readme) · [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fictory) · [overview](https://bindles-rust-ports-7k5h3q.freebuff.site/fictory) |",
-        f"| [rust-ports](https://github.com/Bindles/rust-ports) | — | The site: landing page, port map, {n['guides']} guides, {n['posts']} posts, tests and CI. | [live site]({PROD_URL}) · [map]({PROD_URL}/map) · [docs]({PROD_URL}/docs/) |",
-    ])
+    catalog_records = uc.collect(REF_SITE)
+    earlier_lines = []
+    for rec in [r for r in catalog_records if r["is_earlier"]]:
+        links = [f"[README]({rec['readme_url']})"]
+        if rec["docs_url"]:
+            links.append(f"[guide]({rec['docs_url']})")
+        if rec["overview_url"]:
+            links.append(f"[overview]({rec['overview_url']})")
+        if rec["blog_url"]:
+            links.append(f"[how and why]({rec['blog_url']})")
+        earlier_lines.append(
+            f"| [{rec['label']}]({rec['repo_url']}) | {rec['version'] or '—'} | "
+            f"{rec['description']} | {' · '.join(links)} |"
+        )
+    earlier_lines.append(
+        f"| [rust-ports](https://github.com/Bindles/rust-ports) | — | The site: landing page, port map, {n['guides']} guides, {n['posts']} posts, tests and CI. | [live site]({PROD_URL}) · [map]({PROD_URL}/map) · [docs]({PROD_URL}/docs/) |"
+    )
+    earlier_table = "\n".join(earlier_lines)
 
     new_section = f"""## Rust ports (#rustports)
 
@@ -1263,8 +1311,10 @@ Tag: `#rustports`. This section belongs to the map (`bindles#map`). Rails and
 Python shapes, rebuilt as small Rust crates, with a README, MIT license, tests,
 CI, a full docs guide, a how-and-why post and a map entry. {layout_sentence}
 
-Site: <{PROD_URL}> · [port map]({PROD_URL}/map) · [docs]({PROD_URL}/docs/) ·
-[blog]({PROD_URL}/blog/) · [Bindles map]({PROD_URL}/map).
+Site: <{PROD_URL}> · [port map]({PROD_URL}/map) ·
+[unified catalog]({PROD_URL}/catalog) ·
+[catalog Markdown](https://github.com/Bindles/rails-ports/blob/main/docs/PORT_CATALOG.md) ·
+[docs]({PROD_URL}/docs/) · [blog]({PROD_URL}/blog/) · [Bindles map]({PROD_URL}/map).
 
 ### Earlier ports
 
@@ -1421,7 +1471,10 @@ switch and the map and site updates.
     extra_lines.extend([
         "",
         f"Each crate has a README, tests, CI or workspace tests, a guide, a how-and-why",
-        f"post and a source archive on <{PROD_URL}/packages/>.",
+        f"post and a source archive on <{PROD_URL}/packages/>. Every port, pending",
+        f"straggler included, is also on the unified detailed catalog:\n"
+        f"<{PROD_URL}/catalog> and\n"
+        f"<https://github.com/Bindles/rails-ports/blob/main/docs/PORT_CATALOG.md>.",
         "",
     ])
     extra_section = "\n".join(extra_lines) + "\n"
@@ -1450,10 +1503,12 @@ switch and the map and site updates.
   {n['pending_rails'] + n['pending_python']} standalone repositories await
   GitHub's repository creation limit and link their workspace source. Live
   standalone repositories carry MIT licenses and CI/sync workflows (see
-  `docs/PUBLICATION.md` in the `rails-ports` workspace). The `rust-ports` site has
-  {n['pages']} pages including `/map`, and the README map has a row for every crate
-  plus the site. Name overlaps with unrelated newer repos use `wisper-rs`,
-  `interactor-rs` and `dotenv-rs`.
+  `docs/PUBLICATION.md` in the `rails-ports` workspace). All {n['crates'] + 1} ports,
+  including every pending straggler, are on the unified catalog
+  (`docs/PORT_CATALOG.md` and {PROD_URL}/catalog). The `rust-ports` site has
+  {n['pages']} pages including `/map` and `/catalog`, and the README map has a row
+  for every crate plus the site. Name overlaps with unrelated newer repos use
+  `wisper-rs`, `interactor-rs` and `dotenv-rs`.
 """
     qpattern = re.compile(r"- \*\*Publication pass \(16 December 2026\)\*\*:.*?(?=\n\n|\Z)", re.S)
     if qpattern.search(quality):

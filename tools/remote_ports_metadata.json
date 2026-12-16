@@ -1,0 +1,428 @@
+{
+  "acts-as-list": {
+    "source_repo": "acts-as-list",
+    "readme_sections": [
+      "Status",
+      "Rails to Rust",
+      "Quick start",
+      "Rules",
+      "Limits",
+      "Tests",
+      "License"
+    ],
+    "kind": "crate",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "dependencies": [],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 6,
+    "test_files": [
+      "tests/list.rs"
+    ]
+  },
+  "ancestry": {
+    "source_repo": "ancestry",
+    "readme_sections": [
+      "Status",
+      "Rails to Rust",
+      "Quick start",
+      "Rules",
+      "Limits",
+      "Tests",
+      "License"
+    ],
+    "kind": "crate",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "dependencies": [],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 4,
+    "test_files": [
+      "tests/tree.rs"
+    ]
+  },
+  "double-entry": {
+    "source_repo": "double-entry",
+    "readme_sections": [
+      "Status",
+      "Rails to Rust",
+      "Quick start",
+      "Rules",
+      "Limits",
+      "Roadmap",
+      "Tests",
+      "License"
+    ],
+    "kind": "crate",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "dependencies": [],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 7,
+    "test_files": [
+      "tests/ledger.rs"
+    ]
+  },
+  "interactor-hooks": {
+    "source_repo": "interactor",
+    "readme_sections": [
+      "Status",
+      "Rails to Rust",
+      "Quick start",
+      "Failure rules",
+      "Limits",
+      "Roadmap",
+      "Tests",
+      "License"
+    ],
+    "kind": "crate",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "dependencies": [],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 8,
+    "test_files": [
+      "tests/organizer.rs"
+    ]
+  },
+  "taggable": {
+    "source_repo": "taggable",
+    "readme_sections": [
+      "Status",
+      "Rails to Rust",
+      "Quick start",
+      "Rules",
+      "Limits",
+      "Tests",
+      "License"
+    ],
+    "kind": "crate",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "dependencies": [],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 5,
+    "test_files": [
+      "tests/taggable.rs"
+    ]
+  },
+  "wisper-listeners": {
+    "source_repo": "wisper",
+    "readme_sections": [
+      "Status",
+      "Rails to Rust",
+      "Quick start",
+      "Delivery rules",
+      "Limits",
+      "Tests",
+      "License"
+    ],
+    "kind": "crate",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "dependencies": [],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 4,
+    "test_files": [
+      "tests/pubsub.rs"
+    ]
+  },
+  "active-job": {
+    "source_repo": "active-job",
+    "readme_sections": [
+      "Why",
+      "Features",
+      "Install",
+      "Quick start",
+      "Crates",
+      "ActiveJob mapping",
+      "API",
+      "Retry policy",
+      "The wire format",
+      "Redis keys",
+      "Dashboard",
+      "Demo",
+      "Testing",
+      "Production notes",
+      "Limits",
+      "License"
+    ],
+    "kind": "workspace",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "members": [
+      "crates/active-job",
+      "crates/active-job-redis",
+      "crates/active-job-axum",
+      "examples/axum-sidekiq"
+    ],
+    "dependencies": [
+      "async-trait",
+      "axum",
+      "rand",
+      "redis",
+      "serde",
+      "serde_json",
+      "subtle",
+      "thiserror",
+      "time",
+      "tokio",
+      "tokio-util",
+      "tracing"
+    ],
+    "dev_dependencies": [
+      "async-trait",
+      "http-body-util",
+      "serde",
+      "time",
+      "tokio",
+      "tower"
+    ],
+    "features": [],
+    "test_count": 57,
+    "test_files": [
+      "crates/active-job-axum/tests/dashboard.rs",
+      "crates/active-job-redis/tests/redis.rs",
+      "crates/active-job-redis/tests/sidekiq_compat.rs",
+      "crates/active-job/tests/client.rs",
+      "crates/active-job/tests/codec.rs",
+      "examples/axum-sidekiq/tests/demo.rs"
+    ]
+  },
+  "toggles": {
+    "source_repo": "toggles",
+    "readme_sections": [
+      "Why",
+      "Features",
+      "Install",
+      "Quick start",
+      "Crates",
+      "Flipper mapping",
+      "Gates",
+      "API",
+      "Stores",
+      "axum guard",
+      "Admin API",
+      "iron",
+      "Testing",
+      "Demo",
+      "Production notes",
+      "Limits",
+      "License"
+    ],
+    "kind": "workspace",
+    "version": "0.2.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "members": [
+      "crates/toggles",
+      "crates/toggles-axum",
+      "crates/toggles-sqlx",
+      "crates/toggles-admin",
+      "examples/axum-demo"
+    ],
+    "dependencies": [
+      "async-trait",
+      "axum",
+      "serde",
+      "serde_json",
+      "sqlx",
+      "subtle",
+      "thiserror",
+      "time",
+      "tokio",
+      "tracing"
+    ],
+    "dev_dependencies": [
+      "http-body-util",
+      "tempfile",
+      "tokio",
+      "tower"
+    ],
+    "features": [],
+    "test_count": 56,
+    "test_files": [
+      "crates/toggles-admin/tests/admin.rs",
+      "crates/toggles-iron/tests/adapter.rs",
+      "crates/toggles-sqlx/tests/postgres.rs",
+      "crates/toggles-sqlx/tests/sqlite.rs",
+      "crates/toggles/tests/cache.rs",
+      "examples/axum-demo/tests/demo.rs"
+    ]
+  },
+  "inbound-email": {
+    "source_repo": "inbound-email",
+    "readme_sections": [
+      "Why",
+      "Features",
+      "Install",
+      "Quick start",
+      "Crates",
+      "How a request flows",
+      "Action Mailbox mapping",
+      "Routing",
+      "Providers",
+      "Storage",
+      "The parsed message",
+      "Limits",
+      "Testing",
+      "Example",
+      "Production notes",
+      "Limits and roadmap",
+      "License"
+    ],
+    "kind": "workspace",
+    "version": "0.1.0",
+    "msrv": "1.89",
+    "license": "MIT",
+    "members": [
+      "crates/inbound-email",
+      "crates/inbound-email-axum",
+      "examples/axum-inbox"
+    ],
+    "dependencies": [
+      "async-trait",
+      "axum",
+      "base64",
+      "bytes",
+      "futures",
+      "hmac",
+      "http",
+      "lru",
+      "mail-parser",
+      "serde",
+      "serde_json",
+      "sha2",
+      "subtle",
+      "thiserror",
+      "time",
+      "tokio"
+    ],
+    "dev_dependencies": [
+      "http-body-util",
+      "tempfile",
+      "tokio",
+      "tower"
+    ],
+    "features": [],
+    "test_count": 54,
+    "test_files": [
+      "crates/inbound-email-axum/tests/webhook.rs",
+      "crates/inbound-email/tests/mailgun.rs",
+      "crates/inbound-email/tests/parse.rs",
+      "crates/inbound-email/tests/route.rs",
+      "crates/inbound-email/tests/storage.rs"
+    ]
+  },
+  "fictory": {
+    "source_repo": "fictory",
+    "readme_sections": [
+      "Crates",
+      "Install",
+      "Factories",
+      "Fixtures",
+      "Fake values",
+      "Stores and adapters",
+      "Determinism",
+      "Design",
+      "Development",
+      "Documentation",
+      "Publishing",
+      "Status",
+      "License"
+    ],
+    "kind": "workspace",
+    "version": "0.1.0",
+    "msrv": "1.85",
+    "license": "MIT",
+    "members": [
+      "crates/fictory",
+      "crates/fictory-derive",
+      "crates/fictory-fixtures",
+      "crates/fictory-fake",
+      "crates/fictory-iron",
+      "crates/fictory-sqlx",
+      "crates/fictory-diesel",
+      "examples/demo"
+    ],
+    "dependencies": [
+      "diesel",
+      "iron",
+      "sqlx",
+      "tokio"
+    ],
+    "dev_dependencies": [
+      "diesel",
+      "libsqlite3-sys",
+      "serde_json",
+      "sqlx"
+    ],
+    "features": [],
+    "test_count": 36,
+    "test_files": [
+      "crates/fictory-diesel/tests/end_to_end.rs",
+      "crates/fictory-fake/tests/fake_values.rs",
+      "crates/fictory-fixtures/tests/fixtures.rs",
+      "crates/fictory-iron/tests/end_to_end.rs",
+      "crates/fictory-sqlx/tests/end_to_end.rs",
+      "crates/fictory/tests/factories.rs"
+    ]
+  },
+  "ironauth": {
+    "source_repo": "ironauth",
+    "readme_sections": [
+      "Install it",
+      "Quick start",
+      "Share the session",
+      "What the handler does",
+      "Service API",
+      "Routes",
+      "Configuration",
+      "Store and Mailer seams",
+      "Sessions and CSRF",
+      "Optional one-click Google auth",
+      "Account page and TOTP",
+      "Security model",
+      "Tests",
+      "Documentation",
+      "Scope for this release",
+      "Project",
+      "License"
+    ],
+    "kind": "go",
+    "version": "v0.2.2",
+    "go_version": "1.23",
+    "module": "github.com/Bindles/ironauth",
+    "license": "MIT",
+    "dependencies": [
+      "golang.org/x/crypto v0.31.0",
+      "golang.org/x/sys v0.28.0 (indirect)"
+    ],
+    "dev_dependencies": [],
+    "features": [],
+    "test_count": 60,
+    "test_files": [
+      "auth/api_token_test.go",
+      "auth/auth_test.go",
+      "auth/bench_evidence_test.go",
+      "auth/features_test.go",
+      "auth/http_tokens_test.go",
+      "auth/throttle_test.go",
+      "conformance/conformance_test.go",
+      "conformance/sync_test.go"
+    ]
+  }
+}

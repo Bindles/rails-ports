@@ -28,7 +28,9 @@ crate has a standalone repository tree with an MIT license and CI workflows
 waiting for its repository. The 20 top-20 Rails gem
 crates also live in this workspace under `crates/<name>` with READMEs, tests,
 guides, posts and source archives, and their standalone repositories are also
-pending. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
+pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
+list of every port, pending stragglers included, plus the
+[port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map), [web catalog](https://bindles-rust-ports-7k5h3q.freebuff.site/catalog),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
 [`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)
