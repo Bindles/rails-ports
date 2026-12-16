@@ -6,8 +6,8 @@ Axum app. Each crate keeps the Python package's concepts, defaults and
 well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 
 **Publication:** site guides, how-and-why posts and source archives exist
-for all 35 crates. On GitHub, 12 standalone Python
-repositories (`babel`, `bleach`, `dateutil`, `feedparser`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`) are live; the other 23 are pending GitHub's limit
+for all 35 crates. On GitHub, 20 standalone Python
+repositories (`babel`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `isodate`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `tabulate`, `werkzeug`) are live; the other 15 are pending GitHub's limit
 of 10 new repositories per UTC hour. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/) and
 [`docs/PUBLICATION.md`](../docs/PUBLICATION.md).

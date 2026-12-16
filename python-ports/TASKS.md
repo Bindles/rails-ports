@@ -272,8 +272,8 @@ dependencies before dispatch. Sizes: S ≈ 2–4 h, M ≈ 4–8 h, L ≈ 8–16 
 Backlog count: 92 items.
 
 - **Publication pass** — site pages, archives, guides and how-and-why posts
-  are ready for all 35 crates; 12 standalone GitHub
-  repositories (`babel`, `bleach`, `dateutil`, `feedparser`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`) are live and 23 are pending GitHub's limit of
+  are ready for all 35 crates; 20 standalone GitHub
+  repositories (`babel`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `isodate`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `tabulate`, `werkzeug`) are live and 15 are pending GitHub's limit of
   10 new repositories per UTC hour. The shared site now has
   214 pages; map README, workspace docs and `docs/PUBLICATION.md` are
   synced. See `../docs/PUBLICATION.md`.
