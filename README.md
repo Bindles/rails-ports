@@ -17,11 +17,12 @@ backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for the original 30
 crates' public API contracts.
 
 **Published:** all 37 earlier Rails crates are uploaded as standalone GitHub
-repositories with READMEs, MIT licenses, CI workflows, source archives, guides
-and how-and-why posts. The 20 newer top-20 Rails gem crates live in this
+repositories with READMEs, MIT licenses, CI workflows, source archives,
+guides and how-and-why posts. The 20 newer top-20 Rails gem crates live in this
 workspace under `crates/<name>` with READMEs, tests, source archives, guides
-and how-and-why posts. See the [port map][site-map], [docs][site-docs],
-[blog][site-blog], [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
+and how-and-why posts. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
+[docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
 [`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)
 for every crate and link.
 

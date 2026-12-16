@@ -2,9 +2,9 @@
 
 The publication set covers all 72 crates across the two workspaces, each
 with README, LICENSE, CI workflow, source archive, full guide, how-and-why post
-and a row in the Bindles map. As of 16 December 2026, 48 of the
+and a row in the Bindles map. As of 16 December 2026, 49 of the
 72 standalone repositories are live on GitHub: all 37 Rails
-crates plus Python `babel`, `bleach`, `dateutil`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`. The other 24 Python repositories are
+crates plus Python `babel`, `bleach`, `dateutil`, `feedparser`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`. The other 23 Python repositories are
 pending GitHub's limit of 10 new repositories per UTC hour; the target URLs are
 listed below. The Python crates in the first publication batch were selected
 for broad utility and strong test coverage; `markupsafe` followed because the
@@ -75,8 +75,8 @@ original names:
 
 ## Python ports (35)
 
-Live: `babel`, `bleach`, `dateutil`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`. Pending (rate-limited; target URL): the other 24
-crates; they are listed under [Pending Python repositories](#pending-python-repositories-24).
+Live: `babel`, `bleach`, `dateutil`, `feedparser`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`. Pending (rate-limited; target URL): the other 23
+crates; they are listed under [Pending Python repositories](#pending-python-repositories-23).
 
 | Crate | Repository | Guide | How and why |
 |---|---|---|---|
@@ -116,7 +116,7 @@ crates; they are listed under [Pending Python repositories](#pending-python-repo
 | `transitions` | [transitions](https://github.com/Bindles/transitions) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/transitions) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/transitions-how-and-why) |
 | `werkzeug` | [werkzeug](https://github.com/Bindles/werkzeug) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/werkzeug) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/werkzeug-how-and-why) |
 
-## Pending Python repositories (24)
+## Pending Python repositories (23)
 
 These crates have a README, LICENSE, CI workflow, source archive, guide,
 how-and-why post and map entry ready. Their standalone GitHub repository has
@@ -128,7 +128,6 @@ They are queued for a later window.
 - `croniter` — [croniter](https://github.com/Bindles/croniter)
 - `deepdiff` — [deepdiff](https://github.com/Bindles/deepdiff)
 - `dotenv` — [dotenv-rs](https://github.com/Bindles/dotenv-rs)
-- `feedparser` — [feedparser](https://github.com/Bindles/feedparser)
 - `fernet` — [fernet](https://github.com/Bindles/fernet)
 - `filelock` — [filelock](https://github.com/Bindles/filelock)
 - `glom` — [glom](https://github.com/Bindles/glom)

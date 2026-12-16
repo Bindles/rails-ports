@@ -30,6 +30,7 @@ LIVE_PYTHON_REPOS = (
     "babel",
     "bleach",
     "dateutil",
+    "feedparser",
     "itsdangerous",
     "jsonschema",
     "jwt",
@@ -39,6 +40,32 @@ LIVE_PYTHON_REPOS = (
     "tabulate",
     "werkzeug",
 )
+
+# Top-20 Rails ports live in the rails-ports workspace and the shared site.
+# Their standalone repositories are not created yet, so the publication tools
+# treat them as site-only extras and keep their rails-ports source links.
+TOP20_RAILS_CRATES = {
+    "omniauth",
+    "doorkeeper",
+    "jbuilder",
+    "httparty",
+    "carrierwave",
+    "public-activity",
+    "enumerize",
+    "view-component",
+    "rack-cors",
+    "impressionist",
+    "useragent",
+    "noticed",
+    "lograge",
+    "meta-tags",
+    "strong-migrations",
+    "counter-cache",
+    "dry-types",
+    "mobility",
+    "dry-monads",
+    "vcr",
+}
 
 # Six extra Rails ports that live on the shared rust-ports site and map, with
 # their own repositories and archives. They are not in the workspace crate
@@ -462,6 +489,8 @@ def load_crates() -> list[dict]:
         ws_pkg = ws.get("package", {})
         for d in sorted(base.iterdir()):
             if not d.is_dir() or not (d / "Cargo.toml").exists():
+                continue
+            if group == "rails" and d.name in TOP20_RAILS_CRATES:
                 continue
             manifest = tomllib.loads((d / "Cargo.toml").read_text())
             pkg = manifest["package"]

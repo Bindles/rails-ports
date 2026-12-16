@@ -98,11 +98,15 @@ def update_root_readme(crates: list[dict]):
         "https://github.com/Bindles/bindles#rust-ports-rustports)",
     )
     n = publication_counts(crates)
-    published = f"""**Published:** all {n['rails']} crates are uploaded as standalone GitHub
+    published = f"""**Published:** all {n['rails']} earlier Rails crates are uploaded as standalone GitHub
 repositories with READMEs, MIT licenses, CI workflows, source archives,
-guides and how-and-why posts. See the [port map]({pc.SITE_URL}/map),
-[docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/) and
-[`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every repository and link."""
+guides and how-and-why posts. The {len(pc.TOP20_RAILS_CRATES)} newer top-20 Rails gem crates live in this
+workspace under `crates/<name>` with READMEs, tests, source archives, guides
+and how-and-why posts. See the [port map]({pc.SITE_URL}/map),
+[docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/),
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
+[`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)
+for every crate and link."""
     if "**Published:**" in text:
         text = re.sub(
             r"\*\*Published:\*\*.*?(?=\n## Install)",
