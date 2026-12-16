@@ -32,6 +32,10 @@ members = [
     "crates/requests",
     "crates/deepdiff",
     "crates/glom",
+    "crates/babel",
+    "crates/num2words",
+    "crates/titlecase",
+    "crates/pyphen",
     "examples/axum-pystack",
 ]
 

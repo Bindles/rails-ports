@@ -2022,3 +2022,710 @@ pub fn get<'a>(target: &'a serde_json::Value, spec: &str) -> Result<&'a serde_js
 `examples/axum-pystack` composes the web-facing crates (slugify,
 itsdangerous, passlib, jwt, pyotp, bleach, markdown, humanize, feedparser,
 tabulate) in a tested Axum app. Owned by the integrator after wave 4.
+
+---
+
+## Wave 6 — localization, number words, title casing, hyphenation
+
+Dependencies frozen for this wave: `babel` uses `chrono` and `thiserror`;
+`num2words` and `pyphen` use `thiserror`; `titlecase` uses `regex`.
+All four crates use `#![forbid(unsafe_code)]`, no panics on user input, and
+the standard README and test rules above. Pinned Unicode characters below
+are part of the API contract; do not replace NBSP (`\u{00a0}`), narrow
+no-break space (`\u{202f}`), or ordinal characters with ASCII lookalikes.
+
+### W6-A · `babel` (ports Babel number and date formatting)
+
+```rust
+pub enum Locale { EnUs, DeDe, FrFr, EsEs, JaJp }
+impl Locale {
+    pub fn parse(tag: &str) -> Result<Locale, BabelError>;
+    pub fn tag(&self) -> &'static str; // "en_US", "de_DE", "fr_FR", "es_ES", "ja_JP"
+}
+pub enum Format { Short, Medium, Long, Full }
+pub enum BabelError {
+    UnsupportedLocale(String),
+    UnknownCurrency(String),
+    InvalidNumber(String),
+    InvalidPattern(String),
+}
+pub fn get_decimal_symbol(locale: Locale) -> &'static str;
+pub fn get_group_symbol(locale: Locale) -> &'static str;
+pub fn get_currency_symbol(currency: &str, locale: Locale) -> Result<&'static str, BabelError>;
+pub fn format_decimal(value: f64, locale: Locale) -> String;
+pub fn format_decimal_with_grouping(value: f64, locale: Locale, group_separator: bool) -> String;
+pub fn format_percent(value: f64, locale: Locale) -> String;
+pub fn format_scientific(value: f64, locale: Locale) -> String;
+pub fn format_currency(value: f64, currency: &str, locale: Locale) -> Result<String, BabelError>;
+pub fn parse_decimal(text: &str, locale: Locale, strict: bool) -> Result<f64, BabelError>;
+pub fn format_date(date: chrono::NaiveDate, format: Format, locale: Locale) -> String;
+pub fn format_date_pattern(date: chrono::NaiveDate, pattern: &str, locale: Locale) -> Result<String, BabelError>;
+pub fn format_time(time: chrono::NaiveTime, format: Format, locale: Locale) -> String;
+pub fn format_datetime(datetime: chrono::NaiveDateTime, format: Format, locale: Locale) -> String;
+pub fn format_datetime_pattern(datetime: chrono::NaiveDateTime, pattern: &str, locale: Locale) -> Result<String, BabelError>;
+```
+
+`Locale::parse`: trim whitespace, replace `-` with `_`, compare ASCII
+case-insensitively. `en`/`en_US` map to `EnUs`, `de`/`de_DE` to `DeDe`,
+`fr`/`fr_FR` to `FrFr`, `es`/`es_ES` to `EsEs`, `ja`/`ja_JP` to `JaJp`.
+Any other tag returns `BabelError::UnsupportedLocale(input.to_string())`.
+`tag()` returns the canonical underscore tag shown above.
+
+Symbols and layouts:
+
+| Locale | decimal | group | percent | currency layout |
+|---|---|---|---|---|
+| `EnUs` | `.` | `,` | `NUM%` | `SYM+NUM` |
+| `DeDe` | `,` | `.` | `NUM\u{00a0}%` | `NUM\u{00a0}+SYM` |
+| `FrFr` | `,` | `\u{202f}` | `NUM\u{00a0}%` | `NUM\u{00a0}+SYM` |
+| `EsEs` | `,` | `.` | `NUM\u{00a0}%` | `NUM\u{00a0}+SYM` |
+| `JaJp` | `.` | `,` | `NUM%` | `SYM+NUM` |
+
+Currency codes are trimmed and matched ASCII case-insensitively; supported
+codes are `USD`, `EUR`, `GBP`, `JPY`; anything else returns
+`BabelError::UnknownCurrency`. `USD`, `EUR`, `GBP` use 2 fraction digits;
+`JPY` uses 0. Symbols by locale:
+
+| Locale | USD | EUR | GBP | JPY |
+|---|---|---|---|---|
+| `EnUs` | `$` | `€` | `£` | `¥` |
+| `DeDe` | `$` | `€` | `£` | `¥` |
+| `FrFr` | `$US` | `€` | `£GB` | `¥` |
+| `EsEs` | `US$` | `€` | `£` | `¥` |
+| `JaJp` | `$` | `€` | `£` | `¥` |
+
+Number rules:
+
+- Only finite f64 inputs are defined for the numeric formatters. `NaN`
+  returns `"NaN"`; positive infinity returns `"inf"`; negative infinity
+  returns `"-inf"`. Negative zero formats without a minus sign (`"0"`).
+- `format_decimal` rounds half-even to at most 3 fraction digits, strips
+  trailing fraction zeros and the fraction separator when the fraction is
+  empty, and groups the integer part (grouping is on unless
+  `group_separator` is false; then `format_decimal_with_grouping` never emits
+  group separators). Values round from their decimal shortest representation
+  so `1.2345 -> "1.234"` and `1.2346 -> "1.235"`.
+- `format_percent` multiplies by 100, rounds half-even to 0 fraction digits,
+  uses grouping, and applies the percent layout above.
+- `format_scientific` emits one significant digit (round half-even) in the
+  form `[-]dE[-]n` with no exponent padding and no plus sign, e.g. `10000 ->
+  "1E4"`, `1234.5 -> "1E3"`, `0.00123 -> "1E-3"`, `0 -> "0E0"`. All five
+  locales use `-` and `E`.
+- `format_currency` always prints exactly the currency's fraction digits
+  (rounded half-even), groups the integer part, and places a negative sign
+  before the symbol/amount according to the layout (e.g. `-$1,234.56`,
+  `-1.234,56\u{00a0}€`).
+- `parse_decimal`: accept optional surrounding whitespace and a leading `+`
+  or `-`; strip ASCII spaces, U+00A0, U+202F and locale group separators
+  from the integer part (spaces are also accepted as group separators).
+  At most one locale decimal separator is allowed; a group separator in the
+  fraction is invalid; non-digit characters are invalid; empty input is
+  invalid. `strict == true` requires the integer part to be either `0` or a
+  first group of 1–3 digits (first digit non-zero) followed by groups of
+  exactly 3 digits when a group separator is present, and rejects a
+  misplaced or repeated separator. `strict == false` only requires digits
+  around separators. Every failure returns
+  `BabelError::InvalidNumber(input.to_string())`.
+
+Pinned number examples:
+
+- `format_decimal(1.2345, EnUs) == "1.234"`;
+  `format_decimal(1.2346, EnUs) == "1.235"`;
+  `format_decimal(-1.2346, EnUs) == "-1.235"`;
+  `format_decimal(12345.5, EnUs) == "12,345.5"`;
+  `format_decimal(12345.0, EnUs) == "12,345"`.
+- `format_decimal(1.2345, DeDe) == "1,234"`;
+  `format_decimal(12345, DeDe) == "12.345"`;
+  `format_decimal(12345678, DeDe) == "12.345.678"`.
+- `format_decimal(12345.5, FrFr) == "12\u{202f}345,5"`;
+  `format_decimal(12345.5, EsEs) == "12.345,5"`;
+  `format_decimal(12345.5, JaJp) == "12,345.5"`.
+- `format_decimal_with_grouping(12345.67, EnUs, false) == "12345.67"`;
+  `format_decimal_with_grouping(12345.67, FrFr, false) == "12345,67"`.
+- `format_percent(0.34, EnUs) == "34%"`;
+  `format_percent(25.1234, EnUs) == "2,512%"`;
+  `format_percent(0.34, DeDe) == "34\u{00a0}%"`;
+  `format_percent(0.34, FrFr) == "34\u{00a0}%"`;
+  `format_percent(0.34, EsEs) == "34\u{00a0}%"`;
+  `format_percent(0.34, JaJp) == "34%"`.
+- `format_currency(1099.98, "USD", EnUs) == "$1,099.98"`;
+  `format_currency(1099.98, "EUR", DeDe) == "1.099,98\u{00a0}€"`;
+  `format_currency(1099.98, "USD", EsEs) == "1.099,98\u{00a0}US$"`;
+  `format_currency(1099.98, "EUR", FrFr) == "1\u{202f}099,98\u{00a0}€"`;
+  `format_currency(1099.98, "JPY", EnUs) == "¥1,100"`;
+  `format_currency(-1099.98, "USD", EnUs) == "-$1,099.98"`;
+  `format_currency(1.0, "usd", EnUs) == "$1.00"`;
+  `format_currency(1.0, "XXX", EnUs)` is `Err(UnknownCurrency("XXX"))`.
+- `format_scientific(10000, EnUs) == "1E4"`;
+  `format_scientific(1234.5, DeDe) == "1E3"`;
+  `format_scientific(-0.00123, EnUs) == "-1E-3"`;
+  `format_scientific(0.0, JaJp) == "0E0"`.
+- `parse_decimal("1,099.98", EnUs, false) == Ok(1099.98)`;
+  `parse_decimal("1.099,98", DeDe, false) == Ok(1099.98)`;
+  `parse_decimal("12 345,123", FrFr, false) == Ok(12345.123)`;
+  `parse_decimal("1\u{202f}099,98", FrFr, false) == Ok(1099.98)`;
+  `parse_decimal("-1.234,50", DeDe, true) == Ok(-1234.5)`;
+  `parse_decimal("30,00", DeDe, true) == Ok(30.0)`;
+  `parse_decimal("2,109,998", DeDe, false)` is `Err(InvalidNumber(..))`;
+  `parse_decimal("30.00", DeDe, true)` is `Err(InvalidNumber(..))`;
+  `parse_decimal("12,34.56", EnUs, true)` is `Err(InvalidNumber(..))`;
+  `parse_decimal("", EnUs, false)` is `Err(InvalidNumber(..))`.
+
+Date/time data (CLDR-derived, frozen):
+
+| Locale | date short | date medium | date long | date full | time short | time medium+ | datetime combine |
+|---|---|---|---|---|---|---|---|
+| `EnUs` | `M/d/yy` | `MMM d, y` | `MMMM d, y` | `EEEE, MMMM d, y` | `h:mm\u{202f}a` | `h:mm:ss\u{202f}a` | `{date}, {time}` |
+| `DeDe` | `dd.MM.yy` | `dd.MM.y` | `d. MMMM y` | `EEEE, d. MMMM y` | `HH:mm` | `HH:mm:ss` | `{date}, {time}` |
+| `FrFr` | `dd/MM/y` | `d MMM y` | `d MMMM y` | `EEEE d MMMM y` | `HH:mm` | `HH:mm:ss` | short `{date} {time}`; others `{date}, {time}` |
+| `EsEs` | `d/M/yy` | `d MMM y` | `d 'de' MMMM 'de' y` | `EEEE, d 'de' MMMM 'de' y` | `H:mm` | `H:mm:ss` | `{date}, {time}` |
+| `JaJp` | `y/MM/dd` | `y/MM/dd` | `y年M月d日` | `y年M月d日EEEE` | `H:mm` | `H:mm:ss` | `{date} {time}` |
+
+Names (weekday arrays run Monday through Sunday; month arrays January through
+December):
+
+- `EnUs` months wide `January February March April May June July August September October November December`; abbr `Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec`; weekdays wide `Monday Tuesday Wednesday Thursday Friday Saturday Sunday`; abbr `Mon Tue Wed Thu Fri Sat Sun`; day periods `AM`, `PM`.
+- `DeDe` months wide `Januar Februar März April Mai Juni Juli August September Oktober November Dezember`; abbr `Jan. Feb. März Apr. Mai Juni Juli Aug. Sept. Okt. Nov. Dez.`; weekdays wide `Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag`; abbr `Mo. Di. Mi. Do. Fr. Sa. So.`; day periods `AM`, `PM`.
+- `FrFr` months wide `janvier février mars avril mai juin juillet août septembre octobre novembre décembre`; abbr `janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.`; weekdays wide `lundi mardi mercredi jeudi vendredi samedi dimanche`; abbr `lun. mar. mer. jeu. ven. sam. dim.`; day periods `AM`, `PM`.
+- `EsEs` months wide `enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre`; abbr `ene feb mar abr may jun jul ago sept oct nov dic`; weekdays wide `lunes martes miércoles jueves viernes sábado domingo`; abbr `lun mar mié jue vie sáb dom`; day periods `a.\u{202f}m.`, `p.\u{202f}m.`.
+- `JaJp` months wide/abbr `1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月`; weekdays wide `月曜日 火曜日 水曜日 木曜日 金曜日 土曜日 日曜日`; abbr `月 火 水 木 金 土 日`; day periods `午前`, `午後`.
+
+Pattern rules and examples:
+
+- Supported tokens outside single quotes: `y`/`yy`/`yyyy` (year unpadded /
+  2-digit zero-padded / 4-digit zero-padded); `M`/`MM`/`MMM`/`MMMM`
+  (month unpadded / 2-digit / abbreviated / wide); `d`/`dd`; `E` through
+  `EEE` abbreviated weekday, `EEEE` wide weekday; `H`/`HH` 24-hour;
+  `h`/`hh` 12-hour (midnight is 12, 13 is 1); `m`/`mm`; `s`/`ss`; `a`
+  locale day period. Doubled numeric tokens are zero-padded to 2 digits;
+  `y`/`yyyy` have no padding for `y` and 4-digit padding for `yyyy`.
+- Text in single quotes is literal; `''` emits a literal `'` both inside and
+  outside quotes. Any other ASCII letter outside quotes, an empty pattern, a
+  trailing unmatched quote, or a time token in `format_date_pattern` / a
+  date token in a time-only context returns `BabelError::InvalidPattern`.
+  `format_datetime_pattern` accepts both date and time tokens.
+- Built-in `format_date`, `format_time`, `format_datetime` apply the table
+  patterns and never fail. `Long` and `Full` time use the `time medium+`
+  pattern (no timezone names).
+- Date 2007-04-01 is a Sunday; time 15:30:00:
+  - `EnUs`: date short `4/1/07`, medium `Apr 1, 2007`, long `April 1, 2007`, full `Sunday, April 1, 2007`; time short `3:30\u{202f}PM`, medium `3:30:00\u{202f}PM`; datetime medium `Apr 1, 2007, 3:30:00\u{202f}PM`; pattern `EEE, MMM d, ''yy` -> `Sun, Apr 1, '07`.
+  - `DeDe`: date short `01.04.07`, medium `01.04.2007`, long `1. April 2007`, full `Sonntag, 1. April 2007`; time short `15:30`; datetime medium `01.04.2007, 15:30:00`.
+  - `FrFr`: date short `01/04/2007`, medium `1 avr. 2007`, long `1 avril 2007`, full `dimanche 1 avril 2007`; datetime short `01/04/2007 15:30`, medium `1 avr. 2007, 15:30:00`.
+  - `EsEs`: date short `1/4/07`, medium `1 abr 2007`, long `1 de abril de 2007`, full `domingo, 1 de abril de 2007`; short datetime `1/4/07, 15:30`.
+  - `JaJp`: date short/medium `2007/04/01`, long `2007年4月1日`, full `2007年4月1日日曜日`; short datetime `2007/04/01 15:30`.
+- 2007-04-01 00:05: `format_time(short, EnUs) == "12:05\u{202f}AM"`;
+  `format_datetime_pattern(date.and_time(time), "h:mm a", EsEs) == "12:05
+  a.\u{202f}m."`; `format_datetime_pattern(..., "h:mm a", EnUs) == "12:05 AM"`
+  (the literal space in the pattern stays ASCII). Month/weekday names cover
+  every month and weekday in tests, including accented and Japanese names,
+  `EEEE` in `DeDe` and `FrFr`, and quoted literals in `EsEs`/`JaJp`.
+
+### W6-B · `num2words` (ports num2words cardinal, ordinal, ordinal_num)
+
+```rust
+pub enum Lang { En, Fr, De, Es }
+impl Lang {
+    pub fn parse(tag: &str) -> Result<Lang, Num2WordsError>;
+    pub fn code(&self) -> &'static str; // "en", "fr", "de", "es"
+}
+pub enum Form { Cardinal, Ordinal, OrdinalNum }
+pub enum Num2WordsError {
+    UnsupportedLanguage(String),
+    OutOfRange(i64),
+    InvalidOrdinal(i64),
+}
+pub struct Num2Words { /* private */ }
+impl Num2Words {
+    pub fn new(value: i64) -> Self;
+    pub fn lang(self, lang: Lang) -> Self;
+    pub fn form(self, form: Form) -> Self;
+    pub fn to_words(&self) -> Result<String, Num2WordsError>;
+}
+pub fn num2words(value: i64, lang: Lang, form: Form) -> Result<String, Num2WordsError>;
+```
+
+`Num2Words::new` defaults to `Lang::En` and `Form::Cardinal`, so
+`Num2Words::new(42).to_words() == Ok("forty-two")`. `Lang::parse` trims,
+replaces `-` with `_`, compares ASCII case-insensitively: `en`/`en_US`/
+`en_GB` -> `En`, `fr`/`fr_FR` -> `Fr`, `de`/`de_DE` -> `De`, `es`/
+`es_ES` -> `Es`; else `UnsupportedLanguage(input.to_string())`. Supported
+magnitude is `|value| <= 999_999_999_999`; larger absolute values return
+`OutOfRange(value)`. `Ordinal` and `OrdinalNum` accept `0..=999_999_999_999`;
+negative values return `InvalidOrdinal(value)`. Cardinal negative values
+are allowed and prepend the language's minus word (`minus `, `moins `,
+`minus `, `menos `). All outputs are lowercase except the German scale
+nouns `Million`/`Milliarde` (and plurals) and the Spanish ordinal numeral
+character `º`.
+
+All four cardinals follow the same `splitnum`/`merge` shape as upstream:
+recursively split the value by the largest card `<= value`, emit the scaled
+card word, then append the recursive remainder; merge adjacent `(word,
+number)` pairs left to right with the language merge rule below. Card tables
+must include all words needed for the pinned range; scale words are shown
+with the largest cards first.
+
+**English** cards: `billion` 10^9, `million` 10^6, `thousand` 10^3,
+`hundred` 100, `ninety` 90, `eighty` 80, `seventy` 70, `sixty` 60,
+`fifty` 50, `forty` 40, `thirty` 30, `twenty` 20, `nineteen` 19,
+`eighteen` 18, `seventeen` 17, `sixteen` 16, `fifteen` 15, `fourteen` 14,
+`thirteen` 13, `twelve` 12, `eleven` 11, `ten` 10, `nine` 9, `eight` 8,
+`seven` 7, `six` 6, `five` 5, `four` 4, `three` 3, `two` 2, `one` 1,
+`zero` 0. Merge (`cnum`/`ctext` left, `nnum`/`ntext` right): if `cnum ==
+1` and `nnum < 100` return right; else if `100 > cnum > nnum` return
+`"{ctext}-{ntext}"`; else if `cnum >= 100` and `nnum < 100` return
+`"{ctext} and {ntext}"`; else if `nnum > cnum` return product text
+`"{ctext} {ntext}"`; else return sum text `"{ctext}, {ntext}"`. Ordinal:
+take the cardinal text, split the final space-separated token, split that on
+`-`, replace its final word by `one->first`, `two->second`, `three->third`,
+`five->fifth`, `eight->eighth`, `nine->ninth`, `twelve->twelfth`, otherwise
+replace a trailing `y` with `ieth` or append `th`; rejoin with `-` and
+spaces. `OrdinalNum`: decimal digits plus the last two characters of the
+ordinal word (`0th`, `1st`, `2nd`, `3rd`, `42nd`). Pinned: `0 zero`, `42
+forty-two`, `100 one hundred`, `101 one hundred and one`, `1001 one thousand
+and one`, `1100 one thousand, one hundred`, `1234 one thousand, two hundred
+and thirty-four`, `2024 two thousand and twenty-four`, `10001 ten thousand
+and one`, `24120 twenty-four thousand, one hundred and twenty`, `1000000
+one million`, `1000001 one million and one`, `1234567 one million, two
+hundred and thirty-four thousand, five hundred and sixty-seven`, `-21
+minus twenty-one`, `42` ordinal `forty-second` / `42nd`, `100` ordinal `one
+hundredth` / `100th`, `101` ordinal `one hundred and first` / `101st`.
+
+**French** cards: `milliard` 10^9, `million` 10^6, `mille` 10^3, `cent`
+100, `quatre-vingts` 80, `soixante` 60, `cinquante` 50, `quarante` 40,
+`trente` 30, `vingt` 20, `dix-neuf` 19, `dix-huit` 18, `dix-sept` 17,
+`seize` 16, `quinze` 15, `quatorze` 14, `treize` 13, `douze` 12, `onze` 11,
+`dix` 10, `neuf` 9, `huit` 8, `sept` 7, `six` 6, `cinq` 5, `quatre` 4,
+`trois` 3, `deux` 2, `un` 1, `zéro` 0. Merge (`ctext`/`cnum` left,
+`ntext`/`nnum` right): if `cnum == 1` and `nnum < 1_000_000` return right
+(do not modify); otherwise when `cnum != 1`: if `cnum < 1_000_000` and
+`nnum < 1_000_000` and (((`cnum - 80`) `% 100 == 0`) or (`cnum % 100 == 0`
+and `cnum < 1000`)) and `ctext` ends with `s`, strip that final `s`; then if
+`cnum < 1000` and `nnum != 1000` and `ntext` does not end with `s` and `nnum
+% 100 == 0`, append `s` to `ntext`. If `cnum == 1` and `nnum >= 1_000_000`,
+set `ctext = "un"` without pluralizing `ntext`. Then if `nnum < cnum` and
+`cnum < 100`, return `"{ctext} et {ntext}"` when `nnum % 10 == 1` and `cnum
+!= 80`, otherwise `"{ctext}-{ntext}"`; if `nnum > cnum` return product
+`"{ctext} {ntext}"`; otherwise return sum `"{ctext} {ntext}"` (e.g. `"deux
+cent mille"`). French ordinal: cardinal text; if it ends with `cinq` replace
+that suffix with `cinquième`; else if it ends with `neuf` replace with
+`neuvième`; else strip one trailing `e` if present and append `ième`.
+`OrdinalNum`: `1er` for 1, otherwise `{value}me`. Pinned: `0 zéro`, `21
+vingt et un`, `42 quarante-deux`, `71 soixante et onze`, `80
+quatre-vingts`, `81 quatre-vingt-un`, `90 quatre-vingt-dix`, `100 cent`,
+`101 cent un`, `200 deux cents`, `201 deux cent un`, `1000 mille`, `1001
+mille un`, `200000 deux cent mille`, `1000000 un million`, `2000000 deux
+millions`, `1000000000 un milliard`, `-21 moins vingt et un`; ordinals:
+`0 zéroième` (`0me`), `1 premier` (`1er`), `5 cinquième`, `9 neuvième`, `21
+vingt et unième` (`21me`), `80 quatre-vingtsième`, `100 centième`, `1000
+millième`, `1000000 un millionième`.
+
+**German** cards: `Milliarde` 10^9, `Million` 10^6, `tausend` 10^3,
+`hundert` 100, `neunzig` 90, `achtzig` 80, `siebzig` 70, `sechzig` 60,
+`fünfzig` 50, `vierzig` 40, `dreißig` 30, `zwanzig` 20, `neunzehn` 19,
+`achtzehn` 18, `siebzehn` 17, `sechzehn` 16, `fünfzehn` 15, `vierzehn` 14,
+`dreizehn` 13, `zwölf` 12, `elf` 11, `zehn` 10, `neun` 9, `acht` 8,
+`sieben` 7, `sechs` 6, `fünf` 5, `vier` 4, `drei` 3, `zwei` 2, `eins` 1,
+`null` 0. Merge: if `cnum == 1`: for `nnum == 100` or `1000` return
+`"ein" + ntext`; if `nnum < 1_000_000` return right; otherwise set `ctext =
+"eine"`. If `nnum > cnum`: if `nnum >= 1_000_000`, pluralize `ntext` by
+appending `n` when it ends with `e`, else `en`, and append one space to
+`ctext`; result is product `ctext + ntext`. Otherwise (`nnum < cnum`): if
+`nnum < 10 < cnum < 100`, set `ntext = "ein"` when `nnum == 1`, then swap
+so the result is `ntext + "und" + ctext`; else if `cnum >= 1_000_000`
+append one space to `ctext`; result is sum `ctext + ntext`. German ordinal:
+start with the lowercase cardinal; replace a matching suffix in this order:
+`eins->ers`, `drei->drit`, `acht->ach`, `sieben->sieb`, `ig->igs`,
+`ert->erts`, `end->ends`, `ion->ions`, `nen->ns`, `rde->rds`, `rden->rds`,
+then append `te`; if the result is `eintausendste` or `einhundertste`,
+remove the leading `ein`; replace a leading `eine ` before a word ending in
+`illionste`/`illiardste` by dropping those five characters (`eine `), and
+remove spaces inside compounds ending in `illionste`/`illiardste` (e.g.
+`zwei millionste -> zweimillionste`). `OrdinalNum`: `{value}.`. Pinned:
+`0 null`, `21 einundzwanzig`, `42 zweiundvierzig`, `100 einhundert`, `101
+einhunderteins`, `1000 eintausend`, `1001 eintausendeins`, `1234
+eintausendzweihundertvierunddreißig`, `1000000 eine Million`, `1000001
+eine Million eins`, `2000000 zwei Millionen`, `1000000000 eine Milliarde`,
+`2000000000 zwei Milliarden`, `-21 minus einundzwanzig`; ordinals: `0
+nullte` (`0.`), `1 erste` (`1.`), `3 dritte`, `7 siebte`, `8 achte`, `20
+zwanzigste`, `101 einhunderterste`, `100 hundertste`, `1000 tausendste`,
+`1000000 millionste`.
+
+**Spanish** cards: `millón` 10^6, `mil` 10^3, `cien` 100, `noventa` 90,
+`ochenta` 80, `setenta` 70, `sesenta` 60, `cincuenta` 50, `cuarenta` 40,
+`treinta` 30, `veintinueve` 29, `veintiocho` 28, `veintisiete` 27,
+`veintiséis` 26, `veinticinco` 25, `veinticuatro` 24, `veintitrés` 23,
+`veintidós` 22, `veintiuno` 21, `veinte` 20, `diecinueve` 19, `dieciocho`
+18, `diecisiete` 17, `dieciséis` 16, `quince` 15, `catorce` 14, `trece` 13,
+`doce` 12, `once` 11, `diez` 10, `nueve` 9, `ocho` 8, `siete` 7, `seis` 6,
+`cinco` 5, `cuatro` 4, `tres` 3, `dos` 2, `uno` 1, `cero` 0. Merge: if
+`cnum == 1` and `nnum < 1_000_000` return right; if `cnum == 1` set `ctext
+= "un"`; if `cnum == 100` and `nnum % 1000 != 0` append `to` to `ctext`;
+if `nnum < cnum`, return `"{ctext} y {ntext}"` when `cnum < 100`, else
+`"{ctext} {ntext}"`; if `nnum % 1_000_000 == 0` and `cnum > 1`, replace
+`ntext` by its first `len - 3` chars plus `lones` (`millón -> millones`);
+when `nnum == 100`, for 5 set `ctext = "quinien"` and empty `ntext`, for
+7 set `ctext = "sete"`, for 9 set `ctext = "nove"` (leaving `ntext =
+"cien"` for 7 and 9), then append `t` + `o` + `s` to `ntext` (so `cuatro +
+cien -> cuatrocientos`, `quinientos`, `setecientos`, `novecientos`);
+otherwise prefix `ntext` with one space; return product `ctext + ntext`. This faithfully keeps upstream `21000 -> veintiuno mil`.
+Spanish ordinal: `0 -> ""`; for `1..=10` return stem + `o` from `1
+primer, 2 segund, 3 tercer, 4 cuart, 5 quint, 6 sext, 7 séptim, 8 octav, 9
+noven, 10 décim`; for `11..=29` take the tens stem with `é` replaced by
+`e` + `o` + ordinal(remainder) (`20 vigesimo`, `21 vigesimoprimero`, `18
+decimoctavo`); for `30..=100` return tens stem + `o` and, if remainder
+nonzero, space + ordinal(remainder) (`30 trigésimo`, `31 trigésimo
+primero`, `42 cuadragésimo segundo`, `80 octogésimo`, `100 centésimo`); for
+`101..=1000` use the hundreds stem (`100 centésim`, `200 ducentésim`, `300
+tricentésim`, `400 cuadrigentésim`, `500 quingentésim`, `600 sexcentésim`,
+`700 septigentésim`, `800 octigentésim`, `900 noningentésim`, `1000
+milésim`) + `o` plus space + ordinal(remainder) when nonzero; for values
+above 1000 pick the largest power of 1000 `dec` not exceeding the value
+(with stems `1000 milésim`, `10^6 millonésim`, `10^9 billonésim`), emit
+optional cardinal(`value / dec`) (empty when quotient is 1) + stem + `o` +
+space + ordinal(remainder), then replace every `oo` with `o` and trim
+spaces. `OrdinalNum`: `{value}º` (U+00BA). Pinned cardinals: `0 cero`, `21
+veintiuno`, `31 treinta y uno`, `42 cuarenta y dos`, `100 cien`, `101
+ciento uno`, `200 doscientos`, `500 quinientos`, `700 setecientos`, `900
+novecientos`, `1000 mil`, `1100 mil cien`, `1234 mil doscientos treinta y
+cuatro`, `21000 veintiuno mil`, `100000 cien mil`, `101000 ciento uno mil`,
+`1000000 un millón`, `2000000 dos millones`, `1000000000 mil millones`,
+`1234567 un millón doscientos treinta y cuatro mil quinientos sesenta y
+siete`, `-21 menos veintiuno`. Pinned ordinals: `0 ""` (`0º`), `1 primero`
+(`1º`), `11 decimoprimero`, `20 vigesimo`, `21 vigesimoprimero`, `30
+trigésimo`, `31 trigésimo primero`, `42 cuadragésimo segundo`, `100
+centésimo`, `101 centésimo primero`, `1000 milésimo`, `1000000
+millonésimo`.
+
+Errors: `Num2Words::new(999_999_999_999 + 1).to_words()` and
+`num2words(-1_000_000_000_000, Lang::En, Form::Cardinal)` are
+`OutOfRange(value)`; `num2words(-1, Lang::En, Form::Ordinal)` and
+`Form::OrdinalNum` are `InvalidOrdinal(-1)`; `Lang::parse("xx")` is
+`UnsupportedLanguage("xx".into())`; `Lang::parse("FR-fr") == Ok(Fr)`.
+
+### W6-C · `titlecase` (ports Python titlecase 2.4.1 defaults)
+
+```rust
+pub const DEFAULT_SMALL_WORDS: &[&str] = &[
+    "a", "an", "and", "as", "at", "but", "by", "en", "for", "if", "in",
+    "of", "on", "or", "the", "to", "v", "v.", "via", "vs", "vs.",
+];
+pub struct Titlecase { /* private */ }
+impl Titlecase {
+    pub fn new() -> Self;
+    pub fn small_words(self, words: &[&str]) -> Self;
+    pub fn small_first_last(self, enabled: bool) -> Self; // default true
+    pub fn preserve_blank_lines(self, enabled: bool) -> Self; // default false
+    pub fn normalise_space_characters(self, enabled: bool) -> Self; // default false
+    pub fn apply(&self, text: &str) -> String;
+    pub fn apply_with<F>(&self, text: &str, callback: F) -> String
+    where F: Fn(&str, bool) -> Option<String>;
+}
+impl Default for Titlecase;
+pub fn titlecase(text: &str) -> String;
+```
+
+`titlecase(text)` equals `Titlecase::new().apply(text)`. `small_words`
+replaces the default list; compare words and list entries ASCII
+case-insensitively after trimming a single trailing `.` from both (so `v`
+and `v.` in the default list match either form). An empty list disables
+small-word handling. `apply_with` passes each raw whitespace-delimited word
+token and the line's `all_caps` flag (`line.to_uppercase() == line`, so a
+line with no lowercase characters is all caps) to the callback; a returned
+`Some(non_empty)` word is used verbatim as an immutable token and skips all
+later token casing and first/last edge rules for that token (`Some("")`
+falls through); the line-level subphrase pass still runs, as in Python.
+
+Line handling:
+
+- `preserve_blank_lines == false` (default): split on runs of `\r`/`\n`
+  (matching `[\r\n]+`), process each piece including empty leading/trailing
+  pieces, and join with `\n`.
+- `preserve_blank_lines == true`: normalise `\r\n` to `\n`, split on every
+  `\n` (keeping empty lines), process each line, and join with `\n`.
+- Inside each line split on every single Unicode whitespace character
+  (equivalent to Python `split(r'(\s)', line)`), producing word tokens
+  (including empty tokens between adjacent whitespace characters) and
+  single-character whitespace separators. Preserve exact whitespace when
+  `normalise_space_characters == false` by interleaving processed words with
+  the original separators; when `normalise_space_characters == true` join
+  the processed word tokens with one ASCII space (`" ".join(words)`), which
+  converts every separator to a space but does not trim or merge existing
+  empty tokens (`"a\t\tb" -> "A  B"`, `"text\twith\ttabs" -> "Text With
+  Tabs"`).
+
+Per-token rules in order (unicode-aware, equivalent to Python titlecase):
+
+1. Callback override (above), immutable.
+2. `all_caps` line and word matches uppercase initials with periods
+   (`(?:[Uppercase]\.|[Uppercase]\.[Uppercase])+`, e.g. `U.S.`, `A.B.`):
+   keep unchanged.
+3. Apostrophe-second rule for words matching `^[dol]['’]letter+` (case-
+   insensitive; e.g. `o'reilly`, `l'grange`, `d'artagnan`): if the first
+   character is not one of `aeiouAEIOU`, lowercase it; otherwise uppercase
+   it; uppercase the character after the apostrophe and keep the rest
+   (`l'grange -> l'Grange`, `o'reilly -> O'Reilly`, `l'Grange -> l'Grange`).
+4. `Mc`/`Mac` style: if a word starts with `Mc`, `mc`, or `MC` followed by
+   at least 2 more word characters, replace the prefix with `Mc` and
+   recursively titlecase the remainder with `small_first_last = true`
+   (`mccay -> McCay`).
+5. Titles with periods: words matching `^(mrs?|ms|dr)$` case-insensitively
+   are normalised to first char uppercase + rest unchanged (`mr -> Mr`,
+   `DR -> DR`).
+6. Inline period rule: if the word contains a letter-dot-letter pattern
+   (`Letter\.Letter`, including domains/URLs), keep unchanged.
+7. `UC_ELSEWHERE`: if the line is not all caps and the word contains an
+   uppercase letter after at least one letter (e.g. `iTunes`, `iPhone`,
+   `AT&T`, `PPPoE`), keep unchanged.
+8. Common small word (whole token matches the small list, with optional
+   trailing period for default `v`/`vs`): lowercase it.
+9. If the word contains `/` and not `//`: split on `/`, recursively apply
+   the token rules with `small_first_last = false` to each part, rejoin
+   with `/`.
+10. If the word contains `-`: split on `-`, recursively apply the token
+    rules with `small_first_last = false` to each part, rejoin with `-`.
+11. If `all_caps`, lowercase the word. Then if the word is longer than 2
+    characters and every character is an ASCII consonant (letters other
+    than `a e i o u y`), uppercase it and stop (e.g. `cnn -> CNN`, `tcp ->
+    TCP`, but `udp` contains `u` so it capitalizes normally to `Udp`).
+    Words of 2 characters or fewer are never treated as consonant acronyms.
+12. Otherwise uppercase the first Unicode letter when only punctuation
+    (not digits) precedes it; if the word starts with a digit, leave it
+    unchanged (`2lmc -> 2lmc`).
+
+After all tokens in a line are processed, if `small_first_last == true`:
+for the first non-immutable token capitalize a leading small word after
+leading punctuation (including quotes, e.g. `'by -> 'By`); for the last
+non-immutable token capitalize a trailing small word (with optional one
+punctuation char), so a bare final `of` becomes `Of`. Callback-returned
+immutable tokens skip those two first/last edge rules.
+
+Independently of `small_first_last`, the line-level `SUBPHRASE` pass then
+runs on the assembled line, matching Python titlecase: after one of `: . ; ?
+! - – ‒ — ―` followed by one ASCII space, a lowercase small-word prefix is
+capitalized (case-sensitive matching; preserve the rest of the token; ASCII
+`.`/`-` are included). Thus `"foo: a bar"` becomes `"Foo: A Bar"` even with
+`small_first_last(false)`, `"x: TOKYO"` and `"v. AT&T"` stay unchanged, and
+a callback-preserved immutable token is still capitalized when it starts
+with a lowercase small-word prefix after a separator (e.g. callback
+`"apple"` after `": "` becomes `"X: Apple"`, matching Python).
+
+Pinned outputs (identical to Python titlecase):
+
+- `"Q&A with steve jobs: 'that's what happens in technology'"` ->
+  `"Q&A With Steve Jobs: 'That's What Happens in Technology'"`
+- `"a title and/or string"` -> `"A Title and/or String"`
+- `"a-b end-to-end two-not-three/three-by-four/five-and"` ->
+  `"A-B End-to-End Two-Not-Three/Three-by-Four/Five-And"`
+- `"Starting Sub-Phrase With a Small Word: a Trick, Perhaps?"` ->
+  `"Starting Sub-Phrase With a Small Word: A Trick, Perhaps?"`
+- `"Sub-Phrase With a Small Word in Quotes: 'a Trick, Perhaps?'"` ->
+  `"Sub-Phrase With a Small Word in Quotes: 'A Trick, Perhaps?'"`
+- `"'by the Way, small word at the start but within quotes.'"` ->
+  `"'By the Way, Small Word at the Start but Within Quotes.'"`
+- `"Words with all consonants like cnn are acronyms"` ->
+  `"Words With All Consonants Like CNN Are Acronyms"`
+- `"iTunes should be unmolested"` -> `"iTunes Should Be Unmolested"`
+- `"O'Reilly should be untouched"` -> `"O'Reilly Should Be Untouched"`
+- `"my name is o'reilly"` -> `"My Name Is O'Reilly"`
+- `"l'grange l'grange l'Grange l'Grange"` -> `"l'Grange l'Grange l'Grange
+  l'Grange"`
+- `"mac mc MAC MC machine"` -> `"Mac Mc MAC MC Machine"`
+- `"this v. that"` -> `"This v. That"`; `"this vs. that"` -> `"This vs.
+  That"`
+- `"this is just an example.com"` -> `"This Is Just an example.com"`;
+  `"this is http://foo.com"` -> `"This Is http://foo.com"`
+- `"this is a TEST"` -> `"This Is a TEST"`; `"THIS IS A TEST"` ->
+  `"This Is a Test"`
+- `"Mr mr Mrs Ms Mss Dr dr , Mr. and Mrs. Person"` ->
+  `"Mr Mr Mrs Ms MSS Dr Dr , Mr. And Mrs. Person"`
+- `"sending UDP packets over PPPoE works great"` -> `"Sending UDP Packets
+  Over PPPoE Works Great"`
+- `"EL NIÑO A ARRIVÉ HIER"` -> `"El Niño a Arrivé Hier"`
+- Subphrase/case: `"x: TOKYO"` -> `"X: TOKYO"`; `"v. AT&T"` -> `"V.
+  AT&T"`; `"x: AT&T"` -> `"X: AT&T"`;
+  `Titlecase::new().small_first_last(false).apply("foo: a bar")` -> `"Foo:
+  A Bar"`; a callback returning `Some("apple")` for `apple` on `"x:
+  apple"` -> `"X: Apple"`; a callback returning `Some("of")` for `of` on
+  `"x: of"` -> `"X: Of"`.
+- `"nothing to be afraid of?"` -> `"Nothing to Be Afraid Of?"`;
+  `"\"Nothing to be Afraid of?\""` -> `"\"Nothing to Be Afraid Of?\""`
+- Blank lines: input `"Line number one\n\nand Line three\n"` default ->
+  `"Line Number One\nAnd Line Three\n"`; with `preserve_blank_lines(true)`
+  -> `"Line Number One\n\nAnd Line Three\n"`. With `preserve_blank_lines(true)`,
+  `"\n\nLeading blank\n\n\nMulti-blank\n\n\n\n\nTrailing Blank\n\n"`
+  preserves every line break; default collapses runs and keeps the leading
+  and trailing empty piece.
+- `normalise_space_characters(true)`: `"text\twith\ttabs"` -> `"Text With
+  Tabs"`; `"a  b"` -> `"A  B"`; `"a\t\tb"` -> `"A  B"`;
+  `"Text\u{00a0}With\u{00a0}Nonbreaking\u{00a0}Spaces"` -> `"Text With
+  Nonbreaking Spaces"`; with false, tabs and NBSP stay untouched.
+- Custom small words: `Titlecase::new().small_words(&["foo"]).apply("a foo
+  bar")` -> `"A foo Bar"`. Default list `small_first_last(false)` on `"a
+  title of the book"` -> `"a Title of the Book"` (edge small words stay
+  lowercase).
+- Callback: `titlecase("a simple tcp and udp wrapper")` -> `"A Simple TCP
+  and Udp Wrapper"`; with a callback returning `Some("UDP".into())` for
+  `udp` (case-insensitive) and `None` otherwise -> `"A Simple TCP and UDP
+  Wrapper"`. Callback returning `Some("mIxEd".into())` for a token keeps it
+  `"mIxEd"` even at line start/end.
+- An empty string returns `""`; a single blank line (`"\n"`) returns
+  `"\n"`; `"a\n"` returns `"A\n"`; `"a"` returns `"A"`; `"of"` returns
+  `"Of"`.
+
+Tests must cover all pinned outputs above, every option, callback, custom
+small words, punctuation/quote edges, SUBPHRASE case-sensitivity and
+independence from `small_first_last`, blank-line modes, normalise-spaces,
+Unicode, and idempotence of already-title-cased input where pinned.
+
+### W6-D · `pyphen` (ports the Liang pattern engine and `HyphDict` parser)
+
+```rust
+pub enum PyphenError {
+    UnsupportedLanguage(String),
+    InvalidDictionary(String),
+}
+pub struct Hyphenator { /* private */ }
+impl Hyphenator {
+    pub fn english_us() -> Hyphenator;
+    pub fn for_language(lang: &str) -> Result<Hyphenator, PyphenError>;
+    pub fn from_dic(dic: &str) -> Result<Hyphenator, PyphenError>;
+    pub fn left(self, left: usize) -> Self;
+    pub fn right(self, right: usize) -> Self;
+    pub fn left_min(&self) -> usize;
+    pub fn right_min(&self) -> usize;
+    pub fn positions(&self, word: &str) -> Vec<usize>;
+    pub fn inserted(&self, word: &str, hyphen: &str) -> String;
+    pub fn iterate(&self, word: &str) -> Vec<(String, String)>;
+    pub fn wrap(&self, word: &str, width: usize, hyphen: &str) -> Option<(String, String)>;
+}
+pub fn language_fallback(lang: &str) -> Option<&'static str>;
+```
+
+`Hyphenator::english_us()` uses a curated built-in word-position list for
+English (US), not the full LibreOffice dictionary. It has `left_min() ==
+2`, `right_min() == 2`, matches input case-insensitively, returns positions
+in character units (Unicode scalar indices between characters, `0 < p <
+word.chars().count()`), and keeps the original word text/case in `inserted`,
+`iterate` and `wrap`. `for_language` trims, replaces `-` with `_`, lowercases, and maps `en` or
+`en_` followed by one or more ASCII letters, digits or underscores (e.g.
+`en`, `en_US`, `en-GB`, `EN_us`, `en_US_POSIX`) to `english_us()`; all other
+tags, including malformed English-prefixed tags such as `enigma`, `en_` and
+`en-`, return `UnsupportedLanguage(lang.to_string())`. `language_fallback`
+returns `Some("en_US")` for those same valid English tags and `None`
+otherwise. Built-in
+words not in the curated table (short words, unknown words, `project`,
+`python`, `rust`, `string`) return `[]` / unchanged input / `None` from
+`wrap`.
+
+The curated English list must include at least these exact entries:
+
+```text
+absolutely [2,4,8]            applications [2,5,7]        between [2]
+beautiful [4,6]               browser [5]                  business [4]
+computation [3,5,7]           computer [3,6]               conversation [3,6,8]
+development [2,5,7]           dictionary [3,6]             different [3,6]
+documentation [3,4,7,9]       example [2,4]                format [3]
+formatting [3,6]              function [4]                 generation [3,5,6]
+hyphenation [2,6]             implementation [2,5,8,10]    important [2,5]
+information [2,5,7]           international [2,5,7,11]     keyboard [3]
+language [3]                  localization [2,5,8]         module [3]
+number [3]                    package [4]                  programming [3,7]
+representation [3,5,8,10]     software [4]                 table [2]
+telephone [4]                 testing [4]                  title [2]
+together [2,6]                tomorrow [2,5]               transformation [5,8,10]
+understand [2,5]              unicode [3]                  version [3]
+weather [5]                   wonderful [3,6]              yesterday [3,6]
+```
+
+The curated table also includes common additions such as
+`internationalization [2,5,7,11,13,16]`, `configuration [3,6,7,9]`,
+`database [4]` and `understanding [2,5,10]`; it is still a curated table, not
+a full dictionary.
+
+`.left(n)` / `.right(n)` set the minimum number of characters before the
+first / after the last allowed break; defaults are 2/2; filtering is `left
+<= p <= word_chars - right` (so a too-large minimum yields no positions).
+`positions(word)` lowercases the word for matching, pads with `.` on both
+sides, slides every substring of the padded word of length up to the longest
+pattern key, takes the maximum odd/even weight for each aligned gap from
+all matching patterns (offset-adjusted), and returns the sorted ascending
+character positions where the resulting weight is odd, filtered by
+`left`/`right`. A custom dictionary with no matching pattern returns `[]`.
+
+`from_dic(dic)` parses Hunspell `.dic` text in UTF-8:
+
+- The first line is an encoding/header line and is always skipped (as in
+  pyphen). Subsequent lines are trimmed; skip empty lines, lines starting
+  with `%` or `#`, and lines starting with `LEFTHYPHENMIN`,
+  `RIGHTHYPHENMIN`, `COMPOUNDLEFTHYPHENMIN` or `COMPOUNDRIGHTHYPHENMIN`.
+  Header minima are not applied by the parser; defaults stay 2/2 until
+  `.left()`/`.right()` are called.
+- Decode every `^^hh` where `hh` are two lowercase or uppercase hex digits
+  into that Unicode code point before parsing weights. A malformed `^^`
+  escape returns `InvalidDictionary(line-numbered message)`.
+- A valid pattern line is an alternating sequence of an optional single
+  ASCII digit `0`–`9` and exactly one non-digit character (letters, `.`,
+  decoded Unicode); it must contain at least one non-digit pattern
+  character. Reject other forms, including nonstandard `/...=`
+  alternative lines, with `InvalidDictionary`. If a pattern key repeats,
+  the later line replaces the earlier one.
+- Store each pattern's gap weights after trimming leading and trailing zero
+  weights into an offset; skip patterns whose weights are all zero. If no
+  usable patterns remain (or input is empty/header only), return
+  `InvalidDictionary`.
+
+Engine operation on a word of `n` characters: for every pattern match at
+padded index `i`, add its weights to gap array positions `i - 1 +
+k` (equivalently align the pattern's characters with the padded word and
+place weight digits in the gaps between characters), keeping the maximum
+weight at each position. Collect odd weights at character positions `i - 1`
+(positions are between characters; position 0 is before the first character
+and is filtered by `left >= 1`), then apply `left <= p <= n - right`.
+`inserted(word, hyphen)` inserts `hyphen` at every returned position (in
+order, preserving original case). `iterate(word)` returns the same split
+points in descending position order (longest first): `(word[..p], word[p..])`
+using character slicing. `wrap(word, width, hyphen)` lets `h = hyphen
+chars count`; if `width <= h` return `None`; otherwise iterate descending
+positions and return the first `(left + hyphen, right)` whose `left`
+character count is `<= width - h`; if no position fits return `None`.
+
+Pinned built-in examples: `positions("hyphenation") == [2, 6]`,
+`inserted("hyphenation", "-") == "hy-phen-ation"`, `iterate("hyphenation") ==
+[("hyphen", "ation"), ("hy", "phenation")]` (descending position order);
+`wrap("hyphenation", 8, "-") == Some(("hyphen-", "ation"))`;
+`wrap("hyphenation", 7, "-") == Some(("hyphen-", "ation"))`;
+`wrap("hyphenation", 6, "-") == Some(("hy-", "phenation"))`;
+`wrap("hyphenation", 1, "-") == None`; `positions("HyPhenation") == [2, 6]`;
+`inserted("HyPhenation", "-") == "Hy-Phen-ation"`; `positions("computer") ==
+[3, 6]`; `positions("module") == [3]`; `positions("project") == []`;
+`positions("python") == []`; `positions("rust") == []`; `positions("string")
+== []`; `left_min() == 2`; `right_min() == 2`;
+`.left(3).positions("hyphenation") == [6]`;
+`.right(6).positions("hyphenation") == [2]`; `.left(99).positions("x") ==
+[]`. Also check a multi-character hyphen: `inserted("hyphenation", "--") ==
+"hy--phen--ation"`; `wrap("hyphenation", 8, "--") == Some(("hyphen--",
+"ation"))` (width 8 minus 2 hyphen chars leaves 6, and `"hyphen"` is 6
+characters); `wrap("hyphenation", 7, "--") == Some(("hy--", "phenation"))`.
+
+Required custom `.dic` parser/engine test:
+
+```text
+UTF-8
+% comment line
+LEFTHYPHENMIN 2
+RIGHTHYPHENMIN 2
+hy3ph
+en3a
+```
+
+`Hyphenator::from_dic` on that text gives `positions("hyphenation") == [2,
+6]`, `inserted("hyphenation", "-") == "hy-phen-ation"`, and `wrap(...)`
+behaves as above. Tests must also cover an encoded `^^hh` character (decode
+`^^hh` to the Unicode code point before parsing, e.g. `^^e9` -> `é`, in a
+pattern line such as `^^e93x` -> `é3x`), zero-offset trimming, duplicate key
+override, ignored comments/header minima, malformed `^^` escape ->
+`InvalidDictionary`, `/`/`=` alternative line -> `InvalidDictionary`,
+header-only input -> `InvalidDictionary`, and no pattern matches -> empty
+positions. In Rust string literals write the two carets literally, e.g.
+`"UTF-8\n^^e93x\n"`.
+

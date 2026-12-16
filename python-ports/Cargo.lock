@@ -118,6 +118,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "babel"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "thiserror",
+]
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -654,6 +662,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "num2words"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "passlib"
 version = "0.1.0"
 dependencies = [
@@ -694,6 +709,13 @@ dependencies = [
  "hmac",
  "sha1",
  "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "pyphen"
+version = "0.1.0"
+dependencies = [
  "thiserror",
 ]
 
@@ -959,6 +981,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "titlecase"
+version = "0.1.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]

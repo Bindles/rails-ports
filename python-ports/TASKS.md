@@ -4,10 +4,11 @@ A delivery board for porting Python ecosystem packages to Rust in the
 `axum` / `tower` / `http` ecosystem. The workspace is `python-ports/`; the
 contracts for every crate are in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
 
-Totals: **25 cards**, **31 library crates** plus one Axum example,
-**152 estimated hours**. Four parallel waves of 6 cards run one card per
-subagent, then one integration pass per wave (W0, W5). No card is done until
-the wave gate passes.
+Totals: **29 cards**, **35 library crates** plus one Axum example,
+**179 estimated hours**. Five parallel wave sections (four waves of 6 cards
+and Wave 6 with 4 cards) run one card per subagent, with an integration gate
+after each wave (W0, W5 and the Wave 6 integration pass). No card is done
+until the wave gate passes.
 
 ## How delivery runs (parallel-delivery)
 
@@ -88,6 +89,15 @@ Status values: `TODO`, `DISPATCHED`, `REVIEW`, `DONE`, `BLOCKED`.
 |---|---|---|---:|---|---|---|
 | W5 | `examples/axum-pystack` demo app | `examples/axum-pystack/**`, `README.md`, `TASKS.md` | 4 h | DONE | 11 tests + 1 doctest |
 
+### Wave 6 — localization, number words, title casing, hyphenation (27 h)
+
+| Card | Crate(s) | Owns | Est. | Status | Gate |
+|---|---|---|---:|---|---|
+| W6-A | `babel` | `crates/babel/**` | 12 h | DONE | 11 tests + 1 doctest |
+| W6-B | `num2words` | `crates/num2words/**` | 6 h | DONE | 14 tests + 1 doctest |
+| W6-C | `titlecase` | `crates/titlecase/**` | 3 h | DONE | 11 tests + 1 doctest |
+| W6-D | `pyphen` | `crates/pyphen/**` | 6 h | DONE | 8 tests + 1 doctest |
+
 ## Card briefs
 
 Each brief is the prompt a card agent receives. Common rules for every card:
@@ -141,6 +151,10 @@ CARGO_TARGET_DIR=/tmp/py-target/<card> cargo clippy -p <crate> --all-targets --a
 | W4-E | Implement `requests` per contract W4-E: Request/PreparedRequest/Response, Transport, MockTransport, Session, redirects. |
 | W4-F | Implement `deepdiff` (diff, patch, Diff, PatchError) and `glom` (Path, get, get_with_default, set, delete) per contract W4-F. |
 | W5 | Integrator: build `examples/axum-pystack` per contract Wave 5, then run the final gate and audit pass. |
+| W6-A | Implement `babel` per contract W6-A: locale parsing, decimal/percent/scientific/currency formatting, strict and lenient decimal parsing, date/time/datetime patterns and CLDR-derived names for 5 locales. |
+| W6-B | Implement `num2words` per contract W6-B: `Lang`, `Form`, `Num2Words` builder, free `num2words`, cardinal/ordinal/ordinal_num for en/fr/de/es with pinned quirks and range errors. |
+| W6-C | Implement `titlecase` per contract W6-C: `Titlecase` builder with small words, edge/blank-line/space options, callback, and frozen Python titlecase 2.4.1 rules. |
+| W6-D | Implement `pyphen` per contract W6-D: Liang pattern engine, Hunspell `.dic` parser, curated English (US) list, positions/inserted/iterate/wrap and errors. |
 
 ## Delivery log
 
@@ -152,6 +166,7 @@ CARGO_TARGET_DIR=/tmp/py-target/<card> cargo clippy -p <crate> --all-targets --a
 | W3 | 2026-12-15 | 24 changed, all inside owns | 0 | 0 | 0 (267 passed, 0 failed) | 0 | DONE — integrator corrected the `tabulate` Plain/Simple spacing literals in the contract |
 | W4 | 2026-12-15 | 29 changed: 27 inside owns; `docs/CONTRACTS.md` + `TASKS.md` only by integrator | 0 | 0 | 0 (222 passed, 0 failed) | 0 | DONE — integrator corrected the `deepdiff` tail-removal order prose in the contract (highest index first) |
 | W5 | 2026-12-16 | 6 changed: 5 in `examples/axum-pystack/**`; `TASKS.md` only by integrator | 0 | 0 | 0 (965 passed, 0 failed) | 0 | DONE — wrote the `axum-pystack` router, embedded RSS fixture, entry point, 11 integration tests, 1 doctest and README; live curl checks passed on `/health`, `/slug`, `/stats`, `/feed`, `/feed/table`, `/render`, `/session`, `/tokens` + `/me`, `/totp`, 404 and bad JSON; post-audit fixes preserved JSON rejection statuses (400/413/415/422), added a JSON 405 fallback, moved PBKDF2 to `spawn_blocking`, and clarified the README auth and error notes |
+| W6 | 2026-12-16 | 15 card files, all inside owns; `Cargo.toml`, `Cargo.lock`, `docs/CONTRACTS.md`, `README.md`, `TASKS.md` only by integrator | 0 | 0 | 0 (1013 passed, 0 failed) | 0 | DONE — added Wave 6 contracts and frozen manifests for `babel`, `num2words`, `titlecase` and `pyphen`; 4 parallel cards delivered 44 integration tests + 4 doctests; integrator fixed `es_ES` currency USD layout to suffix with `US$` to match the contract table; all four README quick-start snippets compiled and ran; post-audit fixes made titlecase `SUBPHRASE` case-sensitive and independent of `small_first_last`, aligned callback/README/contract text, rejected malformed pyphen English tags, and expanded the curated pyphen word list |
 
 ## Backlog — more Python packages to port
 
@@ -160,101 +175,97 @@ dependencies before dispatch. Sizes: S ≈ 2–4 h, M ≈ 4–8 h, L ≈ 8–16 
 
 | # | Python package | Target crate | Area | Size |
 |---:|---|---|---|---|
-| 1 | babel | `babel` | i18n, numbers, dates | L |
-| 2 | num2words | `num2words` | number to words | M |
-| 3 | titlecase | `titlecase` | text casing | S |
-| 4 | pyphen | `pyphen` | hyphenation | M |
-| 5 | textdistance | `textdistance` | string distance | M |
-| 6 | Levenshtein / rapidfuzz | `levenshtein` | string similarity | L |
-| 7 | jellyfish | `jellyfish` | phonetic matching | M |
-| 8 | emoji | `emoji` | emoji data | M |
-| 9 | ftfy | `ftfy` | mojibake repair | M |
-| 10 | markdownify | `markdownify` | HTML to Markdown | M |
-| 11 | html2text | `html2text` | HTML to text | M |
-| 12 | beautifulsoup4 | `soup` | HTML tree | L |
-| 13 | xmltodict | `xmltodict` | XML to JSON | M |
-| 14 | defusedxml | `defusedxml` | safe XML | S |
-| 15 | json5 | `json5` | JSON5 | M |
-| 16 | tomllib / tomli | `toml-lite` | TOML parser | M |
-| 17 | PyYAML | `yaml-lite` | YAML subset | L |
-| 18 | jsonpath-ng | `jsonpath` | JSONPath | M |
-| 19 | jmespath | `jmespath` | JMESPath | M |
-| 20 | parsimonious | `parsimonious` | PEG parsing | M |
-| 21 | pyparsing | `pyparsing` | parser combinators | L |
-| 22 | lark | `lark` | grammar parser | L |
-| 23 | tldextract | `tldextract` | domain parsing | M |
-| 24 | validators | `validators` | input validation | M |
-| 25 | email-validator | `email-validator` | email checks | M |
-| 26 | phonenumbers | `phonenumbers` | phone parsing | L |
-| 27 | python-stdnum | `stdnum` | identifiers | M |
-| 28 | publicsuffix2 | `publicsuffix2` | PSL | S |
-| 29 | user-agents | `user-agents` | UA parsing | M |
-| 30 | pytz | `pytz` | time zones | M |
-| 31 | tzlocal | `tzlocal` | local zone | S |
-| 32 | cron-descriptor | `cron-descriptor` | cron text | M |
-| 33 | APScheduler | `apscheduler` | job scheduler | L |
-| 34 | pendulum | `pendulum` | datetimes | M |
-| 35 | arrow | `arrow` | datetime API | M |
-| 36 | holidays | `holidays` | holiday calendar | L |
-| 37 | pytimeparse | `pytimeparse` | duration text | S |
-| 38 | aniso8601 | `aniso8601` | ISO 8601 | S |
-| 39 | ics | `ics` | iCalendar | M |
-| 40 | toolz | `toolz` | functional utils | M |
-| 41 | funcy | `funcy` | functional utils | M |
-| 42 | pydash | `pydash` | lodash-like utils | L |
-| 43 | boltons | `boltons` | general utils | L |
-| 44 | attrs | `attrs-lite` | data classes | M |
-| 45 | cattrs | `cattrs` | converters | M |
-| 46 | marshmallow | `marshmallow` | (de)serialization | L |
-| 47 | voluptuous | `voluptuous` | schema validation | M |
-| 48 | cerberus | `cerberus` | schema validation | M |
-| 49 | jsonpatch | `jsonpatch` | JSON Patch | M |
-| 50 | jsonpointer | `jsonpointer` | JSON Pointer | S |
-| 51 | jsonmerge | `jsonmerge` | JSON merge | S |
-| 52 | dpath | `dpath` | nested dict paths | M |
-| 53 | box | `box` | dot dicts | M |
-| 54 | sortedcontainers | `sortedcontainers` | sorted collections | M |
-| 55 | bidict | `bidict` | bidirectional map | S |
-| 56 | multidict | `multidict` | multi-value map | S |
-| 57 | bcrypt | `bcrypt` | bcrypt hashing | M |
-| 58 | argon2-cffi | `argon2` | Argon2 hashing | M |
-| 59 | xxhash | `xxhash` | non-crypto hash | M |
-| 60 | Flask | `flask-lite` | web micro framework | L |
-| 61 | httpx | `httpx` | HTTP client | M |
-| 62 | urllib3 | `urllib3` | HTTP client | M |
-| 63 | oauthlib | `oauthlib` | OAuth | L |
-| 64 | requests-oauthlib | `requests-oauthlib` | OAuth flows | M |
-| 65 | python-multipart | `multipart` | form data parser | M |
-| 66 | whitenoise | `whitenoise` | static files | S |
-| 67 | Jinja2 | `minijinja-lite` | templates | L |
-| 68 | backoff | `backoff` | retry decorators | S |
-| 69 | ratelimit | `ratelimit` | rate limiting | S |
-| 70 | limits | `limits` | rate limit storage | M |
-| 71 | platformdirs | `platformdirs` | user dirs | S |
-| 72 | pathspec | `pathspec` | gitignore matching | M |
-| 73 | python-magic | `magic` | file type sniffing | M |
-| 74 | chardet | `chardet` | charset detection | M |
-| 75 | openpyxl | `openpyxl` | XLSX read/write | L |
-| 76 | pypdf | `pypdf` | PDF text/metadata | L |
-| 77 | fsspec | `fsspec` | filesystem abstraction | M |
-| 78 | watchfiles | `watchfiles` | file watching | M |
-| 79 | humanfriendly | `humanfriendly` | sizes, times, text | M |
-| 80 | diskcache | `diskcache` | disk-backed cache | M |
-| 81 | portalocker | `portalocker` | file locks | S |
-| 82 | rich | `rich-text` | terminal text | L |
-| 83 | tqdm | `tqdm` | progress bars | M |
-| 84 | click | `click-lite` | CLI options | L |
-| 85 | python-ulid | `ulid` | ULID ids | S |
-| 86 | cuid2 | `cuid2` | CUID2 ids | S |
-| 87 | base58 | `base58` | Base58 | S |
-| 88 | pybreaker | `pybreaker` | circuit breaker | M |
-| 89 | parse | `parse` | format strings | M |
-| 90 | packaging | `packaging` | versions/specifiers | M |
-| 91 | semver | `semver-lite` | semantic versions | S |
-| 92 | tomlkit | `tomlkit` | style-preserving TOML | M |
-| 93 | html5lib | `html5lib` | HTML5 parser | L |
-| 94 | tinycss2 | `tinycss2` | CSS parser | M |
-| 95 | cssselect | `cssselect` | CSS selectors | M |
-| 96 | Pygments | `pygments-lite` | syntax highlighting | L |
+| 1 | textdistance | `textdistance` | string distance | M |
+| 2 | Levenshtein / rapidfuzz | `levenshtein` | string similarity | L |
+| 3 | jellyfish | `jellyfish` | phonetic matching | M |
+| 4 | emoji | `emoji` | emoji data | M |
+| 5 | ftfy | `ftfy` | mojibake repair | M |
+| 6 | markdownify | `markdownify` | HTML to Markdown | M |
+| 7 | html2text | `html2text` | HTML to text | M |
+| 8 | beautifulsoup4 | `soup` | HTML tree | L |
+| 9 | xmltodict | `xmltodict` | XML to JSON | M |
+| 10 | defusedxml | `defusedxml` | safe XML | S |
+| 11 | json5 | `json5` | JSON5 | M |
+| 12 | tomllib / tomli | `toml-lite` | TOML parser | M |
+| 13 | PyYAML | `yaml-lite` | YAML subset | L |
+| 14 | jsonpath-ng | `jsonpath` | JSONPath | M |
+| 15 | jmespath | `jmespath` | JMESPath | M |
+| 16 | parsimonious | `parsimonious` | PEG parsing | M |
+| 17 | pyparsing | `pyparsing` | parser combinators | L |
+| 18 | lark | `lark` | grammar parser | L |
+| 19 | tldextract | `tldextract` | domain parsing | M |
+| 20 | validators | `validators` | input validation | M |
+| 21 | email-validator | `email-validator` | email checks | M |
+| 22 | phonenumbers | `phonenumbers` | phone parsing | L |
+| 23 | python-stdnum | `stdnum` | identifiers | M |
+| 24 | publicsuffix2 | `publicsuffix2` | PSL | S |
+| 25 | user-agents | `user-agents` | UA parsing | M |
+| 26 | pytz | `pytz` | time zones | M |
+| 27 | tzlocal | `tzlocal` | local zone | S |
+| 28 | cron-descriptor | `cron-descriptor` | cron text | M |
+| 29 | APScheduler | `apscheduler` | job scheduler | L |
+| 30 | pendulum | `pendulum` | datetimes | M |
+| 31 | arrow | `arrow` | datetime API | M |
+| 32 | holidays | `holidays` | holiday calendar | L |
+| 33 | pytimeparse | `pytimeparse` | duration text | S |
+| 34 | aniso8601 | `aniso8601` | ISO 8601 | S |
+| 35 | ics | `ics` | iCalendar | M |
+| 36 | toolz | `toolz` | functional utils | M |
+| 37 | funcy | `funcy` | functional utils | M |
+| 38 | pydash | `pydash` | lodash-like utils | L |
+| 39 | boltons | `boltons` | general utils | L |
+| 40 | attrs | `attrs-lite` | data classes | M |
+| 41 | cattrs | `cattrs` | converters | M |
+| 42 | marshmallow | `marshmallow` | (de)serialization | L |
+| 43 | voluptuous | `voluptuous` | schema validation | M |
+| 44 | cerberus | `cerberus` | schema validation | M |
+| 45 | jsonpatch | `jsonpatch` | JSON Patch | M |
+| 46 | jsonpointer | `jsonpointer` | JSON Pointer | S |
+| 47 | jsonmerge | `jsonmerge` | JSON merge | S |
+| 48 | dpath | `dpath` | nested dict paths | M |
+| 49 | box | `box` | dot dicts | M |
+| 50 | sortedcontainers | `sortedcontainers` | sorted collections | M |
+| 51 | bidict | `bidict` | bidirectional map | S |
+| 52 | multidict | `multidict` | multi-value map | S |
+| 53 | bcrypt | `bcrypt` | bcrypt hashing | M |
+| 54 | argon2-cffi | `argon2` | Argon2 hashing | M |
+| 55 | xxhash | `xxhash` | non-crypto hash | M |
+| 56 | Flask | `flask-lite` | web micro framework | L |
+| 57 | httpx | `httpx` | HTTP client | M |
+| 58 | urllib3 | `urllib3` | HTTP client | M |
+| 59 | oauthlib | `oauthlib` | OAuth | L |
+| 60 | requests-oauthlib | `requests-oauthlib` | OAuth flows | M |
+| 61 | python-multipart | `multipart` | form data parser | M |
+| 62 | whitenoise | `whitenoise` | static files | S |
+| 63 | Jinja2 | `minijinja-lite` | templates | L |
+| 64 | backoff | `backoff` | retry decorators | S |
+| 65 | ratelimit | `ratelimit` | rate limiting | S |
+| 66 | limits | `limits` | rate limit storage | M |
+| 67 | platformdirs | `platformdirs` | user dirs | S |
+| 68 | pathspec | `pathspec` | gitignore matching | M |
+| 69 | python-magic | `magic` | file type sniffing | M |
+| 70 | chardet | `chardet` | charset detection | M |
+| 71 | openpyxl | `openpyxl` | XLSX read/write | L |
+| 72 | pypdf | `pypdf` | PDF text/metadata | L |
+| 73 | fsspec | `fsspec` | filesystem abstraction | M |
+| 74 | watchfiles | `watchfiles` | file watching | M |
+| 75 | humanfriendly | `humanfriendly` | sizes, times, text | M |
+| 76 | diskcache | `diskcache` | disk-backed cache | M |
+| 77 | portalocker | `portalocker` | file locks | S |
+| 78 | rich | `rich-text` | terminal text | L |
+| 79 | tqdm | `tqdm` | progress bars | M |
+| 80 | click | `click-lite` | CLI options | L |
+| 81 | python-ulid | `ulid` | ULID ids | S |
+| 82 | cuid2 | `cuid2` | CUID2 ids | S |
+| 83 | base58 | `base58` | Base58 | S |
+| 84 | pybreaker | `pybreaker` | circuit breaker | M |
+| 85 | parse | `parse` | format strings | M |
+| 86 | packaging | `packaging` | versions/specifiers | M |
+| 87 | semver | `semver-lite` | semantic versions | S |
+| 88 | tomlkit | `tomlkit` | style-preserving TOML | M |
+| 89 | html5lib | `html5lib` | HTML5 parser | L |
+| 90 | tinycss2 | `tinycss2` | CSS parser | M |
+| 91 | cssselect | `cssselect` | CSS selectors | M |
+| 92 | Pygments | `pygments-lite` | syntax highlighting | L |
 
-Backlog count: 96 items.
+Backlog count: 92 items.

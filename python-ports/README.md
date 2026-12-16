@@ -1,7 +1,7 @@
 # python-ports
 
 Rust ports of Python ecosystem packages, shaped for the `axum` / `tower` /
-`http` stack. One Cargo workspace, 31 small library crates and one example
+`http` stack. One Cargo workspace, 35 small library crates and one example
 Axum app. Each crate keeps the Python package's concepts, defaults and
 well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 
@@ -40,8 +40,12 @@ well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 | 4 | [`requests`](crates/requests) | requests | Request building, sessions, redirects, mock transport |
 | 4 | [`deepdiff`](crates/deepdiff) | deepdiff | Structured JSON diffs and patches |
 | 4 | [`glom`](crates/glom) | glom | Nested data access with dot paths |
+| 6 | [`babel`](crates/babel) | Babel | Locale-aware decimal, percent, currency, date and time formatting (5 locales) |
+| 6 | [`num2words`](crates/num2words) | num2words | Cardinal, ordinal and ordinal-numeral words in en/fr/de/es |
+| 6 | [`titlecase`](crates/titlecase) | titlecase | Smart title casing with small words, acronyms and callbacks |
+| 6 | [`pyphen`](crates/pyphen) | pyphen | Liang hyphenation patterns, `.dic` parsing and a curated en_US list |
 
-Totals: 31 crates, 24 wave cards plus one integration card, 96 backlog
+Totals: 35 crates, 28 wave cards plus one integration card, 92 backlog
 packages. The board, estimates and backlog live in [`TASKS.md`](TASKS.md); the
 binding API for each crate is in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
 
@@ -54,7 +58,9 @@ binding API for each crate is in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
   HMAC algorithms only; `requests` has no cookie jar, connection pool or
   timeouts; `jsonschema` resolves local references only; `markdown` has no
   reference links, footnotes or nested lists; `feedparser` has no DTD or
-  entity expansion).
+  entity expansion; `babel` covers five locales and the core number/date
+  surface; `num2words` covers four languages and integer forms; `pyphen`
+  bundles a curated word list rather than full LibreOffice dictionaries).
 - No network access at build or test time. All tests are offline and
   deterministic.
 
@@ -66,7 +72,8 @@ path dependency:
 ```toml
 [dependencies]
 slugify = { path = "../python-ports/crates/slugify" }
-itsdangerous = { path = "../python-ports/crates/itsdangerous" }
+humanize = { path = "../python-ports/crates/humanize" }
+more-itertools = { path = "../python-ports/crates/more-itertools" }
 ```
 
 Quick look:
@@ -109,12 +116,12 @@ built and tested with `--locked --offline`.
 
 ```
 python-ports/
-  Cargo.toml            workspace manifest and frozen dependencies
-  Cargo.lock            lockfile
-  AGENTS.md             rules for card agents
-  TASKS.md              board, card briefs, delivery log, backlog
-  docs/CONTRACTS.md     required public API and pinned behaviour per crate
-  crates/<name>/        one crate per Python package (+ src, tests, README)
+  Cargo.toml             workspace manifest and frozen dependencies
+  Cargo.lock             lockfile
+  AGENTS.md              rules for card agents
+  TASKS.md               board, card briefs, delivery log, backlog
+  docs/CONTRACTS.md      required public API and pinned behaviour per crate
+  crates/<name>/         one crate per Python package (+ src, tests, README)
   examples/axum-pystack/ example Axum service
 ```
 

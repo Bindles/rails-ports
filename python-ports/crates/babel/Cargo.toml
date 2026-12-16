@@ -1,0 +1,12 @@
+[package]
+name = "babel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Locale-aware number, currency, date and time formatting shaped like Babel."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true
