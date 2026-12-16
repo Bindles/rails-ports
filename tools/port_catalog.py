@@ -57,19 +57,25 @@ LIVE_PYTHON_REPOS = (
     "markupsafe",
     "more-itertools",
     "nanoid",
+    "num2words",
     "passlib",
     "pyotp",
     "pyphen",
     "requests",
     "schedule",
     "semver-lite",
+    "shortuuid",
+    "slugify",
     "tabulate",
+    "tenacity",
+    "titlecase",
+    "transitions",
     "werkzeug",
 )
 
 # Top-20 Rails ports live in the rails-ports workspace and the shared site.
-# Their standalone repositories are not created yet, so the publication tools
-# treat them as site-only extras and keep their rails-ports source links.
+# Live members have standalone repositories; the rest stay site-only extras
+# with rails-ports source links until their repositories are created.
 TOP20_RAILS_CRATES = {
     "omniauth",
     "doorkeeper",
@@ -92,6 +98,14 @@ TOP20_RAILS_CRATES = {
     "dry-monads",
     "vcr",
 }
+
+LIVE_TOP20_RAILS_REPOS = {
+    "carrierwave",
+    "counter-cache",
+    "doorkeeper",
+    "dry-monads",
+}
+PENDING_TOP20_RAILS_CRATES = TOP20_RAILS_CRATES - LIVE_TOP20_RAILS_REPOS
 
 # Six extra Rails ports that live on the shared rust-ports site and map, with
 # their own repositories and archives. They are not in the workspace crate
@@ -162,7 +176,11 @@ def repo_url(name: str) -> str:
 def standalone_live(name: str, group: str) -> bool:
     """Return True when the standalone GitHub repository already exists."""
     if group == "rails":
-        return name not in PENDING_RAILS_REPOS and name not in TOP20_RAILS_CRATES
+        if name in PENDING_RAILS_REPOS:
+            return False
+        if name in TOP20_RAILS_CRATES:
+            return name in LIVE_TOP20_RAILS_REPOS
+        return True
     return name in LIVE_PYTHON_REPOS
 
 
@@ -547,7 +565,7 @@ def load_crates(include_top20: bool = False) -> list[dict]:
         for d in sorted(base.iterdir()):
             if not d.is_dir() or not (d / "Cargo.toml").exists():
                 continue
-            if group == "rails" and not include_top20 and d.name in TOP20_RAILS_CRATES:
+            if group == "rails" and not include_top20 and d.name in PENDING_TOP20_RAILS_CRATES:
                 continue
             manifest = tomllib.loads((d / "Cargo.toml").read_text())
             pkg = manifest["package"]
@@ -568,11 +586,13 @@ def load_crates(include_top20: bool = False) -> list[dict]:
                 kept = [ln for ln in p.splitlines() if not ln.strip().startswith("Part of")]
                 ports_parts.append("\n".join(kept).strip())
             ports_md = "\n\n".join(ports_parts)
+            ports_md = re.sub(r"\s+Part of \[#rustports\]\([^)]*\)\.?", "", ports_md).strip()
             intro_paras = [
                 p for p in paras
                 if not p.lstrip().startswith("**Ports:**")
                 and not p.lstrip().startswith("Part of")
                 and not p.lstrip().startswith("Online:")
+                and not p.lstrip().startswith("**Online:**")
             ]
             intro_md = "\n\n".join(intro_paras)
             msrv = pkg.get("rust-version") or pkg.get("rust-version", {}).get("workspace")

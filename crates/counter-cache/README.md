@@ -4,7 +4,8 @@ Counter caches for Rust, shaped like `counter_culture`: named counter columns, o
 
 **Ports:** the `counter_culture` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/counter-cache) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/counter-cache-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/counter-cache)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -57,3 +58,8 @@ cargo test -p counter-cache --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/counter-cache
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/counter-cache
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/counter-cache-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -19,18 +19,14 @@ workspaces without changing public contracts; see the delivery log in
 backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for the public API
 contracts of the ordered waves.
 
-**Published:** 41 of 41 publication Rails crates and
-33 of 39 Python crates have live standalone GitHub
-repositories. The other 6 standalone catalog repositories are
-queued behind GitHub's repository creation limit; their READMEs, source
-archives, guides and how-and-why posts are ready, and each pending catalog
-crate has a standalone repository tree with an MIT license and CI workflows
-waiting for its repository. All 100 workspace
+**Published:** 45 of 61 workspace Rails crates and
+39 of 39 Python crates have live standalone GitHub
+repositories. All 100 workspace
 crates document every public item with Rust doc comments and enable
 `#![warn(missing_docs)]`; strict rustdoc checks pass in both workspaces. The
 20 top-20 Rails gem crates also live in this workspace
-under `crates/<name>` with READMEs, tests, guides, posts and source archives, and
-their standalone repositories are also pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
+under `crates/<name>` with READMEs, tests, guides, posts and source archives;
+4 of them have live standalone repositories and 16 are pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
 list of every port, pending stragglers included, plus the
 [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map), [web catalog](https://bindles-rust-ports-7k5h3q.freebuff.site/catalog),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),

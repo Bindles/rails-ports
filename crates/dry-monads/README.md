@@ -4,7 +4,8 @@ Result and Maybe monads for Rust, shaped like `dry-monads`: `DryResult` and `May
 
 **Ports:** the `dry-monads` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-monads) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-monads-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/dry-monads)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -60,3 +61,8 @@ cargo test -p dry-monads --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/dry-monads
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-monads
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-monads-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

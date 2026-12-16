@@ -910,6 +910,11 @@ test("pages stay static and self-contained", async () => {
 
 def workload_board(crates: list[dict]) -> str:
     n = publication_counts(crates)
+    extras = remote_extras(crates)
+    workspace_rails = (
+        sum(1 for c in crates if c["group"] == "rails")
+        + len(pc.PENDING_TOP20_RAILS_CRATES)
+    )
     rows: list[tuple[str, str, str, str]] = [
         ("GEM-01", "`interactor_rs`", "done", "[Bindles/interactor](https://github.com/Bindles/interactor) — published separately; the workspace `interactor` crate is the core for the board"),
         ("GEM-02", "`wisper_rs`", "done", "[Bindles/wisper](https://github.com/Bindles/wisper) — published separately; the workspace `wisper` crate is the core for the board"),
@@ -962,7 +967,7 @@ def workload_board(crates: list[dict]) -> str:
 This was the first 42-card plan for the Rails-to-Rust site. The day-to-day
 boards now live in the two workspaces:
 
-- `Bindles/rails-ports/TASKS.md` — **{n['rails']} Rails catalog crates** plus the
+- `Bindles/rails-ports/TASKS.md` — **{workspace_rails} Rails workspace crates** plus the
   earlier waves, backlog and delivery logs.
 - `Bindles/python-ports/TASKS.md` — **{n['python']} Python catalog crates** with
   their contracts, card briefs and backlog.
@@ -971,8 +976,8 @@ boards now live in the two workspaces:
 - `docs/PUBLICATION.md` in `rails-ports` — every live and pending repository,
   guide and how-and-why post.
 
-Current site totals (16 December 2026): **{n['new']} new crates**
-({n['rails']} Rails gems including 26 extra Rails ports, and {n['python']} Python
+Current site totals (16 December 2026): **{n['new']} new port records**
+({n['rails']} Rails gems including {len(extras)} extra Rails ports, and {n['python']} Python
 packages), plus the four earlier crates and the Go auth port; **{n['guides']} guides**
 (including the earlier guides), **{n['posts']} posts**, **{n['pages']} pages** and
 **{n['new']} source archives**.
@@ -1003,9 +1008,10 @@ site.
 ## What is not done
 
 - No crate is published to crates.io. Standalone repository creation for the
-  newest 23 catalog crates and 20 top-20 Rails workspace crates waits behind
-  GitHub's repository creation limit; their source lives in `rails-ports` and
-  all links point there until the repositories exist.
+  {n['pending']} pending standalone repositories ({n['pending_rails']} Rails,
+  {n['pending_python']} Python) waits behind GitHub's repository creation limit;
+  their source lives in `rails-ports` and all links point there until the
+  repositories exist.
 - Separate Axum, Iron and `larevl-rs` adapter crates are not part of the current
   board; web-aware crates expose their own optional `axum` feature.
 - `Bindles/rack-attack` remains private and unchanged.
@@ -1496,7 +1502,7 @@ switch and the map and site updates.
     quality_path = bindles / "QUALITY.md"
     quality = quality_path.read_text()
     note = f"""- **Publication pass (16 December 2026)**: {n['new']} newly documented Rust
-  ports ({n['rails']} Rails gems including 26 extra Rails ports, and {n['python']}
+  ports ({n['rails']} Rails gems including {len(extras)} extra Rails ports, and {n['python']}
   Python packages), plus the four earlier guides, with README, guide, how-and-why
   post, source archive and map entry. {n['live_rails']} Rails ports and
   {n['live_python']} Python ports have live standalone repositories; the other

@@ -4,7 +4,8 @@ OAuth 2 provider core for Rust, shaped like the `doorkeeper` gem: clients, scope
 
 **Ports:** the `doorkeeper` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/doorkeeper) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/doorkeeper-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/doorkeeper)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -62,3 +63,8 @@ cargo test -p doorkeeper --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/doorkeeper
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/doorkeeper
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/doorkeeper-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

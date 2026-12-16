@@ -4,7 +4,8 @@ File uploader core for Rust, shaped like the `carrierwave` gem: filename sanitiz
 
 **Ports:** the `carrierwave` gem. Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-**Online:** [Guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/carrierwave) · [How and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/carrierwave-how-and-why) · [Source](https://github.com/Bindles/rails-ports/tree/main/crates/carrierwave)
+Online: [GitHub][port-repo] · [Docs][port-docs] ·
+[How and why][port-blog] · [Map][port-map].
 
 ## Install
 
@@ -58,3 +59,8 @@ cargo test -p carrierwave --all-features
 ## License
 
 MIT.
+
+[port-repo]: https://github.com/Bindles/carrierwave
+[port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/carrierwave
+[port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/carrierwave-how-and-why
+[port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

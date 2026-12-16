@@ -16,9 +16,7 @@ and fewer allocations. Redundant closures were removed across the workspace;
 see [`TASKS.md`](TASKS.md) for measured notes.
 
 **Publication:** site guides, how-and-why posts and source archives exist
-for all 39 crates. On GitHub, 33 standalone Python
-repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`) are live; the other 6 are pending GitHub's limit
-of 10 new repositories per UTC hour. Every Python crate documents every public
+for all 39 crates. On GitHub, all 39 standalone Python repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `num2words`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `shortuuid`, `slugify`, `tabulate`, `tenacity`, `titlecase`, `transitions`, `werkzeug`) are live. Every Python crate documents every public
 item with Rust doc comments and enables `#![warn(missing_docs)]`. Every crate is on the
 [unified port catalog](../docs/PORT_CATALOG.md) with its status and details.
 See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map), [web catalog](https://bindles-rust-ports-7k5h3q.freebuff.site/catalog),

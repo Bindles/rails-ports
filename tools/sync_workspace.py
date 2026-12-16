@@ -24,7 +24,7 @@ def remote_extra_crates(crates: list[dict]) -> list[dict]:
 
 
 def site_page_count(crates: list[dict]) -> int:
-    extras = len(pc.EXTRA_REMOTE_CRATES) + len(pc.TOP20_RAILS_CRATES)
+    extras = len(pc.EXTRA_REMOTE_CRATES) + len(pc.PENDING_TOP20_RAILS_CRATES)
     return publication_counts(crates)["pages"] + 2 * extras + 1
 
 
@@ -61,6 +61,8 @@ def update_crate_readme(crate: dict):
     path = crate["src_dir"] / "README.md"
     original = path.read_text()
     text = fix_stale_wording(original)
+    text = re.sub(r"\n\*\*Online:\*\*[^\n]*\n+", "\n", text, count=1)
+    text = re.sub(r"\n{3,}Online:", "\n\nOnline:", text)
     if "[port-repo]:" in text:
         replacements = {
             "port-repo": pc.source_url(crate["name"], crate["group"]),
@@ -115,18 +117,29 @@ def update_root_readme(crates: list[dict]):
         "https://github.com/Bindles/bindles#rust-ports-rustports)",
     )
     n = publication_counts(crates)
-    published = f"""**Published:** {n['live_rails']} of {n['rails']} publication Rails crates and
+    pending_top20 = len(pc.PENDING_TOP20_RAILS_CRATES)
+    live_top20 = len(pc.LIVE_TOP20_RAILS_REPOS)
+    catalog_pending_text = (
+        f" The other {n['pending']} standalone catalog repositories are queued behind "
+        "GitHub's repository creation limit; their READMEs, source archives, guides "
+        "and how-and-why posts are ready, and each pending catalog crate has a "
+        "standalone repository tree with an MIT license and CI workflows waiting for its repository."
+        if n["pending"]
+        else ""
+    )
+    top20_text = (
+        f"{live_top20} of them have live standalone repositories and {pending_top20} are pending."
+        if pending_top20
+        else "All of them have live standalone repositories."
+    )
+    published = f"""**Published:** {n['live_rails']} of {n['rails'] + pending_top20} workspace Rails crates and
 {n['live_python']} of {n['python']} Python crates have live standalone GitHub
-repositories. The other {n['pending']} standalone catalog repositories are
-queued behind GitHub's repository creation limit; their READMEs, source
-archives, guides and how-and-why posts are ready, and each pending catalog
-crate has a standalone repository tree with an MIT license and CI workflows
-waiting for its repository. All {len(crates) + len(pc.TOP20_RAILS_CRATES)} workspace
+repositories.{catalog_pending_text} All {len(crates) + pending_top20} workspace
 crates document every public item with Rust doc comments and enable
 `#![warn(missing_docs)]`; strict rustdoc checks pass in both workspaces. The
 {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem crates also live in this workspace
-under `crates/<name>` with READMEs, tests, guides, posts and source archives, and
-their standalone repositories are also pending. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
+under `crates/<name>` with READMEs, tests, guides, posts and source archives;
+{top20_text} See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
 list of every port, pending stragglers included, plus the
 [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/),
@@ -166,10 +179,15 @@ def update_python_readme(crates: list[dict]):
     n = publication_counts(crates)
     live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS if any(c["name"] == name for c in crates))
     pending = n["pending_python"]
+    github_text = (
+        f"On GitHub, {n['live_python']} standalone Python repositories ({live_names}) "
+        f"are live; the other {pending} are pending GitHub's limit of 10 new repositories per UTC hour."
+        if pending
+        else f"On GitHub, all {n['live_python']} standalone Python repositories "
+        f"({live_names}) are live."
+    )
     published = f"""**Publication:** site guides, how-and-why posts and source archives exist
-for all {n['python']} crates. On GitHub, {n['live_python']} standalone Python
-repositories ({live_names}) are live; the other {pending} are pending GitHub's limit
-of 10 new repositories per UTC hour. Every Python crate documents every public
+for all {n['python']} crates. {github_text} Every Python crate documents every public
 item with Rust doc comments and enables `#![warn(missing_docs)]`. Every crate is on the
 [unified port catalog](../docs/PORT_CATALOG.md) with its status and details.
 See the [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
@@ -203,9 +221,12 @@ def update_tasks(crates: list[dict]):
     n = publication_counts(crates)
     path = ROOT / "TASKS.md"
     text = path.read_text()
+    pending_top20 = len(pc.PENDING_TOP20_RAILS_CRATES)
     line = (
-        f"- **Publication pass** — {n['live']} of {n['new']} standalone repositories are live\n"
-        f"  ({n['live_rails']} Rails, {n['live_python']} Python); {n['pending']} await GitHub's\n"
+        f"- **Publication pass** — {n['live']} of {n['new']} built crate records have live\n"
+        f"  standalone repositories ({n['live_rails']} Rails, {n['live_python']} Python);\n"
+        f"  {n['pending']} built crate records and {pending_top20} top-20 Rails workspace\n"
+        "  crates await GitHub's\n"
         "  repository creation limit. Every crate has a README, MIT license, CI or\n"
         "  workspace tests, source archive, guide and how-and-why post; static site\n"
         f"  updated to {site_page_count(crates)} pages with `/map` and `/catalog`; unified\n"
@@ -232,11 +253,15 @@ def update_tasks(crates: list[dict]):
     text = path.read_text()
     live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS if any(c["name"] == name for c in crates))
     pending = n["pending_python"]
+    github_text = (
+        f"{n['live_python']} standalone GitHub repositories ({live_names}) are live and "
+        f"{pending} are pending GitHub's limit of 10 new repositories per UTC hour."
+        if pending
+        else f"all {n['live_python']} standalone GitHub repositories ({live_names}) are live."
+    )
     line = (
         "- **Publication pass** — site pages, archives, guides and how-and-why posts\n"
-        f"  are ready for all {n['python']} crates; {n['live_python']} standalone GitHub\n"
-        f"  repositories ({live_names}) are live and {pending} are pending GitHub's limit of\n"
-        "  10 new repositories per UTC hour. Every crate documents every public item\n"
+        f"  are ready for all {n['python']} crates; {github_text} Every crate documents every public item\n"
         "  with rustdoc and enables `#![warn(missing_docs)]`. Every crate is on the\n"
         "  unified catalog at `../docs/PORT_CATALOG.md`. The shared site now has\n"
         f"  {site_page_count(crates)} pages including `/catalog`; map README, workspace docs and\n"
@@ -270,7 +295,7 @@ def publication_doc(crates: list[dict]) -> str:
             "repo_url": r["repo_url"],
         }
         for r in all_records
-        if r["is_extra_remote"] or r["is_top20"]
+        if r["is_extra_remote"] or (r["is_top20"] and r["status"] == "pending")
     ]
     extra_workspace = [c for c in extra_ports if "/rails-ports/tree/" in (c.get("repo_url") or "")]
     extra_standalone = [c for c in extra_ports if c not in extra_workspace]
@@ -295,6 +320,45 @@ def publication_doc(crates: list[dict]) -> str:
         for c in extra_ports
     )
     site_pages = n["pages"] + 2 * len(extra_ports) + 1
+    live_top20 = len(pc.LIVE_TOP20_RAILS_REPOS)
+    pending_intro_parts = []
+    if n["pending"]:
+        pending_intro_parts.append(
+            f"The {n['pending']} pending catalog crates have a standalone repository tree "
+            "(README, MIT license, CI/sync workflows), source archive, guide, how-and-why "
+            "post and map entry ready."
+        )
+    if extra_workspace:
+        pending_intro_parts.append(
+            f"The {len(extra_workspace)} top-20 Rails workspace crates have a README, tests, "
+            "guide, how-and-why post and source archive in `rails-ports`; their standalone "
+            "repositories are queued for a later repository-creation window."
+        )
+    pending_intro = " ".join(pending_intro_parts) + (
+        " GitHub limits new repository creation per hour, so all of these are queued for a later window."
+        if pending_standalone
+        else ""
+    )
+    if n["pending_python"]:
+        python_note = (
+            f" Pending (rate-limited; target URL): the other {n['pending_python']} crates; "
+            f"they are listed under [Pending standalone repositories](#pending-standalone-repositories-{pending_standalone})."
+        )
+    else:
+        python_note = f" All {len(python)} Python crates have live standalone repositories."
+    built_total = len(crates)
+    built_rails_catalog = len(rails) - live_top20
+    built_live = n["live_rails"] + n["live_python"]
+    built_live_text = (
+        f"all {built_total} have live standalone repositories on GitHub"
+        if n["pending"] == 0
+        else f"{built_live} have live standalone repositories on GitHub and {n['pending']} are pending"
+    )
+    unified_total = (
+        len(rails) + len(extra_workspace) + len(python) + len(extra_standalone)
+        + len(uc.EARLIER_PORTS)
+    )
+    workspace_rails_total = len(rails) + len(extra_workspace)
 
     def table(items):
         rows = ["| Crate | Repository | Guide | How and why |", "|---|---|---|---|"]
@@ -315,29 +379,32 @@ def publication_doc(crates: list[dict]) -> str:
 
     return f"""# Publication map
 
-The publication set covers all {n['new']} catalog crates across the two
-workspaces plus {len(extra_ports)} extra Rails ports. Every catalog crate has a
-README, full guide, how-and-why post, deterministic source archive and a row in
-the Bindles map; every live standalone repository also carries an MIT license
-and CI/sync workflows. As of 16 December 2026, {catalog_live_rails + n['live_python']} of
-the {n['new']} catalog standalone repositories are live on GitHub: {catalog_live_rails}
-Rails crates and Python {live_names}. The other {n['pending']} catalog standalone
-repositories ({n['pending_rails']} Rails, {n['pending_python']} Python) are pending
-GitHub's limit of 10 new repositories per UTC hour. In addition, {len(extra_standalone)}
-extra standalone Rails repositories are live and {len(extra_workspace)} extra
-Rails crates live in the `rails-ports` workspace awaiting standalone repositories.
-The target URLs and workspace sources are listed below. The Python crates in the
-first publication batch were selected for broad utility and strong test coverage;
-`markupsafe` followed because the published `markdown` crate installs it from Git.
+The publication set covers {built_total + len(extra_ports)} new port records:
+{built_total} built crate records across the two workspaces ({built_rails_catalog}
+Rails catalog crates, {live_top20} live top-20 Rails crates and {len(python)}
+Python crates) plus {len(extra_ports)} extra Rails ports ({len(extra_standalone)}
+additional standalone Rails ports and {len(extra_workspace)} pending top-20 Rails
+workspace crates). Every new port record has a README, full guide, how-and-why
+post and a row in the Bindles map; every built crate record also has a
+deterministic source archive, and every live standalone repository carries an MIT
+license and CI/sync workflows. As of 16 December 2026, of the {built_total} built
+crate records ({built_rails_catalog} Rails catalog crates, {live_top20} top-20
+Rails crates and {len(python)} Python crates), {built_live_text}. In addition,
+{len(extra_standalone)} extra standalone Rails repositories are live and
+{len(extra_workspace)} top-20 Rails workspace crates live in the `rails-ports`
+workspace awaiting standalone repositories. The target URLs and workspace sources
+are listed below. The Python crates in the first publication batch were selected
+for broad utility and strong test coverage; `markupsafe` followed because the
+published `markdown` crate installs it from Git.
 
 ## Unified catalog
 
 The single, detailed list of every port is [`docs/PORT_CATALOG.md`](PORT_CATALOG.md)
-and its site rendering is <{pc.SITE_URL}/catalog>. It covers all
-{len(rails) + len(python) + len(extra_ports) + len(uc.EARLIER_PORTS)} entries on one
-alphabetical list and has a detailed record for each: the {len(rails)} Rails
-catalog crates, {len(python)} Python catalog crates, the
-{len(pc.TOP20_RAILS_CRATES)} top-20 Rails workspace crates, the
+and its site rendering is <{pc.SITE_URL}/catalog>. It covers all {unified_total}
+entries on one alphabetical list and has a detailed record for each: the
+{workspace_rails_total} Rails workspace crates ({built_rails_catalog} Rails catalog
+crates and {len(pc.TOP20_RAILS_CRATES)} top-20 Rails crates, {live_top20} of them
+with live standalone repositories), {len(python)} Python catalog crates, the
 {len(extra_standalone)} extra standalone Rails ports, the four earlier Rust crates
 and `ironauth`, with workspace source, standalone status, documentation links,
 manifest metadata, dependencies, features, tests and README outline. The pending
@@ -373,20 +440,13 @@ original names:
 
 ## Python ports ({len(python)})
 
-Live: {live_names}. Pending (rate-limited; target URL): the other {n['pending_python']}
-crates; they are listed under [Pending standalone repositories](#pending-standalone-repositories-{pending_standalone}).
+Live: {live_names}.{python_note}
 
 {table(python)}
 
 ## Pending standalone repositories ({pending_standalone})
 
-The {n['pending']} pending catalog crates have a standalone repository tree
-(README, MIT license, CI/sync workflows), source archive, guide, how-and-why
-post and map entry ready. The {len(extra_workspace)} top-20 Rails workspace crates
-have a README, tests, guide, how-and-why post and source archive in
-`rails-ports`; their standalone repositories are queued with the catalog
-crates. GitHub limits new repository creation per hour, so all of these are
-queued for a later window.
+{pending_intro}
 
 {pending_list}
 
@@ -434,13 +494,13 @@ above:
 
 - `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
   `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
-  the {n['new']} catalog crates, their standalone repository trees and archives,
+  the {built_total} built crate records, their standalone repository trees and archives,
   the merged {site_pages}-page site repository, map repository and deploy folder
   in `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
   all {site_pages} pages and internal links.
 - `cd /tmp/railspy-export/verify && cargo test --workspace --all-features --offline`
-  compiles and tests all {n['new']} catalog crates together (path deps substituted
+  compiles and tests all {built_total} built crate records together (path deps substituted
   for the two git deps).
 """
 
@@ -455,7 +515,12 @@ def main():
     path = ROOT / "docs" / "PUBLICATION.md"
     path.write_text(publication_doc(crates))
     records = uc.collect(Path("/tmp/ref-rust-ports"))
-    expected = len(crates) + len(pc.TOP20_RAILS_CRATES) + len(pc.EXTRA_REMOTE_CRATES) + len(uc.EARLIER_PORTS)
+    expected = (
+        len(crates)
+        + len(pc.PENDING_TOP20_RAILS_CRATES)
+        + len(pc.EXTRA_REMOTE_CRATES)
+        + len(uc.EARLIER_PORTS)
+    )
     if len(records) != expected:
         raise ValueError(f"unified catalog has {len(records)} entries, expected {expected}")
     markdown = uc.render_markdown(records)

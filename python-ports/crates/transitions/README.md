@@ -182,7 +182,7 @@ output and crate doctests.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/transitions
+[port-repo]: https://github.com/Bindles/transitions
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/transitions
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/transitions-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

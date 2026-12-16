@@ -197,7 +197,7 @@ blank-line modes, whitespace normalisation, odd inputs and idempotence.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/titlecase
+[port-repo]: https://github.com/Bindles/titlecase
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/titlecase
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/titlecase-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

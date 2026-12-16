@@ -146,7 +146,7 @@ ordinal numerals, range errors and invalid-ordinal errors.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/num2words
+[port-repo]: https://github.com/Bindles/num2words
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/num2words
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/num2words-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

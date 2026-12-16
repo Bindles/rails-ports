@@ -230,14 +230,21 @@ def _workspace_record(crate: dict) -> dict:
     repo = crate["repo"]
 
     if is_top20:
-        live = False
-        source_url = f"{pc.GITHUB_ORG}/rails-ports/tree/main/{rel_path}"
-        layer = "Top-20 Rails port (workspace crate)"
-        note = (
-            "Top-20 Rails workspace crate. README, tests, guide, how-and-why post, "
-            "source archive and workspace tests are ready; standalone repository "
-            f"creation waits for GitHub's repository limit. Target: `{pc.repo_url(name)}`."
-        )
+        live = pc.standalone_live(name, group)
+        source_url = pc.source_url(name, group)
+        if live:
+            layer = "Top-20 Rails port (standalone repository)"
+            note = (
+                "Live standalone GitHub repository with MIT license, CI workflow, "
+                "sync workflow and GitHub source archive."
+            )
+        else:
+            layer = "Top-20 Rails port (workspace crate)"
+            note = (
+                "Top-20 Rails workspace crate. README, tests, guide, how-and-why post, "
+                "source archive and workspace tests are ready; standalone repository "
+                f"creation waits for GitHub's repository limit. Target: `{pc.repo_url(name)}`."
+            )
     elif group == "rails":
         live = pc.standalone_live(name, group)
         source_url = pc.source_url(name, group)
@@ -642,7 +649,7 @@ def render_markdown(records: list[dict]) -> str:
         if r["readme_url"]:
             docs.append(f"[README]({r['readme_url']})")
         ready = "README, tests, guide, post, source archive"
-        if r["is_top20"]:
+        if r["is_top20"] and r["status"] == "pending":
             ready += ", workspace tests, target repository name"
         else:
             ready += ", standalone repository tree, MIT license, CI and sync workflows"

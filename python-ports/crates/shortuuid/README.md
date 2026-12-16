@@ -126,7 +126,7 @@ and bad characters, and version 4 shape of generated ids.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/shortuuid
+[port-repo]: https://github.com/Bindles/shortuuid
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/shortuuid
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/shortuuid-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -1,28 +1,31 @@
 # Publication map
 
-The publication set covers all 80 catalog crates across the two
-workspaces plus 26 extra Rails ports. Every catalog crate has a
-README, full guide, how-and-why post, deterministic source archive and a row in
-the Bindles map; every live standalone repository also carries an MIT license
-and CI/sync workflows. As of 16 December 2026, 74 of
-the 80 catalog standalone repositories are live on GitHub: 41
-Rails crates and Python `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`. The other 6 catalog standalone
-repositories (0 Rails, 6 Python) are pending
-GitHub's limit of 10 new repositories per UTC hour. In addition, 6
-extra standalone Rails repositories are live and 20 extra
-Rails crates live in the `rails-ports` workspace awaiting standalone repositories.
-The target URLs and workspace sources are listed below. The Python crates in the
-first publication batch were selected for broad utility and strong test coverage;
-`markupsafe` followed because the published `markdown` crate installs it from Git.
+The publication set covers 106 new port records:
+84 built crate records across the two workspaces (41
+Rails catalog crates, 4 live top-20 Rails crates and 39
+Python crates) plus 22 extra Rails ports (6
+additional standalone Rails ports and 16 pending top-20 Rails
+workspace crates). Every new port record has a README, full guide, how-and-why
+post and a row in the Bindles map; every built crate record also has a
+deterministic source archive, and every live standalone repository carries an MIT
+license and CI/sync workflows. As of 16 December 2026, of the 84 built
+crate records (41 Rails catalog crates, 4 top-20
+Rails crates and 39 Python crates), all 84 have live standalone repositories on GitHub. In addition,
+6 extra standalone Rails repositories are live and
+16 top-20 Rails workspace crates live in the `rails-ports`
+workspace awaiting standalone repositories. The target URLs and workspace sources
+are listed below. The Python crates in the first publication batch were selected
+for broad utility and strong test coverage; `markupsafe` followed because the
+published `markdown` crate installs it from Git.
 
 ## Unified catalog
 
 The single, detailed list of every port is [`docs/PORT_CATALOG.md`](PORT_CATALOG.md)
-and its site rendering is <https://bindles-rust-ports-7k5h3q.freebuff.site/catalog>. It covers all
-111 entries on one
-alphabetical list and has a detailed record for each: the 41 Rails
-catalog crates, 39 Python catalog crates, the
-20 top-20 Rails workspace crates, the
+and its site rendering is <https://bindles-rust-ports-7k5h3q.freebuff.site/catalog>. It covers all 111
+entries on one alphabetical list and has a detailed record for each: the
+61 Rails workspace crates (41 Rails catalog
+crates and 20 top-20 Rails crates, 4 of them
+with live standalone repositories), 39 Python catalog crates, the
 6 extra standalone Rails ports, the four earlier Rust crates
 and `ironauth`, with workspace source, standalone status, documentation links,
 manifest metadata, dependencies, features, tests and README outline. The pending
@@ -52,15 +55,19 @@ original names:
 
 `Bindles/wisper`, `Bindles/interactor` and `Bindles/dotenv` were not modified.
 
-## Rails ports (41)
+## Rails ports (45)
 
 | Crate | Repository | Guide | How and why |
 |---|---|---|---|
 | `accept-language` | [accept-language](https://github.com/Bindles/accept-language) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/accept-language) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/accept-language-how-and-why) |
 | `blueprinter` | [blueprinter](https://github.com/Bindles/blueprinter) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/blueprinter) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/blueprinter-how-and-why) |
 | `cancan` | [cancan](https://github.com/Bindles/cancan) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/cancan) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/cancan-how-and-why) |
+| `carrierwave` | [carrierwave](https://github.com/Bindles/carrierwave) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/carrierwave) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/carrierwave-how-and-why) |
 | `chronic-duration` | [chronic-duration](https://github.com/Bindles/chronic-duration) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/chronic-duration) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/chronic-duration-how-and-why) |
+| `counter-cache` | [counter-cache](https://github.com/Bindles/counter-cache) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/counter-cache) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/counter-cache-how-and-why) |
 | `data-uri` | [data-uri](https://github.com/Bindles/data-uri) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/data-uri) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/data-uri-how-and-why) |
+| `doorkeeper` | [doorkeeper](https://github.com/Bindles/doorkeeper) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/doorkeeper) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/doorkeeper-how-and-why) |
+| `dry-monads` | [dry-monads](https://github.com/Bindles/dry-monads) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-monads) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-monads-how-and-why) |
 | `email-address` | [email-address](https://github.com/Bindles/email-address) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/email-address) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/email-address-how-and-why) |
 | `fastimage` | [fastimage](https://github.com/Bindles/fastimage) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fastimage) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/fastimage-how-and-why) |
 | `friendly-id` | [friendly-id](https://github.com/Bindles/friendly-id) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/friendly-id) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/friendly-id-how-and-why) |
@@ -100,8 +107,7 @@ original names:
 
 ## Python ports (39)
 
-Live: `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`. Pending (rate-limited; target URL): the other 6
-crates; they are listed under [Pending standalone repositories](#pending-standalone-repositories-26).
+Live: `babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `fernet`, `filelock`, `glom`, `humanize`, `inflect`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `nanoid`, `num2words`, `passlib`, `pyotp`, `pyphen`, `requests`, `schedule`, `semver-lite`, `shortuuid`, `slugify`, `tabulate`, `tenacity`, `titlecase`, `transitions`, `werkzeug`. All 39 Python crates have live standalone repositories.
 
 | Crate | Repository | Guide | How and why |
 |---|---|---|---|
@@ -130,41 +136,25 @@ crates; they are listed under [Pending standalone repositories](#pending-standal
 | `markupsafe` | [markupsafe](https://github.com/Bindles/markupsafe) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/markupsafe) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/markupsafe-how-and-why) |
 | `more-itertools` | [more-itertools](https://github.com/Bindles/more-itertools) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/more-itertools) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/more-itertools-how-and-why) |
 | `nanoid` | [nanoid](https://github.com/Bindles/nanoid) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/nanoid) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/nanoid-how-and-why) |
-| `num2words` | [num2words](https://github.com/Bindles/num2words) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/num2words)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/num2words) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/num2words-how-and-why) |
+| `num2words` | [num2words](https://github.com/Bindles/num2words) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/num2words) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/num2words-how-and-why) |
 | `passlib` | [passlib](https://github.com/Bindles/passlib) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/passlib) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/passlib-how-and-why) |
 | `pyotp` | [pyotp](https://github.com/Bindles/pyotp) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyotp) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyotp-how-and-why) |
 | `pyphen` | [pyphen](https://github.com/Bindles/pyphen) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyphen) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyphen-how-and-why) |
 | `requests` | [requests](https://github.com/Bindles/requests) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/requests) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/requests-how-and-why) |
 | `schedule` | [schedule](https://github.com/Bindles/schedule) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/schedule) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/schedule-how-and-why) |
 | `semver-lite` | [semver-lite](https://github.com/Bindles/semver-lite) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/semver-lite) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/semver-lite-how-and-why) |
-| `shortuuid` | [shortuuid](https://github.com/Bindles/shortuuid) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/shortuuid)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/shortuuid) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/shortuuid-how-and-why) |
-| `slugify` | [slugify](https://github.com/Bindles/slugify) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/slugify)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/slugify) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/slugify-how-and-why) |
+| `shortuuid` | [shortuuid](https://github.com/Bindles/shortuuid) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/shortuuid) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/shortuuid-how-and-why) |
+| `slugify` | [slugify](https://github.com/Bindles/slugify) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/slugify) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/slugify-how-and-why) |
 | `tabulate` | [tabulate](https://github.com/Bindles/tabulate) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/tabulate) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tabulate-how-and-why) |
-| `tenacity` | [tenacity](https://github.com/Bindles/tenacity) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/tenacity)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/tenacity) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tenacity-how-and-why) |
-| `titlecase` | [titlecase](https://github.com/Bindles/titlecase) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/titlecase)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/titlecase) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/titlecase-how-and-why) |
-| `transitions` | [transitions](https://github.com/Bindles/transitions) (pending; [source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/transitions)) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/transitions) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/transitions-how-and-why) |
+| `tenacity` | [tenacity](https://github.com/Bindles/tenacity) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/tenacity) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tenacity-how-and-why) |
+| `titlecase` | [titlecase](https://github.com/Bindles/titlecase) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/titlecase) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/titlecase-how-and-why) |
+| `transitions` | [transitions](https://github.com/Bindles/transitions) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/transitions) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/transitions-how-and-why) |
 | `werkzeug` | [werkzeug](https://github.com/Bindles/werkzeug) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/werkzeug) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/werkzeug-how-and-why) |
 
-## Pending standalone repositories (26)
+## Pending standalone repositories (16)
 
-The 6 pending catalog crates have a standalone repository tree
-(README, MIT license, CI/sync workflows), source archive, guide, how-and-why
-post and map entry ready. The 20 top-20 Rails workspace crates
-have a README, tests, guide, how-and-why post and source archive in
-`rails-ports`; their standalone repositories are queued with the catalog
-crates. GitHub limits new repository creation per hour, so all of these are
-queued for a later window.
+The 16 top-20 Rails workspace crates have a README, tests, guide, how-and-why post and source archive in `rails-ports`; their standalone repositories are queued for a later repository-creation window. GitHub limits new repository creation per hour, so all of these are queued for a later window.
 
-- `num2words` (python) — target [num2words](https://github.com/Bindles/num2words) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/num2words)
-- `shortuuid` (python) — target [shortuuid](https://github.com/Bindles/shortuuid) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/shortuuid)
-- `slugify` (python) — target [slugify](https://github.com/Bindles/slugify) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/slugify)
-- `tenacity` (python) — target [tenacity](https://github.com/Bindles/tenacity) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/tenacity)
-- `titlecase` (python) — target [titlecase](https://github.com/Bindles/titlecase) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/titlecase)
-- `transitions` (python) — target [transitions](https://github.com/Bindles/transitions) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/transitions)
-- `carrierwave` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/carrierwave) · standalone repository pending
-- `counter-cache` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/counter-cache) · standalone repository pending
-- `doorkeeper` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/doorkeeper) · standalone repository pending
-- `dry-monads` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/dry-monads) · standalone repository pending
 - `dry-types` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/dry-types) · standalone repository pending
 - `enumerize` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/enumerize) · standalone repository pending
 - `httparty` (rails workspace) — [workspace source](https://github.com/Bindles/rails-ports/tree/main/crates/httparty) · standalone repository pending
@@ -214,7 +204,7 @@ The earlier four crates and the Go auth port remain on the site and map:
 - `fictory` — <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fictory> — <https://github.com/Bindles/fictory>
 - `ironauth` (Go auth port) — <https://bindles-rust-ports-7k5h3q.freebuff.site/blog/go-auth-port> — <https://github.com/Bindles/ironauth>
 
-## Additional Rails ports on the same site (26)
+## Additional Rails ports on the same site (22)
 
 These Rails ports share the same site, map and format. They are separate
 repositories (or workspace crates in `rails-ports`) outside the workspace counts
@@ -222,11 +212,7 @@ above:
 
 - `acts-as-list` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/acts-as-list) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/acts-as-list-how-and-why) · [source](https://github.com/Bindles/acts-as-list)
 - `ancestry` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/ancestry) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/ancestry-how-and-why) · [source](https://github.com/Bindles/ancestry)
-- `carrierwave` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/carrierwave) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/carrierwave-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/carrierwave)
-- `counter-cache` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/counter-cache) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/counter-cache-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/counter-cache)
-- `doorkeeper` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/doorkeeper) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/doorkeeper-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/doorkeeper)
 - `double-entry` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/double-entry) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/double-entry-how-and-why) · [source](https://github.com/Bindles/double-entry)
-- `dry-monads` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-monads) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-monads-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/dry-monads)
 - `dry-types` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-types) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-types-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/dry-types)
 - `enumerize` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/enumerize) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/enumerize-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/enumerize)
 - `httparty` — [guide](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/httparty) · [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/httparty-how-and-why) · [source](https://github.com/Bindles/rails-ports/tree/main/crates/httparty)
@@ -251,11 +237,11 @@ above:
 
 - `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
   `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
-  the 80 catalog crates, their standalone repository trees and archives,
+  the 84 built crate records, their standalone repository trees and archives,
   the merged 231-page site repository, map repository and deploy folder
   in `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
   all 231 pages and internal links.
 - `cd /tmp/railspy-export/verify && cargo test --workspace --all-features --offline`
-  compiles and tests all 80 catalog crates together (path deps substituted
+  compiles and tests all 84 built crate records together (path deps substituted
   for the two git deps).
