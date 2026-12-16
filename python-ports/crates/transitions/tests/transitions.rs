@@ -116,7 +116,7 @@ fn callback_order_on_success() {
             let next = model
                 .extra
                 .get("attempts")
-                .and_then(|value| value.as_i64())
+                .and_then(serde_json::Value::as_i64)
                 .unwrap_or(0)
                 + 1;
             model.extra.insert("attempts".to_owned(), json!(next));
@@ -295,7 +295,7 @@ fn condition_false_aborts_and_keeps_prepare_mutation() {
                 let next = model
                     .extra
                     .get("attempts")
-                    .and_then(|value| value.as_i64())
+                    .and_then(serde_json::Value::as_i64)
                     .unwrap_or(0)
                     + 1;
                 model.extra.insert("attempts".to_owned(), json!(next));
@@ -476,7 +476,7 @@ fn before_false_aborts_and_keeps_earlier_before_mutations() {
                 let next = model
                     .extra
                     .get("steps")
-                    .and_then(|value| value.as_i64())
+                    .and_then(serde_json::Value::as_i64)
                     .unwrap_or(0)
                     + 1;
                 model.extra.insert("steps".to_owned(), json!(next));

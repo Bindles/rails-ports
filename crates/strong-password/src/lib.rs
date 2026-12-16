@@ -172,9 +172,9 @@ impl PasswordPolicy {
             });
         }
 
-        let has_lowercase = chars.iter().any(|ch| ch.is_ascii_lowercase());
-        let has_uppercase = chars.iter().any(|ch| ch.is_ascii_uppercase());
-        let has_number = chars.iter().any(|ch| ch.is_ascii_digit());
+        let has_lowercase = chars.iter().any(char::is_ascii_lowercase);
+        let has_uppercase = chars.iter().any(char::is_ascii_uppercase);
+        let has_number = chars.iter().any(char::is_ascii_digit);
         let has_symbol = chars.iter().any(|ch| !ch.is_ascii_alphanumeric());
 
         if self.require_lowercase && !has_lowercase {

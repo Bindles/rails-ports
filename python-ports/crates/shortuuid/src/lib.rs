@@ -35,6 +35,7 @@
 //! - Legacy word-based ids (`ShortUUID.random(length)`) are not ported; the
 //!   package deprecated them in favour of UUIDs.
 
+use std::collections::HashMap;
 use thiserror::Error;
 
 /// The default 57-character alphabet: digits `2-9` and letters without the
@@ -63,6 +64,7 @@ pub enum ShortUuidError {
 pub struct ShortUuid {
     alphabet: String,
     chars: Vec<char>,
+    index: HashMap<char, usize>,
 }
 
 impl Default for ShortUuid {
@@ -74,9 +76,16 @@ impl Default for ShortUuid {
 impl ShortUuid {
     /// Creates an encoder with [`DEFAULT_ALPHABET`].
     pub fn new() -> ShortUuid {
+        let chars: Vec<char> = DEFAULT_ALPHABET.chars().collect();
+        let index = chars
+            .iter()
+            .enumerate()
+            .map(|(position, ch)| (*ch, position))
+            .collect();
         ShortUuid {
             alphabet: DEFAULT_ALPHABET.to_owned(),
-            chars: DEFAULT_ALPHABET.chars().collect(),
+            chars,
+            index,
         }
     }
 
@@ -101,8 +110,9 @@ impl ShortUuid {
                 chars.len()
             )));
         }
-        for (index, ch) in chars.iter().enumerate() {
-            if chars[..index].contains(ch) {
+        let mut index = HashMap::with_capacity(chars.len());
+        for (position, &ch) in chars.iter().enumerate() {
+            if index.insert(ch, position).is_some() {
                 return Err(ShortUuidError::InvalidAlphabet(format!(
                     "alphabet contains duplicate character {ch:?}"
                 )));
@@ -111,6 +121,7 @@ impl ShortUuid {
         Ok(ShortUuid {
             alphabet: alphabet.to_owned(),
             chars,
+            index,
         })
     }
 
@@ -151,8 +162,8 @@ impl ShortUuid {
         let base = self.chars.len() as u128;
         let mut value: u128 = 0;
         for ch in short.chars() {
-            let digit = match self.chars.iter().position(|candidate| *candidate == ch) {
-                Some(index) => index as u128,
+            let digit = match self.index.get(&ch) {
+                Some(index) => *index as u128,
                 None => return Err(ShortUuidError::InvalidCharacter(ch)),
             };
             value = value.checked_mul(base).ok_or(ShortUuidError::InvalidUuid)?;
@@ -200,39 +211,48 @@ impl ShortUuid {
 
 /// Parses a hyphenated (`8-4-4-4-12`) or plain 32-hex-digit UUID.
 fn parse_uuid(uuid: &str) -> Result<u128, ShortUuidError> {
-    let hex = if uuid.len() == 36 {
-        let bytes = uuid.as_bytes();
-        if bytes[8] != b'-' || bytes[13] != b'-' || bytes[18] != b'-' || bytes[23] != b'-' {
-            return Err(ShortUuidError::InvalidUuid);
-        }
-        let mut hex = String::with_capacity(32);
-        for ch in uuid.chars() {
-            if ch != '-' {
-                hex.push(ch);
-            }
-        }
-        hex
-    } else if uuid.len() == 32 {
-        uuid.to_owned()
-    } else {
-        return Err(ShortUuidError::InvalidUuid);
-    };
-
-    if hex.len() != 32 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+    let bytes = uuid.as_bytes();
+    let hyphenated = bytes.len() == 36;
+    if !hyphenated && bytes.len() != 32 {
         return Err(ShortUuidError::InvalidUuid);
     }
-    u128::from_str_radix(&hex, 16).map_err(|_| ShortUuidError::InvalidUuid)
+    let mut value = 0u128;
+    let mut digits = 0usize;
+    for (position, &byte) in bytes.iter().enumerate() {
+        if hyphenated && matches!(position, 8 | 13 | 18 | 23) {
+            if byte != b'-' {
+                return Err(ShortUuidError::InvalidUuid);
+            }
+            continue;
+        }
+        let digit = match byte {
+            b'0'..=b'9' => u128::from(byte - b'0'),
+            b'a'..=b'f' => u128::from(byte - b'a' + 10),
+            b'A'..=b'F' => u128::from(byte - b'A' + 10),
+            _ => return Err(ShortUuidError::InvalidUuid),
+        };
+        if digits == 32 {
+            return Err(ShortUuidError::InvalidUuid);
+        }
+        value = (value << 4) | digit;
+        digits += 1;
+    }
+    if digits != 32 {
+        return Err(ShortUuidError::InvalidUuid);
+    }
+    Ok(value)
 }
 
 /// Formats a 128-bit value as a lowercase hyphenated UUID.
 fn format_uuid(value: u128) -> String {
-    let hex = format!("{value:032x}");
-    format!(
-        "{}-{}-{}-{}-{}",
-        &hex[0..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..32]
-    )
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(36);
+    for (position, &byte) in value.to_be_bytes().iter().enumerate() {
+        if matches!(position, 4 | 6 | 8 | 10) {
+            out.push('-');
+        }
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
 }

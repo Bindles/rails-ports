@@ -30,6 +30,7 @@
 //! - The document is cloned for edits. Inputs are never changed in place.
 
 use serde_json::Value;
+use std::borrow::Cow;
 use std::fmt;
 
 /// Errors returned by JSON Pointer functions.
@@ -93,7 +94,12 @@ pub fn parse(pointer: &str) -> Result<Vec<String>, PointerError> {
     if !pointer.starts_with('/') {
         return Err(PointerError::InvalidPointer(pointer.to_string()));
     }
-    pointer[1..].split('/').map(unescape).collect()
+    let rest = &pointer[1..];
+    let mut tokens = Vec::with_capacity(1 + rest.bytes().filter(|&byte| byte == b'/').count());
+    for raw in rest.split('/') {
+        tokens.push(unescape(raw)?);
+    }
+    Ok(tokens)
 }
 
 /// Escape one reference token (`~` becomes `~0`, `/` becomes `~1`).
@@ -102,7 +108,29 @@ pub fn parse(pointer: &str) -> Result<Vec<String>, PointerError> {
 /// assert_eq!(jsonpointer::escape("a/b~c"), "a~1b~0c");
 /// ```
 pub fn escape(token: &str) -> String {
-    token.replace('~', "~0").replace('/', "~1")
+    let mut out = String::with_capacity(token.len());
+    push_escaped(&mut out, token);
+    out
+}
+
+fn push_escaped(out: &mut String, token: &str) {
+    let bytes = token.as_bytes();
+    let mut start = 0;
+    for (index, &byte) in bytes.iter().enumerate() {
+        let replacement = match byte {
+            b'~' => "~0",
+            b'/' => "~1",
+            _ => continue,
+        };
+        if start < index {
+            out.push_str(&token[start..index]);
+        }
+        out.push_str(replacement);
+        start = index + 1;
+    }
+    if start < bytes.len() {
+        out.push_str(&token[start..]);
+    }
 }
 
 /// Unescape one reference token back to its literal text.
@@ -112,20 +140,38 @@ pub fn escape(token: &str) -> String {
 /// assert!(jsonpointer::unescape("a~2b").is_err());
 /// ```
 pub fn unescape(token: &str) -> Result<String, PointerError> {
+    Ok(unescape_cow(token)?.into_owned())
+}
+
+fn validate_escapes(token: &str) -> Result<(), PointerError> {
+    let mut chars = token.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '~' && !matches!(chars.next(), Some('0' | '1')) {
+            return Err(PointerError::InvalidEscape(token.to_string()));
+        }
+    }
+    Ok(())
+}
+
+fn unescape_cow(token: &str) -> Result<Cow<'_, str>, PointerError> {
+    validate_escapes(token)?;
+    if !token.contains('~') {
+        return Ok(Cow::Borrowed(token));
+    }
     let mut out = String::with_capacity(token.len());
     let mut chars = token.chars();
     while let Some(ch) = chars.next() {
         if ch == '~' {
-            match chars.next() {
-                Some('0') => out.push('~'),
-                Some('1') => out.push('/'),
-                _ => return Err(PointerError::InvalidEscape(token.to_string())),
+            if chars.next() == Some('0') {
+                out.push('~');
+            } else {
+                out.push('/');
             }
         } else {
             out.push(ch);
         }
     }
-    Ok(out)
+    Ok(Cow::Owned(out))
 }
 
 /// Build a pointer from unescaped reference tokens.
@@ -137,10 +183,11 @@ pub fn unescape(token: &str) -> Result<String, PointerError> {
 /// assert_eq!(jsonpointer::build::<&str>(&[]), "");
 /// ```
 pub fn build<S: AsRef<str>>(tokens: &[S]) -> String {
-    let mut out = String::new();
+    let capacity = tokens.iter().map(|token| 1 + token.as_ref().len()).sum();
+    let mut out = String::with_capacity(capacity);
     for token in tokens {
         out.push('/');
-        out.push_str(&escape(token.as_ref()));
+        push_escaped(&mut out, token.as_ref());
     }
     out
 }
@@ -157,15 +204,24 @@ pub fn build<S: AsRef<str>>(tokens: &[S]) -> String {
 /// assert!(jsonpointer::resolve(&doc, "/a/2").is_err());
 /// ```
 pub fn resolve<'a>(document: &'a Value, pointer: &str) -> Result<&'a Value, PointerError> {
-    let tokens = parse(pointer)?;
     let mut node = document;
-    for token in &tokens {
+    if pointer.is_empty() {
+        return Ok(node);
+    }
+    if !pointer.starts_with('/') {
+        return Err(PointerError::InvalidPointer(pointer.to_string()));
+    }
+    for raw in pointer[1..].split('/') {
+        validate_escapes(raw)?;
+    }
+    for raw in pointer[1..].split('/') {
+        let token = unescape_cow(raw)?;
         node = match node {
             Value::Object(map) => map
-                .get(token)
+                .get(token.as_ref())
                 .ok_or_else(|| PointerError::NotFound(pointer.to_string()))?,
             Value::Array(items) => {
-                let index = parse_index(token, pointer)?;
+                let index = parse_index(token.as_ref(), pointer)?;
                 if index >= items.len() {
                     return Err(PointerError::IndexOutOfBounds(pointer.to_string()));
                 }

@@ -848,7 +848,7 @@ fn rel_tokens(rel: Option<&str>) -> Vec<String> {
     rel.map(|value| {
         value
             .split_ascii_whitespace()
-            .map(|token| token.to_ascii_lowercase())
+            .map(str::to_ascii_lowercase)
             .collect()
     })
     .unwrap_or_default()
@@ -962,7 +962,7 @@ fn parse_rfc2822_zone(token: &str) -> Option<i32> {
             b'-' => -1,
             _ => return None,
         };
-        if !bytes[1..].iter().all(|byte| byte.is_ascii_digit()) {
+        if !bytes[1..].iter().all(u8::is_ascii_digit) {
             return None;
         }
         let hours: i32 = token[1..3].parse().ok()?;

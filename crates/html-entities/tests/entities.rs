@@ -66,6 +66,8 @@ fn entities_are_not_decoded_twice() {
 fn lookup_is_case_sensitive_and_exact() {
     assert_eq!(lookup("amp"), Some('&'));
     assert_eq!(lookup("eacute"), Some('é'));
+    assert_eq!(lookup("euro"), Some('€'));
+    assert_eq!(decode("&euro;"), "€");
     assert_eq!(lookup("Eacute"), Some('É'));
     assert_eq!(lookup("eacute;"), None);
     assert_eq!(lookup("Aacute"), Some('Á'));

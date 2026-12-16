@@ -91,7 +91,7 @@ impl AppState {
     fn posts(&self) -> Vec<Value> {
         self.posts
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -307,7 +307,7 @@ async fn update_post(
         let mut posts = state
             .posts
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(post) = posts
             .iter_mut()
             .find(|post| post["id"].as_u64() == Some(id))
@@ -359,7 +359,7 @@ async fn like_post(
         let mut posts = state
             .posts
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(post) = posts
             .iter_mut()
             .find(|post| post["id"].as_u64() == Some(id))

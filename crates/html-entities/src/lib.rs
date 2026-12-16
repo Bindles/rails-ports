@@ -72,8 +72,8 @@ const NAMED: &[(&str, char)] = &[
     ("divide", '÷'),
     ("eacute", 'é'),
     ("egrave", 'è'),
-    ("euro", '€'),
     ("euml", 'ë'),
+    ("euro", '€'),
     ("frac12", '½'),
     ("frac14", '¼'),
     ("frac34", '¾'),
@@ -150,9 +150,9 @@ const NAMED: &[(&str, char)] = &[
 /// ```
 pub fn lookup(name: &str) -> Option<char> {
     NAMED
-        .iter()
-        .find(|(key, _)| *key == name)
-        .map(|(_, ch)| *ch)
+        .binary_search_by(|(key, _)| key.cmp(&name))
+        .ok()
+        .map(|index| NAMED[index].1)
 }
 
 /// Decode HTML named and numeric entities in `input`.
@@ -167,23 +167,19 @@ pub fn lookup(name: &str) -> Option<char> {
 /// ```
 pub fn decode(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
-    let mut index = 0;
-    while index < input.len() {
-        let rest = &input[index..];
-        if let Some(after_amp) = rest.strip_prefix('&') {
-            if let Some((decoded, consumed)) = parse_entity(after_amp) {
-                out.push(decoded);
-                index += 1 + consumed;
-                continue;
-            }
-        }
-        if let Some(ch) = rest.chars().next() {
-            out.push(ch);
-            index += ch.len_utf8();
+    let mut cursor = 0;
+    while let Some(relative) = input[cursor..].find('&') {
+        let amp = cursor + relative;
+        out.push_str(&input[cursor..amp]);
+        if let Some((decoded, consumed)) = parse_entity(&input[amp + 1..]) {
+            out.push(decoded);
+            cursor = amp + 1 + consumed;
         } else {
-            break;
+            out.push('&');
+            cursor = amp + 1;
         }
     }
+    out.push_str(&input[cursor..]);
     out
 }
 
@@ -209,15 +205,25 @@ pub fn decode_attribute(input: &str) -> String {
 /// ```
 pub fn encode(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
-    for ch in input.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            other => out.push(other),
+    let bytes = input.as_bytes();
+    let mut start = 0;
+    for (index, &byte) in bytes.iter().enumerate() {
+        let replacement = match byte {
+            b'&' => "&amp;",
+            b'<' => "&lt;",
+            b'>' => "&gt;",
+            b'"' => "&quot;",
+            b'\'' => "&#39;",
+            _ => continue,
+        };
+        if start < index {
+            out.push_str(&input[start..index]);
         }
+        out.push_str(replacement);
+        start = index + 1;
+    }
+    if start < bytes.len() {
+        out.push_str(&input[start..]);
     }
     out
 }
@@ -232,21 +238,43 @@ pub fn encode(input: &str) -> String {
 /// assert_eq!(html_entities::encode_non_ascii("café 😀"), "caf&#xE9; &#x1F600;");
 /// ```
 pub fn encode_non_ascii(input: &str) -> String {
+    use std::fmt::Write as _;
+
     let mut out = String::with_capacity(input.len());
-    for ch in input.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c if c.is_ascii() => out.push(c),
-            c => {
-                out.push_str("&#x");
-                out.push_str(&format!("{:X}", c as u32));
-                out.push(';');
+    let bytes = input.as_bytes();
+    let mut start = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        let replacement = match byte {
+            b'&' => Some("&amp;"),
+            b'<' => Some("&lt;"),
+            b'>' => Some("&gt;"),
+            b'"' => Some("&quot;"),
+            b'\'' => Some("&#39;"),
+            _ => None,
+        };
+        if let Some(replacement) = replacement {
+            if start < index {
+                out.push_str(&input[start..index]);
             }
+            out.push_str(replacement);
+            index += 1;
+            start = index;
+        } else if !byte.is_ascii() {
+            if start < index {
+                out.push_str(&input[start..index]);
+            }
+            let character = input[index..].chars().next().expect("valid UTF-8 boundary");
+            let _ = write!(out, "&#x{:X};", character as u32);
+            index += character.len_utf8();
+            start = index;
+        } else {
+            index += 1;
         }
+    }
+    if start < bytes.len() {
+        out.push_str(&input[start..]);
     }
     out
 }
@@ -335,4 +363,29 @@ fn code_point_to_char(code: u32) -> char {
         code
     };
     char::from_u32(mapped).unwrap_or('\u{FFFD}')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_table_is_sorted_and_every_entry_resolves() {
+        for pair in NAMED.windows(2) {
+            assert!(
+                pair[0].0 < pair[1].0,
+                "NAMED is not sorted: `{}` must come before `{}`",
+                pair[0].0,
+                pair[1].0
+            );
+        }
+        for &(name, character) in NAMED {
+            assert_eq!(lookup(name), Some(character), "lookup failed for {name}");
+            assert_eq!(
+                decode(&format!("&{name};")),
+                character.to_string(),
+                "decode failed for {name}"
+            );
+        }
+    }
 }

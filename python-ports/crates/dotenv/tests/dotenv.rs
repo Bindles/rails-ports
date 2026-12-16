@@ -317,7 +317,7 @@ fn load_dotenv_reports_missing_file_as_io_error() {
     assert_eq!(
         std::error::Error::source(&err)
             .and_then(|source| source.downcast_ref::<std::io::Error>())
-            .map(|io| io.kind()),
+            .map(std::io::Error::kind),
         Some(std::io::ErrorKind::NotFound)
     );
 }

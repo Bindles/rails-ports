@@ -26,6 +26,7 @@
 //! - `go_to` jumps freely to any known step. The gem's SQL/ActiveRecord state
 //!   persistence and per-step validations are not included.
 
+use std::collections::HashMap;
 use std::fmt;
 
 /// Errors returned by [`Wizard`] operations.
@@ -70,7 +71,9 @@ impl std::error::Error for WizardError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wizard {
     steps: Vec<String>,
+    index_by_name: HashMap<String, usize>,
     index: usize,
+    visited_flags: Vec<bool>,
     visited: Vec<usize>,
     finished: bool,
 }
@@ -93,19 +96,27 @@ impl Wizard {
             return Err(WizardError::EmptySteps);
         }
         let mut names: Vec<String> = Vec::with_capacity(steps.len());
+        let mut index_by_name = HashMap::with_capacity(steps.len());
         for raw in steps {
             let name = raw.as_ref().trim();
             if name.is_empty() {
                 return Err(WizardError::EmptyStep);
             }
-            if names.iter().any(|existing| existing == name) {
+            if index_by_name.contains_key(name) {
                 return Err(WizardError::DuplicateStep(name.to_string()));
             }
-            names.push(name.to_string());
+            let index = names.len();
+            let owned = name.to_string();
+            index_by_name.insert(owned.clone(), index);
+            names.push(owned);
         }
+        let mut visited_flags = vec![false; names.len()];
+        visited_flags[0] = true;
         Ok(Self {
             steps: names,
+            index_by_name,
             index: 0,
+            visited_flags,
             visited: vec![0],
             finished: false,
         })
@@ -143,8 +154,7 @@ impl Wizard {
 
     /// Return the index of `step`, if it exists.
     pub fn step_index(&self, step: &str) -> Option<usize> {
-        let name = step.trim();
-        self.steps.iter().position(|existing| existing == name)
+        self.index_by_name.get(step.trim()).copied()
     }
 
     /// True on the first step.
@@ -240,12 +250,15 @@ impl Wizard {
     pub fn restart(&mut self) {
         self.index = 0;
         self.finished = false;
+        self.visited_flags.fill(false);
+        self.visited_flags[0] = true;
         self.visited.clear();
         self.visited.push(0);
     }
 
     fn mark_visited(&mut self) {
-        if !self.visited.contains(&self.index) {
+        if !self.visited_flags[self.index] {
+            self.visited_flags[self.index] = true;
             self.visited.push(self.index);
         }
     }

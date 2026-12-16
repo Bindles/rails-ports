@@ -405,7 +405,7 @@ fn parse_trigger(raw: &str, params: &[(String, String)]) -> Result<Trigger, Ical
     if raw.is_empty() {
         return Err(IcalError::InvalidDateTime(raw.to_string()));
     }
-    let value_type = param(params, "VALUE").map(|value| value.to_ascii_uppercase());
+    let value_type = param(params, "VALUE").map(str::to_ascii_uppercase);
     let first = raw.chars().next().unwrap_or(' ');
     if matches!(value_type.as_deref(), Some("DATE-TIME") | Some("DATE")) || first.is_ascii_digit() {
         Ok(Trigger::Absolute(parse_datetime(raw, params)?))
@@ -436,8 +436,8 @@ fn parse_datetime(raw: &str, params: &[(String, String)]) -> Result<DateTimeSpec
     if value.is_empty() {
         return Err(invalid());
     }
-    let value_type = param(params, "VALUE").map(|v| v.to_ascii_uppercase());
-    let tzid = param(params, "TZID").map(|v| v.to_string());
+    let value_type = param(params, "VALUE").map(str::to_ascii_uppercase);
+    let tzid = param(params, "TZID").map(std::string::ToString::to_string);
 
     let all_digits = value.chars().all(|ch| ch.is_ascii_digit());
     if value_type.as_deref() == Some("DATE") || (value.len() == 8 && all_digits) {

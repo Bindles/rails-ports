@@ -5,7 +5,10 @@ fn rss_item_pub_date(date: &str) -> Option<String> {
         r#"<rss version="2.0"><channel><item><title>t</title><pubDate>{date}</pubDate></item></channel></rss>"#
     );
     let feed = parse(&xml).unwrap();
-    feed.entries[0].published.as_ref().map(|d| d.to_rfc3339())
+    feed.entries[0]
+        .published
+        .as_ref()
+        .map(chrono::DateTime::to_rfc3339)
 }
 
 fn atom_updated(date: &str) -> Option<String> {
@@ -13,7 +16,10 @@ fn atom_updated(date: &str) -> Option<String> {
         r#"<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>t</title><updated>{date}</updated></entry></feed>"#
     );
     let feed = parse(&xml).unwrap();
-    feed.entries[0].updated.as_ref().map(|d| d.to_rfc3339())
+    feed.entries[0]
+        .updated
+        .as_ref()
+        .map(chrono::DateTime::to_rfc3339)
 }
 
 #[test]

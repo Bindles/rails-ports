@@ -26,7 +26,8 @@
 //!   or error detection layer. Use a checksum format separately if you need
 //!   one.
 //! - Big inputs are handled with big-integer style base conversion; the cost
-//!   is quadratic in the input length.
+//!   is quadratic in the input length. The Bitcoin alphabet uses a compile-time
+//!   lookup table, and custom alphabets are validated once per call.
 
 use std::fmt;
 
@@ -63,6 +64,22 @@ impl fmt::Display for Base58Error {
 
 impl std::error::Error for Base58Error {}
 
+const INVALID: u8 = u8::MAX;
+
+const fn bitcoin_lookup() -> [u8; 128] {
+    let mut table = [INVALID; 128];
+    let bytes = BITCOIN_ALPHABET.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        table[bytes[index] as usize] = index as u8;
+        index += 1;
+    }
+    table
+}
+
+const BITCOIN_LOOKUP: [u8; 128] = bitcoin_lookup();
+const BITCOIN_CHARS: &[u8] = BITCOIN_ALPHABET.as_bytes();
+
 /// Encode bytes with the Bitcoin base58 alphabet.
 ///
 /// ```
@@ -70,8 +87,7 @@ impl std::error::Error for Base58Error {}
 /// assert_eq!(base58::encode(&[0]), "1");
 /// ```
 pub fn encode(input: &[u8]) -> String {
-    let alphabet: Vec<char> = BITCOIN_ALPHABET.chars().collect();
-    encode_valid(input, &alphabet)
+    encode_valid(input, BITCOIN_CHARS)
 }
 
 /// Decode a Bitcoin base58 string.
@@ -81,7 +97,7 @@ pub fn encode(input: &[u8]) -> String {
 /// assert!(base58::decode("0OIl").is_err());
 /// ```
 pub fn decode(input: &str) -> Result<Vec<u8>, Base58Error> {
-    decode_with_alphabet(input, BITCOIN_ALPHABET)
+    decode_valid(input, BITCOIN_CHARS, &BITCOIN_LOOKUP)
 }
 
 /// Encode bytes with a custom alphabet.
@@ -96,8 +112,7 @@ pub fn decode(input: &str) -> Result<Vec<u8>, Base58Error> {
 /// assert_eq!(base58::decode_with_alphabet(&encoded, ripple).unwrap(), b"hello");
 /// ```
 pub fn encode_with_alphabet(input: &[u8], alphabet: &str) -> Result<String, Base58Error> {
-    let chars = validate_alphabet(alphabet)?;
-    Ok(encode_valid(input, &chars))
+    Ok(encode_valid(input, validate_alphabet(alphabet)?))
 }
 
 /// Decode a base58 string with a custom alphabet.
@@ -113,16 +128,19 @@ pub fn encode_with_alphabet(input: &[u8], alphabet: &str) -> Result<String, Base
 /// ```
 pub fn decode_with_alphabet(input: &str, alphabet: &str) -> Result<Vec<u8>, Base58Error> {
     let chars = validate_alphabet(alphabet)?;
-    decode_valid(input, &chars)
+    let lookup = build_lookup(chars);
+    decode_valid(input, chars, &lookup)
 }
 
 /// Return `true` when `input` decodes with the Bitcoin alphabet.
 pub fn is_valid(input: &str) -> bool {
-    decode(input).is_ok()
+    input
+        .chars()
+        .all(|character| character.is_ascii() && BITCOIN_LOOKUP[character as usize] != INVALID)
 }
 
-fn validate_alphabet(alphabet: &str) -> Result<Vec<char>, Base58Error> {
-    let chars: Vec<char> = alphabet.chars().collect();
+fn validate_alphabet(alphabet: &str) -> Result<&[u8], Base58Error> {
+    let chars = alphabet.as_bytes();
     if chars.len() < 58 {
         return Err(Base58Error::InvalidAlphabet(
             "alphabet must contain at least 58 characters".to_string(),
@@ -133,31 +151,41 @@ fn validate_alphabet(alphabet: &str) -> Result<Vec<char>, Base58Error> {
             "alphabet characters must be printable ASCII".to_string(),
         ));
     }
-    for (index, ch) in chars.iter().enumerate() {
-        if chars[..index].contains(ch) {
+    for (index, &byte) in chars.iter().enumerate() {
+        if chars[..index].contains(&byte) {
             return Err(Base58Error::InvalidAlphabet(format!(
-                "duplicate character `{ch}`"
+                "duplicate character `{}`",
+                byte as char
             )));
         }
     }
     Ok(chars)
 }
 
-fn encode_valid(input: &[u8], alphabet: &[char]) -> String {
+fn build_lookup(chars: &[u8]) -> [u8; 128] {
+    let mut lookup = [INVALID; 128];
+    for (index, &byte) in chars.iter().enumerate() {
+        lookup[byte as usize] = index as u8;
+    }
+    lookup
+}
+
+fn encode_valid(input: &[u8], alphabet: &[u8]) -> String {
     if input.is_empty() {
         return String::new();
     }
     let zeros = input.iter().take_while(|byte| **byte == 0).count();
-    let mut out = String::new();
-    for _ in 0..zeros {
-        out.push(alphabet[0]);
-    }
     if zeros == input.len() {
+        let mut out = String::with_capacity(zeros);
+        out.extend(std::iter::repeat_n(alphabet[0] as char, zeros));
         return out;
     }
 
-    let mut digits: Vec<u32> = vec![0];
-    for &byte in &input[zeros..] {
+    // Little-endian base-58 digits; the estimate matches log(256)/log(58).
+    let payload = &input[zeros..];
+    let mut digits: Vec<u32> = Vec::with_capacity(payload.len() * 138 / 100 + 1);
+    digits.push(0);
+    for &byte in payload {
         let mut carry = u32::from(byte);
         for digit in &mut digits {
             let value = (*digit << 8) + carry;
@@ -172,32 +200,48 @@ fn encode_valid(input: &[u8], alphabet: &[char]) -> String {
     while digits.len() > 1 && digits.last() == Some(&0) {
         digits.pop();
     }
+    let mut out = String::with_capacity(zeros + digits.len());
+    out.extend(std::iter::repeat_n(alphabet[0] as char, zeros));
     for &digit in digits.iter().rev() {
-        out.push(alphabet[digit as usize]);
+        out.push(alphabet[digit as usize] as char);
     }
     out
 }
 
-fn decode_valid(input: &str, alphabet: &[char]) -> Result<Vec<u8>, Base58Error> {
+fn decode_valid(input: &str, alphabet: &[u8], lookup: &[u8; 128]) -> Result<Vec<u8>, Base58Error> {
     if input.is_empty() {
         return Ok(Vec::new());
     }
-    let leading = input.chars().take_while(|ch| *ch == alphabet[0]).count();
-    let rest: Vec<(usize, char)> = input.chars().enumerate().skip(leading).collect();
-    if rest.is_empty() {
+    let zero_char = alphabet[0];
+    let mut leading = 0usize;
+    let mut start = 0usize;
+    for (offset, character) in input.char_indices() {
+        if character.is_ascii() && character as u8 == zero_char {
+            leading += 1;
+            start = offset + 1;
+        } else {
+            break;
+        }
+    }
+    if start == input.len() {
         return Ok(vec![0; leading]);
     }
 
-    let mut bytes: Vec<u8> = vec![0];
-    for (index, ch) in &rest {
-        let digit = alphabet
-            .iter()
-            .position(|candidate| candidate == ch)
-            .ok_or(Base58Error::InvalidCharacter {
-                character: *ch,
-                index: *index,
-            })?;
-        let mut carry = digit as u32;
+    let mut bytes: Vec<u8> = Vec::with_capacity((input.len() - start) * 733 / 1000 + 1);
+    bytes.push(0);
+    for (offset, character) in input[start..].chars().enumerate() {
+        let digit = if character.is_ascii() {
+            lookup[character as usize]
+        } else {
+            INVALID
+        };
+        if digit == INVALID {
+            return Err(Base58Error::InvalidCharacter {
+                character,
+                index: leading + offset,
+            });
+        }
+        let mut carry = u32::from(digit);
         for byte in &mut bytes {
             let value = u32::from(*byte) * 58 + carry;
             *byte = (value & 0xFF) as u8;
@@ -211,7 +255,8 @@ fn decode_valid(input: &str, alphabet: &[char]) -> Result<Vec<u8>, Base58Error> 
     while bytes.len() > 1 && bytes.last() == Some(&0) {
         bytes.pop();
     }
-    let mut out = vec![0u8; leading];
-    out.extend(bytes.iter().rev());
+    let mut out = Vec::with_capacity(leading + bytes.len());
+    out.resize(leading, 0);
+    out.extend(bytes.iter().rev().copied());
     Ok(out)
 }

@@ -588,7 +588,7 @@ fn unordered_item(line: &str) -> Option<&str> {
 
 fn ordered_item(line: &str) -> Option<&str> {
     let trimmed = strip_up_to_three_spaces(line);
-    let digits = trimmed.chars().take_while(|c| c.is_ascii_digit()).count();
+    let digits = trimmed.chars().take_while(char::is_ascii_digit).count();
     if digits == 0 || digits > 9 {
         return None;
     }
@@ -630,7 +630,7 @@ fn looks_like_autolink_at_start(line: &str) -> bool {
         return false;
     };
     let inner = &line[1..end];
-    if inner.is_empty() || inner.chars().any(|c| c.is_whitespace()) {
+    if inner.is_empty() || inner.chars().any(char::is_whitespace) {
         return false;
     }
     let rest = inner
@@ -1248,12 +1248,12 @@ fn render_inline_chars(s: &[char]) -> String {
             let run = count_run(s, i, ch);
             let delim_len = if run >= 2 { 2 } else { 1 };
             let prev = if i == 0 { None } else { Some(s[i - 1]) };
-            let can_open = ch == '*' || !prev.is_some_and(|p| p.is_alphanumeric());
+            let can_open = ch == '*' || !prev.is_some_and(char::is_alphanumeric);
             if can_open {
                 if let Some(close) = find_emph_closer(s, i + delim_len, ch, delim_len) {
                     let inner = &s[i + delim_len..close];
                     let after_close = s.get(close + delim_len).copied();
-                    let after_ok = ch == '*' || !after_close.is_some_and(|a| a.is_alphanumeric());
+                    let after_ok = ch == '*' || !after_close.is_some_and(char::is_alphanumeric);
                     if !inner.is_empty() && !inner[0].is_whitespace() && after_ok {
                         let tag = if delim_len == 2 { "strong" } else { "em" };
                         out.push('<');

@@ -1,7 +1,10 @@
 use friendly_id::{FriendlyIdError, SlugHistory, Slugger};
 
 fn taken(values: &[&str]) -> Vec<String> {
-    values.iter().map(|value| value.to_string()).collect()
+    values
+        .iter()
+        .map(std::string::ToString::to_string)
+        .collect()
 }
 
 // ---------------------------------------------------------------------------

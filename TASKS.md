@@ -18,6 +18,25 @@ This file is the workload. It has two layers:
 
 ## Delivery log
 
+- **Performance + redundancy polish (2026-12-16)** — hot paths and temporary
+  allocations were reduced without public API changes: `html-entities`
+  binary-searches its sorted named table and copies text/byte spans during
+  decode and encode; `truncate-html` borrows token slices, scans closing tags
+  case-insensitively without lowercasing the tail, and shares one internal
+  truncation path with both wrappers; `rolify` stores assignments in sorted
+  nested maps with sorted resource sets, borrows normalised read keys and no
+  longer clones resources for lookup or sorts query results; `wizard` uses a
+  hash map for step lookup and duplicate checks plus a flag vector for visits.
+  Python `base58`, `semver-lite`, `jsonpointer`, `jsonpatch` and `shortuuid`
+  gained lookup tables, borrowed pointer tokens, preallocated output and direct
+  byte parsing/formatting. Regression tests now cover the sorted named-entity
+  table and JSON Pointer escape validation before lookup. Redundant closures
+  were removed across both workspaces. The crate READMEs, root READMEs, task
+  boards and site build inputs were updated. In a local release microbenchmark, `truncate-html` fell from
+  about 73 µs to 17 µs per call, `rolify::has_role` from 83 ns to 62 ns and
+  `wizard::go_to` plus `visited` from 26 ns to 21 ns. Format, clippy and test
+  gates pass in both workspaces.
+
 - **Top 20 wave (2026-12-16)** — 20 more Rails gems ported in this workspace: `omniauth`, `doorkeeper`, `jbuilder`, `httparty`, `carrierwave`, `public-activity`, `enumerize`, `view-component`, `rack-cors`, `impressionist`, `useragent`, `noticed`, `lograge`, `meta-tags`, `strong-migrations`, `counter-cache`, `dry-types`, `mobility`, `dry-monads`, `vcr`. Each has `Cargo.toml`, `src/lib.rs` with a runnable doctest, `tests/basic.rs` and `README.md`. Workspace CI runs `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo test --workspace --all-features --locked`. Guides, how-and-why posts, source archives, the site map, `Bindles/rust-ports/TOP20.md` and the `Bindles/bindles` map README are updated. Not published to crates.io yet.
 
 - **Wave 7 (2026-12-16)** — 4 backlog crates ported in this workspace:

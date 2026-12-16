@@ -66,7 +66,7 @@ assert_eq!(store.subjects_with_role("admin"), vec!["alice"]);
 - **Global and scoped roles are separate assignments.** `grant_on` never grants a global role. `has_role_on` checks only the exact resource, `has_role` checks only the global role, and `has_role_anywhere` matches either. A global role does not make `resources_for` return every resource.
 - **Idempotent writes.** Granting an existing assignment returns `Ok(false)`; revoking a missing assignment returns `Ok(false)`. `revoke_all` returns how many assignments were removed.
 - **Queries are total.** Query methods return an empty list or `false` for unknown/empty subjects, unknown roles or invalid role text instead of an error. Write operations return `Result` with `RoleError`.
-- **Ordering.** All role, subject and resource lists are sorted and deduplicated. `RoleStore` uses ordered sets internally, so results are deterministic and equality is order-independent.
+- **Ordering and storage.** All role, subject and resource lists are sorted and deduplicated. Assignments live in sorted nested maps with sorted resource sets, so results are deterministic and equality is order-independent. Read-only lookups borrow normalised keys and do not clone resources; query results come out sorted without temporary sort or hash-set passes.
 
 ## Divergences and limits
 

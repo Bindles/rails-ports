@@ -39,6 +39,7 @@
 //! - Operation objects may contain extra members; they are ignored.
 
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 use std::fmt;
 
 /// One typed JSON Patch operation.
@@ -371,7 +372,7 @@ fn parse_operation(item: &Value, index: usize) -> Result<Operation, PatchError> 
 }
 
 fn operation_to_value(operation: &Operation) -> Value {
-    let mut object = Map::new();
+    let mut object = Map::with_capacity(3);
     match operation {
         Operation::Add { path, value } => {
             object.insert("op".into(), Value::String("add".into()));
@@ -462,7 +463,7 @@ fn apply_operation(
     }
 }
 
-fn parse_pointer(path: &str, index: usize) -> Result<Vec<String>, PatchError> {
+fn parse_pointer<'a>(path: &'a str, index: usize) -> Result<Vec<Cow<'a, str>>, PatchError> {
     if path.is_empty() {
         return Ok(Vec::new());
     }
@@ -473,13 +474,19 @@ fn parse_pointer(path: &str, index: usize) -> Result<Vec<String>, PatchError> {
             message: "pointer must be empty or start with `/`".to_string(),
         });
     }
-    path[1..]
-        .split('/')
-        .map(|raw| unescape_token(raw, path, index))
-        .collect()
+    let rest = &path[1..];
+    let capacity = 1 + rest.bytes().filter(|&byte| byte == b'/').count();
+    let mut tokens = Vec::with_capacity(capacity);
+    for raw in rest.split('/') {
+        tokens.push(unescape_token(raw, path, index)?);
+    }
+    Ok(tokens)
 }
 
-fn unescape_token(raw: &str, path: &str, index: usize) -> Result<String, PatchError> {
+fn unescape_token<'a>(raw: &'a str, path: &str, index: usize) -> Result<Cow<'a, str>, PatchError> {
+    if !raw.contains('~') {
+        return Ok(Cow::Borrowed(raw));
+    }
     let mut out = String::with_capacity(raw.len());
     let mut chars = raw.chars();
     while let Some(ch) = chars.next() {
@@ -499,7 +506,7 @@ fn unescape_token(raw: &str, path: &str, index: usize) -> Result<String, PatchEr
             out.push(ch);
         }
     }
-    Ok(out)
+    Ok(Cow::Owned(out))
 }
 
 fn parse_array_index(token: &str, index: usize, path: &str) -> Result<usize, PatchError> {
@@ -522,12 +529,13 @@ fn parse_array_index(token: &str, index: usize, path: &str) -> Result<usize, Pat
 
 fn resolve_tokens<'a>(
     document: &'a Value,
-    tokens: &[String],
+    tokens: &[Cow<'_, str>],
     index: usize,
     path: &str,
 ) -> Result<&'a Value, PatchError> {
     let mut node = document;
     for token in tokens {
+        let token = token.as_ref();
         node = match node {
             Value::Object(map) => map.get(token).ok_or_else(|| PatchError::NotFound {
                 index,
@@ -567,13 +575,14 @@ fn resolve_tokens<'a>(
 
 fn navigate_parent_mut<'a>(
     node: &'a mut Value,
-    tokens: &[String],
+    tokens: &[Cow<'_, str>],
     index: usize,
     path: &str,
 ) -> Result<&'a mut Value, PatchError> {
     let Some((first, rest)) = tokens.split_first() else {
         return Ok(node);
     };
+    let first = first.as_ref();
     let child = match node {
         Value::Object(map) => map.get_mut(first).ok_or_else(|| PatchError::NotFound {
             index,
@@ -615,7 +624,7 @@ fn navigate_parent_mut<'a>(
 
 fn add_at(
     document: &mut Value,
-    tokens: &[String],
+    tokens: &[Cow<'_, str>],
     value: Value,
     index: usize,
     path: &str,
@@ -625,9 +634,10 @@ fn add_at(
         return Ok(());
     };
     let parent = navigate_parent_mut(document, parents, index, path)?;
+    let last = last.as_ref();
     match parent {
         Value::Object(map) => {
-            map.insert(last.clone(), value);
+            map.insert(last.to_owned(), value);
         }
         Value::Array(items) => {
             if last == "-" {
@@ -657,7 +667,7 @@ fn add_at(
 
 fn remove_at(
     document: &mut Value,
-    tokens: &[String],
+    tokens: &[Cow<'_, str>],
     index: usize,
     path: &str,
 ) -> Result<Value, PatchError> {
@@ -665,6 +675,7 @@ fn remove_at(
         return Err(PatchError::CannotRemoveRoot { index });
     };
     let parent = navigate_parent_mut(document, parents, index, path)?;
+    let last = last.as_ref();
     match parent {
         Value::Object(map) => map.remove(last).ok_or_else(|| PatchError::NotFound {
             index,
@@ -697,7 +708,7 @@ fn remove_at(
 
 fn replace_at(
     document: &mut Value,
-    tokens: &[String],
+    tokens: &[Cow<'_, str>],
     value: Value,
     index: usize,
     path: &str,
@@ -707,10 +718,11 @@ fn replace_at(
         return Ok(());
     };
     let parent = navigate_parent_mut(document, parents, index, path)?;
+    let last = last.as_ref();
     match parent {
         Value::Object(map) => {
             if map.contains_key(last) {
-                map.insert(last.clone(), value);
+                map.insert(last.to_owned(), value);
                 Ok(())
             } else {
                 Err(PatchError::NotFound {

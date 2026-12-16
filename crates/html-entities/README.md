@@ -51,6 +51,7 @@ assert_eq!(lookup("hellip"), Some('…'));
 - **Malformed input is kept.** `&#;`, `&#x;`, `&#xZZ;` and unknown names pass through unchanged. A single `&` never panics or loops.
 - **No double decoding.** Decoding runs once left to right; `&amp;lt;` becomes `&lt;`, not `<`.
 - **Encoding is asymmetric by design.** `encode` escapes only the five markup characters and preserves Unicode. `encode_non_ascii` also turns every non-ASCII scalar into a hexadecimal numeric entity. There is no named-entity encoder.
+- **Lookup and encoding cost.** Named entity lookup binary-searches the sorted table. `decode` copies spans between `&` characters, and the encoders scan bytes and append slices, so plain text is not copied character by character.
 
 ## Divergences and limits
 

@@ -695,7 +695,7 @@ fn match_case(replacement: &str, matched: &str) -> String {
     if all_upper {
         return replacement.to_uppercase();
     }
-    if matched.chars().next().is_some_and(|c| c.is_uppercase()) {
+    if matched.chars().next().is_some_and(char::is_uppercase) {
         let mut chars = replacement.chars();
         match chars.next() {
             Some(first) => {

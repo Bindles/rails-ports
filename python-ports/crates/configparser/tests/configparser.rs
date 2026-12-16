@@ -2,7 +2,7 @@ use configparser::{ConfigParser, ConfigParserError};
 use std::collections::BTreeSet;
 
 fn strings(items: &[&str]) -> Vec<String> {
-    items.iter().map(|item| item.to_string()).collect()
+    items.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn parser(input: &str) -> ConfigParser {

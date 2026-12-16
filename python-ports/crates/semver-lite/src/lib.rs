@@ -152,13 +152,16 @@ impl Version {
             Some((left, right)) => (left, parse_prerelease(right)?),
             None => (without_build, Vec::new()),
         };
-        let parts: Vec<&str> = core.split('.').collect();
-        if parts.len() != 3 {
+        let mut parts = core.split('.');
+        let major_part = parts.next().ok_or(SemverError::CoreParts)?;
+        let minor_part = parts.next().ok_or(SemverError::CoreParts)?;
+        let patch_part = parts.next().ok_or(SemverError::CoreParts)?;
+        if parts.next().is_some() {
             return Err(SemverError::CoreParts);
         }
-        let major = parse_core_number(parts[0])?;
-        let minor = parse_core_number(parts[1])?;
-        let patch = parse_core_number(parts[2])?;
+        let major = parse_core_number(major_part)?;
+        let minor = parse_core_number(minor_part)?;
+        let patch = parse_core_number(patch_part)?;
         Ok(Self {
             major,
             minor,
@@ -250,45 +253,82 @@ impl fmt::Display for Version {
         }
         if !self.build.is_empty() {
             f.write_str("+")?;
-            f.write_str(&self.build.join("."))?;
+            for (index, identifier) in self.build.iter().enumerate() {
+                if index > 0 {
+                    f.write_str(".")?;
+                }
+                f.write_str(identifier)?;
+            }
         }
         Ok(())
     }
 }
 
 fn parse_core_number(part: &str) -> Result<u64, SemverError> {
-    if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+    if part.is_empty() {
         return Err(SemverError::InvalidNumber(part.to_string()));
+    }
+    let mut value = Some(0u64);
+    for byte in part.bytes() {
+        if !byte.is_ascii_digit() {
+            return Err(SemverError::InvalidNumber(part.to_string()));
+        }
+        let digit = u64::from(byte - b'0');
+        if let Some(current) = value {
+            value = current
+                .checked_mul(10)
+                .and_then(|current| current.checked_add(digit));
+        }
     }
     if part.len() > 1 && part.starts_with('0') {
         return Err(SemverError::LeadingZero(part.to_string()));
     }
-    part.parse::<u64>()
-        .map_err(|_| SemverError::NumericOverflow(part.to_string()))
+    value.ok_or_else(|| SemverError::NumericOverflow(part.to_string()))
+}
+
+fn validate_identifier(part: &str) -> bool {
+    !part.is_empty()
+        && part
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 fn parse_prerelease(raw: &str) -> Result<Vec<Identifier>, SemverError> {
     if raw.is_empty() {
         return Err(SemverError::EmptySuffix);
     }
-    let mut identifiers = Vec::new();
+    let capacity = 1 + raw.bytes().filter(|&byte| byte == b'.').count();
+    let mut identifiers = Vec::with_capacity(capacity);
     for part in raw.split('.') {
         if part.is_empty() {
             return Err(SemverError::EmptyIdentifier);
         }
-        if !part
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        {
-            return Err(SemverError::InvalidIdentifier(part.to_string()));
+        let mut all_digits = true;
+        let mut value = Some(0u64);
+        for byte in part.bytes() {
+            if !(byte.is_ascii_alphanumeric() || byte == b'-') {
+                return Err(SemverError::InvalidIdentifier(part.to_string()));
+            }
+            if byte.is_ascii_digit() {
+                if all_digits {
+                    let digit = u64::from(byte - b'0');
+                    if let Some(current) = value {
+                        value = current
+                            .checked_mul(10)
+                            .and_then(|current| current.checked_add(digit));
+                    }
+                }
+            } else {
+                all_digits = false;
+            }
         }
-        if part.bytes().all(|byte| byte.is_ascii_digit()) {
+        if all_digits {
             if part.len() > 1 && part.starts_with('0') {
                 return Err(SemverError::LeadingZero(part.to_string()));
             }
-            let value = part
-                .parse::<u64>()
-                .map_err(|_| SemverError::NumericOverflow(part.to_string()))?;
+            let Some(value) = value else {
+                return Err(SemverError::NumericOverflow(part.to_string()));
+            };
             identifiers.push(Identifier::Numeric(value));
         } else {
             identifiers.push(Identifier::Alpha(part.to_string()));
@@ -301,15 +341,13 @@ fn parse_build(raw: &str) -> Result<Vec<String>, SemverError> {
     if raw.is_empty() {
         return Err(SemverError::EmptySuffix);
     }
-    let mut identifiers = Vec::new();
+    let capacity = 1 + raw.bytes().filter(|&byte| byte == b'.').count();
+    let mut identifiers = Vec::with_capacity(capacity);
     for part in raw.split('.') {
         if part.is_empty() {
             return Err(SemverError::EmptyIdentifier);
         }
-        if !part
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        {
+        if !validate_identifier(part) {
             return Err(SemverError::InvalidIdentifier(part.to_string()));
         }
         identifiers.push(part.to_string());

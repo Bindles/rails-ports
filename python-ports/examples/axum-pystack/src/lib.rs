@@ -458,6 +458,7 @@ async fn stats(Path(raw): Path<String>) -> Result<Json<Value>, ApiError> {
     })))
 }
 
+#[allow(clippy::redundant_closure_for_method_calls)] // chrono is not a direct dependency
 async fn feed_summary() -> Result<Json<Value>, ApiError> {
     let feed = parse(FEED_XML)
         .map_err(|error| ApiError::internal(format!("could not parse fixture feed: {error}")))?;
@@ -493,6 +494,7 @@ async fn feed_summary() -> Result<Json<Value>, ApiError> {
     })))
 }
 
+#[allow(clippy::redundant_closure_for_method_calls)] // chrono is not a direct dependency
 async fn feed_table() -> Result<Response, ApiError> {
     let feed = parse(FEED_XML)
         .map_err(|error| ApiError::internal(format!("could not parse fixture feed: {error}")))?;

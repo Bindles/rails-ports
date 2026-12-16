@@ -201,6 +201,24 @@ fn remove_errors() {
 }
 
 #[test]
+fn resolve_validates_all_escapes_before_lookup() {
+    let doc = json!({"a": {"b": 1}});
+    assert_eq!(
+        resolve(&doc, "/missing/a~2b"),
+        Err(PointerError::InvalidEscape("a~2b".into()))
+    );
+    assert_eq!(
+        resolve(&doc, "/a~2b/missing~3c"),
+        Err(PointerError::InvalidEscape("a~2b".into()))
+    );
+    assert_eq!(
+        resolve(&doc, "bad/a~2b"),
+        Err(PointerError::InvalidPointer("bad/a~2b".into()))
+    );
+    assert!(!exists(&doc, "/missing/a~2b"));
+}
+
+#[test]
 fn error_display_is_human_readable() {
     assert!(PointerError::CannotRemoveRoot.to_string().contains("root"));
     assert!(PointerError::NotFound("/x".into())

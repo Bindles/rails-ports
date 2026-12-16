@@ -40,7 +40,7 @@ pub fn chunked<T: Clone>(items: &[T], size: usize) -> Vec<Vec<T>> {
     if size == 0 {
         return Vec::new();
     }
-    items.chunks(size).map(|chunk| chunk.to_vec()).collect()
+    items.chunks(size).map(<[T]>::to_vec).collect()
 }
 
 /// Returns all overlapping windows of length `n`.
@@ -56,7 +56,7 @@ pub fn windowed<T: Clone>(items: &[T], n: usize) -> Vec<Vec<T>> {
     if n == 0 || items.len() < n {
         return Vec::new();
     }
-    items.windows(n).map(|window| window.to_vec()).collect()
+    items.windows(n).map(<[T]>::to_vec).collect()
 }
 
 /// Returns consecutive pairs `(items[i], items[i + 1])`.

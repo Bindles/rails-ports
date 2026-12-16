@@ -31,7 +31,7 @@ fn first_try_success_never_sleeps() {
             calls_ref.borrow_mut().push(attempt);
             Ok("done")
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
 
@@ -68,7 +68,7 @@ fn retries_until_success_with_fixed_wait() {
                 Ok(attempt * 10)
             }
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
 
@@ -189,7 +189,7 @@ fn stop_after_attempts_limits_calls_and_sleeps() {
             calls += 1;
             Err("no")
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(
@@ -214,7 +214,7 @@ fn stop_after_attempts_limits_calls_and_sleeps() {
             calls += 1;
             Err("no")
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(
@@ -242,7 +242,7 @@ fn stop_after_zero_attempts_allows_one_attempt() {
             calls += 1;
             Err("no")
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(calls, 1);
@@ -266,7 +266,7 @@ fn stop_after_delay_uses_total_planned_wait() {
             calls += 1;
             Err("busy")
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(calls, 4);
@@ -292,7 +292,7 @@ fn stop_after_delay_boundaries() {
     let outcome: RetryOutcome<(), &str> = retry_with_sleep(
         &config,
         |_| Err("x"),
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(outcome.attempts(), 2);
@@ -307,7 +307,7 @@ fn stop_after_delay_boundaries() {
     let outcome: RetryOutcome<(), &str> = retry_with_sleep(
         &config,
         |_| Err("x"),
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(outcome.attempts(), 1);
@@ -323,7 +323,7 @@ fn stop_after_delay_boundaries() {
     let outcome: RetryOutcome<u32, &str> = retry_with_sleep(
         &config,
         |attempt| if attempt == 3 { Ok(7) } else { Err("x") },
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(
@@ -357,7 +357,7 @@ fn exponential_waits_follow_previous_cap_and_multiplier() {
     let outcome: RetryOutcome<(), &str> = retry_with_sleep(
         &config,
         |_| Err("again"),
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     assert_eq!(outcome.attempts(), 6);
@@ -381,7 +381,7 @@ fn exponential_with_stop_after_delay() {
     let outcome: RetryOutcome<(), &str> = retry_with_sleep(
         &config,
         |_| Err("again"),
-        |result| result.is_err(),
+        std::result::Result::is_err,
         |wait| sleeps_ref.borrow_mut().push(wait),
     );
     // planned 0 -> sleep 100 (total 100); previous wait 100 -> sleep 200
@@ -462,12 +462,10 @@ fn never_sleeps_on_final_failure() {
         .wait(Wait::Fixed(ms(40)));
     let sleeps = Rc::new(RefCell::new(Vec::new()));
     let sleeps_ref = Rc::clone(&sleeps);
-    let outcome: RetryOutcome<(), u32> = retry_with_sleep(
-        &config,
-        Err,
-        |result| result.is_err(),
-        |wait| sleeps_ref.borrow_mut().push(wait),
-    );
+    let outcome: RetryOutcome<(), u32> =
+        retry_with_sleep(&config, Err, std::result::Result::is_err, |wait| {
+            sleeps_ref.borrow_mut().push(wait)
+        });
     assert_eq!(
         outcome,
         RetryOutcome::Failure(AttemptError {
@@ -538,7 +536,7 @@ fn retry_uses_real_sleep_and_shared_counter() {
                 Err("retry me")
             }
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
     );
     assert_eq!(
         outcome,
@@ -563,7 +561,7 @@ fn retry_real_sleep_stops_after_attempts() {
             attempts_ref.fetch_add(1, Ordering::SeqCst);
             Err("still failing")
         },
-        |result| result.is_err(),
+        std::result::Result::is_err,
     );
     assert_eq!(
         outcome,

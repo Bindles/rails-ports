@@ -308,10 +308,10 @@ fn split_multipart(body: &[u8], boundary: &str) -> Result<Vec<Vec<u8>>, MailErro
         let mut is_close = false;
         if let Some(rest) = line.strip_prefix(delimiter) {
             if let Some(after_close) = rest.strip_prefix(b"--") {
-                if after_close.iter().all(|byte| byte.is_ascii_whitespace()) {
+                if after_close.iter().all(u8::is_ascii_whitespace) {
                     is_close = true;
                 }
-            } else if rest.iter().all(|byte| byte.is_ascii_whitespace()) {
+            } else if rest.iter().all(u8::is_ascii_whitespace) {
                 is_open = true;
             }
         }

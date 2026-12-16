@@ -57,6 +57,7 @@ assert!(wizard.is_finished());
 - **A wizard always has at least one step.** `next_step()` and `previous_step()` return `None` at the ends. A single-step wizard is immediately on both the first and last step and can call `finish()`.
 - **Jumping** through `go_to` goes directly to the named step in either direction. Revisiting a step does not add a second entry to `visited`.
 - **Finish state** is one-way until `restart()`: after `finish()`, `next`, `previous`, `go_to` and `finish` return `AlreadyFinished`. `is_last()` still reports the current step.
+- **Lookup and visit tracking.** Construction checks duplicate names with a hash map, `step_index` and `go_to` use the same map, and visited steps use a flag vector with a separate first-visit order list.
 - **Errors are values.** `WizardError` implements `Display` and `std::error::Error` and never panics on bad step names or out-of-order calls.
 
 ## Divergences and limits

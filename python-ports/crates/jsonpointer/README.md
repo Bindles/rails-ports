@@ -69,6 +69,7 @@ assert_eq!(parse("/a~1b/m~0n").unwrap(), vec!["a/b".to_string(), "m~n".to_string
 - **Set semantics.** `set` clones the input document. The empty pointer replaces the whole document. Object members are inserted or replaced. Array elements are replaced only at an existing index; `-` appends. Missing intermediate objects, arrays, keys or indices return an error; `set` never creates intermediate containers.
 - **Remove semantics.** `remove` clones the document, checks the path, removes an object member or an array element (shifting later elements left) and returns both the new document and the removed value. A missing member, bad index, out-of-bounds index, scalar traversal or root removal returns an error. The original document is unchanged in every case.
 - **Traversal errors.** Walking a token through a string, number, boolean or null returns `NotContainer`. A bad escape returns `InvalidEscape` before any lookup. Error display text includes the pointer or token for logs.
+- **Lookup and escaping cost.** `resolve` and `exists` walk pointer tokens without building a token list, and tokens without `~` borrow from the pointer. `escape` and `build` escape in one pass with reserved capacity. `set` and `remove` still parse tokens because they edit the document.
 
 ## Divergences and limits
 

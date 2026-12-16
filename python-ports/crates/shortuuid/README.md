@@ -79,6 +79,15 @@ fn main() {
   as that one character; decoding any run of that character gives the all-zero
   UUID.
 
+## Performance notes
+
+- Alphabet validation builds a character-to-index map in one pass and rejects
+  duplicates without nested scans. `decode` uses that map instead of a linear
+  character search.
+- `encode` reads hex digits directly from the input bytes without first
+  stripping hyphens into a temporary string. UUID formatting writes hex bytes
+  directly into a string reserved for 36 bytes.
+
 ## Divergences from the Python package
 
 - Python's `shortuuid` class accepts alphabets longer than 57 characters and

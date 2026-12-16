@@ -385,7 +385,7 @@ pub(crate) fn parse_decimal(input: &str, locale: Locale, strict: bool) -> Result
             int_raw.to_string()
         }
     } else {
-        let digits: String = int_raw.chars().filter(|c| c.is_ascii_digit()).collect();
+        let digits: String = int_raw.chars().filter(char::is_ascii_digit).collect();
         if digits.is_empty() {
             return Err(invalid_number(input));
         }

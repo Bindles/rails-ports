@@ -66,6 +66,7 @@ assert!(!a.exact_eq(&b));
 - **Build metadata is ignored by precedence.** `1.0.0+a` and `1.0.0+b` compare equal with `==` and `Ord`, while `to_string()` and `build` keep the original identifiers. Use `exact_eq` when build metadata must match.
 - **Round-trip display.** `Version::parse(text)?.to_string()` reproduces the canonical version text, including numeric, alpha and hyphenated identifiers.
 - **Bumps clear suffixes.** `bump_patch` keeps major/minor and clears prerelease/build; `bump_minor` resets patch; `bump_major` resets minor and patch. Saturation at `u64::MAX` avoids overflow panics.
+- **Parsing and formatting cost.** Core parts are split without a temporary vector, identifier lists reserve capacity, and number parsing uses checked decimal accumulation. Display writes build identifiers directly into the formatter without joining a temporary string.
 
 ## Divergences and limits
 

@@ -199,7 +199,7 @@ fn parse_ordinal(token: &str) -> Option<u32> {
 /// with leading whitespace of the remainder removed.
 fn split_leading_number(rest: &str) -> Option<(u32, &str)> {
     let text = rest.trim();
-    let digit_len = text.bytes().take_while(|b| b.is_ascii_digit()).count();
+    let digit_len = text.bytes().take_while(u8::is_ascii_digit).count();
     if digit_len == 0 {
         return None;
     }

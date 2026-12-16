@@ -47,7 +47,7 @@ fn result_chains_maps_errors_and_short_circuits() {
         err.and_then(|value| DryResult::ok(value + 1)),
         DryResult::err("bad")
     );
-    assert_eq!(err.map_err(|message| message.len()), DryResult::err(3));
+    assert_eq!(err.map_err(str::len), DryResult::err(3));
     assert_eq!(
         err.or_else(|_| DryResult::<i32, String>::ok(7)),
         DryResult::ok(7)

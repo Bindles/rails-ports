@@ -32,8 +32,12 @@
 //!   resource. Use `has_role_anywhere` when either kind should match.
 //! - Subjects and resources are strings. Callers choose how to identify a
 //!   user, record or tenant.
+//! - Assignments are stored in sorted maps and sets. Queries return sorted,
+//!   deduplicated results and read-only lookups borrow normalized keys where
+//!   possible instead of cloning resources.
 
-use std::collections::{BTreeSet, HashSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// A resource a role can be scoped to, identified by class and id.
@@ -107,17 +111,28 @@ impl fmt::Display for RoleError {
 
 impl std::error::Error for RoleError {}
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct Assignment {
-    subject: String,
-    role: String,
-    resource: Option<Resource>,
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct RoleScope {
+    global: bool,
+    resources: BTreeSet<Resource>,
+}
+
+impl RoleScope {
+    fn is_empty(&self) -> bool {
+        !self.global && self.resources.is_empty()
+    }
+
+    fn len(&self) -> usize {
+        usize::from(self.global) + self.resources.len()
+    }
 }
 
 /// In-memory store of global and resource-scoped role assignments.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RoleStore {
-    assignments: BTreeSet<Assignment>,
+    // subject -> role -> global flag and sorted resource set
+    assignments: BTreeMap<String, BTreeMap<String, RoleScope>>,
+    count: usize,
 }
 
 impl RoleStore {
@@ -129,13 +144,16 @@ impl RoleStore {
     /// Give `subject` a global role. Returns `true` if it was added, or `false`
     /// if the same global assignment already existed.
     pub fn grant(&mut self, subject: &str, role: &str) -> Result<bool, RoleError> {
-        let subject = normalize_subject(subject)?;
+        let subject = validate_subject(subject)?;
         let role = normalize_role(role)?;
-        Ok(self.assignments.insert(Assignment {
-            subject,
-            role,
-            resource: None,
-        }))
+        let roles = self.assignments.entry(subject.to_string()).or_default();
+        let scope = roles.entry(role.into_owned()).or_default();
+        let added = !scope.global;
+        scope.global = true;
+        if added {
+            self.count += 1;
+        }
+        Ok(added)
     }
 
     /// Give `subject` a role on one resource. Returns `true` if it was added.
@@ -145,24 +163,27 @@ impl RoleStore {
         role: &str,
         resource: &Resource,
     ) -> Result<bool, RoleError> {
-        let subject = normalize_subject(subject)?;
+        let subject = validate_subject(subject)?;
         let role = normalize_role(role)?;
-        Ok(self.assignments.insert(Assignment {
-            subject,
-            role,
-            resource: Some(resource.clone()),
-        }))
+        let roles = self.assignments.entry(subject.to_string()).or_default();
+        let scope = roles.entry(role.into_owned()).or_default();
+        let added = if scope.resources.contains(resource) {
+            false
+        } else {
+            scope.resources.insert(resource.clone());
+            true
+        };
+        if added {
+            self.count += 1;
+        }
+        Ok(added)
     }
 
     /// Remove a global role. Returns `true` if an assignment was removed.
     pub fn revoke(&mut self, subject: &str, role: &str) -> Result<bool, RoleError> {
-        let subject = normalize_subject(subject)?;
+        let subject = validate_subject(subject)?;
         let role = normalize_role(role)?;
-        Ok(self.assignments.remove(&Assignment {
-            subject,
-            role,
-            resource: None,
-        }))
+        Ok(self.remove_assignment(subject, role.as_ref(), None))
     }
 
     /// Remove a role from one resource. Returns `true` if it was removed.
@@ -172,169 +193,213 @@ impl RoleStore {
         role: &str,
         resource: &Resource,
     ) -> Result<bool, RoleError> {
-        let subject = normalize_subject(subject)?;
+        let subject = validate_subject(subject)?;
         let role = normalize_role(role)?;
-        Ok(self.assignments.remove(&Assignment {
-            subject,
-            role,
-            resource: Some(resource.clone()),
-        }))
+        Ok(self.remove_assignment(subject, role.as_ref(), Some(resource)))
+    }
+
+    fn remove_assignment(
+        &mut self,
+        subject: &str,
+        role: &str,
+        resource: Option<&Resource>,
+    ) -> bool {
+        let Some(roles) = self.assignments.get_mut(subject) else {
+            return false;
+        };
+        let Some(scope) = roles.get_mut(role) else {
+            return false;
+        };
+        let removed = if let Some(resource) = resource {
+            scope.resources.remove(resource)
+        } else {
+            let removed = scope.global;
+            scope.global = false;
+            removed
+        };
+        if !removed {
+            return false;
+        }
+        self.count -= 1;
+        if scope.is_empty() {
+            roles.remove(role);
+            if roles.is_empty() {
+                self.assignments.remove(subject);
+            }
+        }
+        true
     }
 
     /// Remove every global and scoped role from `subject`.
     ///
     /// Returns the number of assignments that were removed.
     pub fn revoke_all(&mut self, subject: &str) -> Result<usize, RoleError> {
-        let subject = normalize_subject(subject)?;
-        let before = self.assignments.len();
-        self.assignments.retain(|item| item.subject != subject);
-        Ok(before - self.assignments.len())
+        let subject = validate_subject(subject)?;
+        let Some(roles) = self.assignments.remove(subject) else {
+            return Ok(0);
+        };
+        let removed: usize = roles.values().map(RoleScope::len).sum();
+        self.count -= removed;
+        Ok(removed)
     }
 
     /// Remove every assignment from the store.
     pub fn clear(&mut self) {
         self.assignments.clear();
+        self.count = 0;
     }
 
     /// Number of assignments in the store.
     pub fn len(&self) -> usize {
-        self.assignments.len()
+        self.count
     }
 
     /// True when the store has no assignments.
     pub fn is_empty(&self) -> bool {
-        self.assignments.is_empty()
+        self.count == 0
     }
 
     /// Sorted global roles for `subject`.
     pub fn roles(&self, subject: &str) -> Vec<String> {
-        let Some(subject) = lookup_subject(subject) else {
+        let Ok(subject) = validate_subject(subject) else {
             return Vec::new();
         };
-        unique_sorted(
-            self.assignments
-                .iter()
-                .filter(|item| item.subject == subject && item.resource.is_none())
-                .map(|item| item.role.clone()),
-        )
+        let Some(roles) = self.assignments.get(subject) else {
+            return Vec::new();
+        };
+        roles
+            .iter()
+            .filter(|(_, scope)| scope.global)
+            .map(|(role, _)| role.clone())
+            .collect()
     }
 
     /// Sorted roles for `subject` on exactly one resource.
     pub fn scoped_roles(&self, subject: &str, resource: &Resource) -> Vec<String> {
-        let Some(subject) = lookup_subject(subject) else {
+        let Ok(subject) = validate_subject(subject) else {
             return Vec::new();
         };
-        unique_sorted(
-            self.assignments
-                .iter()
-                .filter(|item| item.subject == subject && item.resource.as_ref() == Some(resource))
-                .map(|item| item.role.clone()),
-        )
+        let Some(roles) = self.assignments.get(subject) else {
+            return Vec::new();
+        };
+        roles
+            .iter()
+            .filter(|(_, scope)| scope.resources.contains(resource))
+            .map(|(role, _)| role.clone())
+            .collect()
     }
 
     /// Sorted union of global and scoped roles for `subject`.
     pub fn all_roles(&self, subject: &str) -> Vec<String> {
-        let Some(subject) = lookup_subject(subject) else {
+        let Ok(subject) = validate_subject(subject) else {
             return Vec::new();
         };
-        unique_sorted(
-            self.assignments
-                .iter()
-                .filter(|item| item.subject == subject)
-                .map(|item| item.role.clone()),
-        )
+        let Some(roles) = self.assignments.get(subject) else {
+            return Vec::new();
+        };
+        roles.keys().cloned().collect()
     }
 
     /// True when `subject` has the global role `role`.
     pub fn has_role(&self, subject: &str, role: &str) -> bool {
-        let (Some(subject), Some(role)) = (lookup_subject(subject), lookup_role(role)) else {
+        let Ok(subject) = validate_subject(subject) else {
             return false;
         };
-        self.assignments.contains(&Assignment {
-            subject,
-            role,
-            resource: None,
-        })
+        let Ok(role) = normalize_role(role) else {
+            return false;
+        };
+        self.assignments
+            .get(subject)
+            .and_then(|roles| roles.get(role.as_ref()))
+            .is_some_and(|scope| scope.global)
     }
 
     /// True when `subject` has `role` on exactly `resource`.
     pub fn has_role_on(&self, subject: &str, role: &str, resource: &Resource) -> bool {
-        let (Some(subject), Some(role)) = (lookup_subject(subject), lookup_role(role)) else {
+        let Ok(subject) = validate_subject(subject) else {
             return false;
         };
-        self.assignments.contains(&Assignment {
-            subject,
-            role,
-            resource: Some(resource.clone()),
-        })
+        let Ok(role) = normalize_role(role) else {
+            return false;
+        };
+        self.assignments
+            .get(subject)
+            .and_then(|roles| roles.get(role.as_ref()))
+            .is_some_and(|scope| scope.resources.contains(resource))
     }
 
     /// True when `subject` has `role` globally or on any resource.
     pub fn has_role_anywhere(&self, subject: &str, role: &str) -> bool {
-        let (Some(subject), Some(role)) = (lookup_subject(subject), lookup_role(role)) else {
+        let Ok(subject) = validate_subject(subject) else {
+            return false;
+        };
+        let Ok(role) = normalize_role(role) else {
             return false;
         };
         self.assignments
-            .iter()
-            .any(|item| item.subject == subject && item.role == role)
+            .get(subject)
+            .is_some_and(|roles| roles.contains_key(role.as_ref()))
     }
 
     /// Sorted subjects that hold `role` globally.
     pub fn subjects_with_role(&self, role: &str) -> Vec<String> {
-        let Some(role) = lookup_role(role) else {
+        let Ok(role) = normalize_role(role) else {
             return Vec::new();
         };
-        unique_sorted(
-            self.assignments
-                .iter()
-                .filter(|item| item.role == role && item.resource.is_none())
-                .map(|item| item.subject.clone()),
-        )
+        self.assignments
+            .iter()
+            .filter(|(_, roles)| roles.get(role.as_ref()).is_some_and(|scope| scope.global))
+            .map(|(subject, _)| subject.clone())
+            .collect()
     }
 
     /// Sorted subjects that hold `role` on exactly `resource`.
     pub fn subjects_with_role_on(&self, role: &str, resource: &Resource) -> Vec<String> {
-        let Some(role) = lookup_role(role) else {
+        let Ok(role) = normalize_role(role) else {
             return Vec::new();
         };
-        unique_sorted(
-            self.assignments
-                .iter()
-                .filter(|item| item.role == role && item.resource.as_ref() == Some(resource))
-                .map(|item| item.subject.clone()),
-        )
+        self.assignments
+            .iter()
+            .filter(|(_, roles)| {
+                roles
+                    .get(role.as_ref())
+                    .is_some_and(|scope| scope.resources.contains(resource))
+            })
+            .map(|(subject, _)| subject.clone())
+            .collect()
     }
 
     /// Sorted resources where `subject` holds `role`.
     pub fn resources_for(&self, subject: &str, role: &str) -> Vec<Resource> {
-        let (Some(subject), Some(role)) = (lookup_subject(subject), lookup_role(role)) else {
+        let Ok(subject) = validate_subject(subject) else {
+            return Vec::new();
+        };
+        let Ok(role) = normalize_role(role) else {
             return Vec::new();
         };
         self.assignments
-            .iter()
-            .filter(|item| item.subject == subject && item.role == role)
-            .filter_map(|item| item.resource.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect()
+            .get(subject)
+            .and_then(|roles| roles.get(role.as_ref()))
+            .map(|scope| scope.resources.iter().cloned().collect())
+            .unwrap_or_default()
     }
 
     /// Sorted resources where at least one subject holds `role`.
     pub fn resources_with_role(&self, role: &str) -> Vec<Resource> {
-        let Some(role) = lookup_role(role) else {
+        let Ok(role) = normalize_role(role) else {
             return Vec::new();
         };
-        self.assignments
-            .iter()
-            .filter(|item| item.role == role)
-            .filter_map(|item| item.resource.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect()
+        let mut resources = BTreeSet::new();
+        for roles in self.assignments.values() {
+            if let Some(scope) = roles.get(role.as_ref()) {
+                resources.extend(scope.resources.iter().cloned());
+            }
+        }
+        resources.into_iter().collect()
     }
 }
 
-fn normalize_subject(raw: &str) -> Result<String, RoleError> {
+fn validate_subject(raw: &str) -> Result<&str, RoleError> {
     let subject = raw.trim();
     if subject.is_empty() {
         return Err(RoleError::EmptySubject);
@@ -342,39 +407,24 @@ fn normalize_subject(raw: &str) -> Result<String, RoleError> {
     if subject.chars().count() > 200 {
         return Err(RoleError::InvalidSubject(subject.to_string()));
     }
-    Ok(subject.to_string())
+    Ok(subject)
 }
 
-fn normalize_role(raw: &str) -> Result<String, RoleError> {
+fn normalize_role(raw: &str) -> Result<Cow<'_, str>, RoleError> {
     let role = raw.trim();
     if role.is_empty() {
         return Err(RoleError::EmptyRole);
     }
-    let normalized = role.to_ascii_lowercase();
-    if normalized.len() > 100
-        || !normalized
+    if role.len() > 100
+        || !role
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
     {
         return Err(RoleError::InvalidRole(role.to_string()));
     }
-    Ok(normalized)
-}
-
-fn lookup_subject(raw: &str) -> Option<String> {
-    normalize_subject(raw).ok()
-}
-
-fn lookup_role(raw: &str) -> Option<String> {
-    normalize_role(raw).ok()
-}
-
-fn unique_sorted<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
-    let mut seen = HashSet::new();
-    let mut out: Vec<String> = items
-        .into_iter()
-        .filter(|item| seen.insert(item.clone()))
-        .collect();
-    out.sort();
-    out
+    if role.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        Ok(Cow::Owned(role.to_ascii_lowercase()))
+    } else {
+        Ok(Cow::Borrowed(role))
+    }
 }
