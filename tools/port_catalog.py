@@ -84,6 +84,13 @@ def fix_links(md: str) -> str:
     return md
 
 
+def fix_paths(md: str, crate: dict) -> str:
+    """Replace workspace path dependencies with the standalone git dependency."""
+    url = f"{GITHUB_ORG}/{crate['repo']}"
+    pattern = r'path\s*=\s*"[^"]*crates/' + re.escape(crate["name"]) + r'"'
+    return re.sub(pattern, f'git = "{url}"', md)
+
+
 def _runtime_deps(manifest: dict) -> list[str]:
     deps = manifest.get("dependencies", {}) or {}
     names = []
@@ -192,7 +199,7 @@ def standalone_readme(crate: dict) -> str:
         elif low == "license":
             body = "MIT. See [LICENSE](LICENSE).\n"
         else:
-            body = fix_links(sec["md"]).rstrip() + "\n"
+            body = fix_paths(fix_links(sec["md"]), crate).rstrip() + "\n"
         lines.append(f"## {heading}")
         lines.append("")
         lines.append(body.rstrip())
@@ -475,7 +482,6 @@ def _split_table_row(line: str) -> list[str]:
 
 def render_blocks(md: str, repo_for_links: str | None = None, drop_h1: bool = True):
     """Render README Markdown to simple HTML. Returns (html, headings)."""
-    global current_repo
     _set_repo_context(repo_for_links)
     # Monkey-free relative license handling: inline replacer reads _CURRENT_REPO via closure above.
     lines = md.splitlines()

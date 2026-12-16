@@ -347,10 +347,10 @@ def blog_page(crate: dict) -> str:
         "",
     ])
     if quick is not None:
-        parts.extend(["## Quick start", "", pc.fix_links(quick["md"]).strip(), ""])
+        parts.extend(["## Quick start", "", pc.fix_paths(pc.fix_links(quick["md"]), crate).strip(), ""])
     for sec in selected:
         heading = sec["heading"]
-        parts.extend([f"## {heading}", "", pc.fix_links(sec["md"]).strip(), ""])
+        parts.extend([f"## {heading}", "", pc.fix_paths(pc.fix_links(sec["md"]), crate).strip(), ""])
     parts.extend([
         "## Where to go next",
         "",
