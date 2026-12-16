@@ -1,0 +1,11 @@
+[package]
+name = "jsonpatch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "RFC 6902 JSON Patch parsing and application with typed operations, shaped like Python's jsonpatch package."
+
+[dependencies]
+serde_json.workspace = true

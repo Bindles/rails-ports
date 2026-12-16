@@ -448,6 +448,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "html-entities"
+version = "0.1.0"
+
+[[package]]
 name = "http"
 version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1003,6 +1007,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rolify"
+version = "0.1.0"
+
+[[package]]
 name = "rotp"
 version = "0.1.0"
 dependencies = [
@@ -1350,6 +1358,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
+name = "truncate-html"
+version = "0.1.0"
+
+[[package]]
 name = "turbo-rails"
 version = "0.1.0"
 dependencies = [
@@ -1550,6 +1562,10 @@ dependencies = [
 
 [[package]]
 name = "wisper"
+version = "0.1.0"
+
+[[package]]
+name = "wizard"
 version = "0.1.0"
 
 [[package]]

@@ -4,11 +4,11 @@ A delivery board for porting Python ecosystem packages to Rust in the
 `axum` / `tower` / `http` ecosystem. The workspace is `python-ports/`; the
 contracts for every crate are in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
 
-Totals: **29 cards**, **35 library crates** plus one Axum example,
-**179 estimated hours**. Five parallel wave sections (four waves of 6 cards
-and Wave 6 with 4 cards) run one card per subagent, with an integration gate
-after each wave (W0, W5 and the Wave 6 integration pass). No card is done
-until the wave gate passes.
+Totals: **33 cards**, **39 library crates** plus one Axum example,
+**191 estimated hours**. Six parallel wave sections (four waves of 6 cards,
+Wave 6 and Wave 7 with 4 cards each) run one card per subagent, with an
+integration gate after each wave (W0, W5, Wave 6 and Wave 7 integration
+passes). No card is done until the wave gate passes.
 
 ## How delivery runs (parallel-delivery)
 
@@ -98,6 +98,15 @@ Status values: `TODO`, `DISPATCHED`, `REVIEW`, `DONE`, `BLOCKED`.
 | W6-C | `titlecase` | `crates/titlecase/**` | 3 h | DONE | 11 tests + 1 doctest |
 | W6-D | `pyphen` | `crates/pyphen/**` | 6 h | DONE | 8 tests + 1 doctest |
 
+### Wave 7 — encoding, SemVer, JSON Pointer, JSON Patch (12 h)
+
+| Card | Crate(s) | Owns | Est. | Status | Gate |
+|---|---|---|---:|---|---|
+| W7-A | `base58` | `crates/base58/**` | 2 h | DONE | 7 tests + 1 doctest |
+| W7-B | `semver-lite` | `crates/semver-lite/**` | 3 h | DONE | 7 tests + 1 doctest |
+| W7-C | `jsonpointer` | `crates/jsonpointer/**` | 3 h | DONE | 8 tests + 1 doctest |
+| W7-D | `jsonpatch` | `crates/jsonpatch/**` | 4 h | DONE | 12 tests + 1 doctest |
+
 ## Card briefs
 
 Each brief is the prompt a card agent receives. Common rules for every card:
@@ -155,6 +164,10 @@ CARGO_TARGET_DIR=/tmp/py-target/<card> cargo clippy -p <crate> --all-targets --a
 | W6-B | Implement `num2words` per contract W6-B: `Lang`, `Form`, `Num2Words` builder, free `num2words`, cardinal/ordinal/ordinal_num for en/fr/de/es with pinned quirks and range errors. |
 | W6-C | Implement `titlecase` per contract W6-C: `Titlecase` builder with small words, edge/blank-line/space options, callback, and frozen Python titlecase 2.4.1 rules. |
 | W6-D | Implement `pyphen` per contract W6-D: Liang pattern engine, Hunspell `.dic` parser, curated English (US) list, positions/inserted/iterate/wrap and errors. |
+| W7-A | Implement `base58` per contract W7-A: Bitcoin alphabet encode/decode, custom alphabet validation (58–94 printable ASCII), leading-zero preservation, `is_valid` and typed errors. |
+| W7-B | Implement `semver-lite` per contract W7-B: strict SemVer 2.0.0 parse/display, `Identifier` pre/build representation, precedence ordering, `exact_eq`, bumps and typed errors. |
+| W7-C | Implement `jsonpointer` per contract W7-C: RFC 6901 parse/escape/unescape/build, resolve, exists, set (root/object/array/append) and remove on `serde_json::Value`. |
+| W7-D | Implement `jsonpatch` per contract W7-D: RFC 6902 typed `Operation`, `Patch` parse/to_value/apply, builders, atomic application, pointer handling and typed errors. |
 
 ## Delivery log
 
@@ -168,6 +181,7 @@ CARGO_TARGET_DIR=/tmp/py-target/<card> cargo clippy -p <crate> --all-targets --a
 | W5 | 2026-12-16 | 6 example files, all inside owns; `TASKS.md` only by integrator | 0 | 0 | 0 (965 passed, 0 failed) | 0 | DONE — wrote the `axum-pystack` router, embedded RSS fixture, entry point, 11 integration tests, 1 doctest and README; live curl checks passed on `/health`, `/slug`, `/stats`, `/feed`, `/feed/table`, `/render`, `/session`, `/tokens` + `/me`, `/totp`, 404 and bad JSON; post-audit fixes preserved JSON rejection statuses (400/413/415/422), added a JSON 405 fallback, moved PBKDF2 to `spawn_blocking`, and clarified the README auth and error notes |
 | W6 | 2026-12-16 | 19 card files, all inside owns; `Cargo.toml`, `Cargo.lock`, `docs/CONTRACTS.md`, `README.md`, `TASKS.md` only by integrator | 0 | 0 | 0 (1013 passed, 0 failed) | 0 | DONE — added Wave 6 contracts and frozen manifests for `babel`, `num2words`, `titlecase` and `pyphen`; 4 parallel cards delivered 44 integration tests + 4 doctests; integrator fixed `es_ES` currency USD layout to suffix with `US$` to match the contract table; all four README quick-start snippets compiled and ran; post-audit fixes made titlecase `SUBPHRASE` case-sensitive and independent of `small_first_last`, aligned callback/README/contract text, rejected malformed pyphen English tags, and expanded the curated pyphen word list |
 | Final | 2026-12-16 | 36 workspace members: 35 crates + 1 example | 0 | 0 | 0 (1013 passed, 0 failed, 0 ignored) | 0 | DONE — full gate: 887 tests + 126 doctests = 1013 passed; `axum-pystack` 11 tests + 1 doctest; counts match the board: 29 cards, 35 crates + 1 example, 179 hours, 92 backlog items |
+| W7 | 2026-12-16 | 4 new crates inside owns; root manifests, docs, README and TASKS by integrator | 0 | 0 | 0 (new suites pass; full workspace gate below) | 0 | DONE — added `base58`, `semver-lite`, `jsonpointer` and `jsonpatch` with contracts, lockfile entries, READMEs, doctests, integration tests and workspace docs; backlog shows 4 delivered and 88 open items |
 
 ## Backlog — more Python packages to port
 
@@ -220,8 +234,8 @@ dependencies before dispatch. Sizes: S ≈ 2–4 h, M ≈ 4–8 h, L ≈ 8–16 
 | 42 | marshmallow | `marshmallow` | (de)serialization | L |
 | 43 | voluptuous | `voluptuous` | schema validation | M |
 | 44 | cerberus | `cerberus` | schema validation | M |
-| 45 | jsonpatch | `jsonpatch` | JSON Patch | M |
-| 46 | jsonpointer | `jsonpointer` | JSON Pointer | S |
+| 45 | jsonpatch | (done in Wave 7) | JSON Patch | — |
+| 46 | jsonpointer | (done in Wave 7) | JSON Pointer | — |
 | 47 | jsonmerge | `jsonmerge` | JSON merge | S |
 | 48 | dpath | `dpath` | nested dict paths | M |
 | 49 | box | `box` | dot dicts | M |
@@ -258,22 +272,23 @@ dependencies before dispatch. Sizes: S ≈ 2–4 h, M ≈ 4–8 h, L ≈ 8–16 
 | 80 | click | `click-lite` | CLI options | L |
 | 81 | python-ulid | `ulid` | ULID ids | S |
 | 82 | cuid2 | `cuid2` | CUID2 ids | S |
-| 83 | base58 | `base58` | Base58 | S |
+| 83 | base58 | (done in Wave 7) | Base58 | — |
 | 84 | pybreaker | `pybreaker` | circuit breaker | M |
 | 85 | parse | `parse` | format strings | M |
 | 86 | packaging | `packaging` | versions/specifiers | M |
-| 87 | semver | `semver-lite` | semantic versions | S |
+| 87 | semver | (done in Wave 7) | semantic versions | — |
 | 88 | tomlkit | `tomlkit` | style-preserving TOML | M |
 | 89 | html5lib | `html5lib` | HTML5 parser | L |
 | 90 | tinycss2 | `tinycss2` | CSS parser | M |
 | 91 | cssselect | `cssselect` | CSS selectors | M |
 | 92 | Pygments | `pygments-lite` | syntax highlighting | L |
 
-Backlog count: 92 items.
+Backlog count: 88 open items, plus 4 items delivered in Wave 7 (`jsonpatch`,
+`jsonpointer`, `base58`, `semver-lite`).
 
 - **Publication pass** — site pages, archives, guides and how-and-why posts
-  are ready for all 35 crates; 20 standalone GitHub
-  repositories (`babel`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `isodate`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `tabulate`, `werkzeug`) are live and 15 are pending GitHub's limit of
+  are ready for all 39 crates; 25 standalone GitHub
+  repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `humanize`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`) are live and 14 are pending GitHub's limit of
   10 new repositories per UTC hour. The shared site now has
-  214 pages; map README, workspace docs and `docs/PUBLICATION.md` are
+  230 pages; map README, workspace docs and `docs/PUBLICATION.md` are
   synced. See `../docs/PUBLICATION.md`.

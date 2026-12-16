@@ -1,0 +1,8 @@
+[package]
+name = "rolify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Global and resource-scoped role assignments with subject and role queries shaped like the rolify gem."

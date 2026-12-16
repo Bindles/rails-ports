@@ -1,0 +1,8 @@
+[package]
+name = "truncate-html"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "HTML-aware text truncation that keeps open tags balanced, shaped like the truncate_html gem."

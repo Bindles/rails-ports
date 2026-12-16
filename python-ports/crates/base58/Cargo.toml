@@ -1,0 +1,8 @@
+[package]
+name = "base58"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Bitcoin base58 encoding and decoding with custom alphabets, shaped like the base58 package."

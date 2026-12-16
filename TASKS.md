@@ -7,17 +7,26 @@ adapters the same way the existing `toggles-axum` / `toggles-iron` ports work.
 
 This file is the workload. It has two layers:
 
-1. **The board** — 31 cards: 24 cards across 4 delivery waves (125h), one 4h
-   integration card and 6 Wave 6 backlog cards (34h), estimated at **~163
-   hours** of normal engineering work, all executed here with the
-   `parallel-delivery` skill (disjoint file ownership, flat waves, integration
-   pass between waves, claims verified on the combined tree).
-2. **The backlog** — 60+ more Rails gems with target crate names and size
-   estimates (roughly 185+ more hours) for the next boards.
+1. **The board** — 35 cards: 24 cards across 4 delivery waves (125h), one 4h
+   integration card, 6 Wave 6 backlog cards (34h) and 4 Wave 7 backlog cards
+   (12h), estimated at **~175 hours** of normal engineering work, all executed
+   here with the `parallel-delivery` skill (disjoint file ownership, flat waves,
+   integration pass between waves, claims verified on the combined tree).
+2. **The backlog** — 56 more Rails gems with target crate names and size
+   estimates (roughly 173+ more hours) for the next boards after Wave 7 moved
+   four backlog gems onto the board.
 
 ## Delivery log
 
 - **Top 20 wave (2026-12-16)** — 20 more Rails gems ported in this workspace: `omniauth`, `doorkeeper`, `jbuilder`, `httparty`, `carrierwave`, `public-activity`, `enumerize`, `view-component`, `rack-cors`, `impressionist`, `useragent`, `noticed`, `lograge`, `meta-tags`, `strong-migrations`, `counter-cache`, `dry-types`, `mobility`, `dry-monads`, `vcr`. Each has `Cargo.toml`, `src/lib.rs` with a runnable doctest, `tests/basic.rs` and `README.md`. Workspace CI runs `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo test --workspace --all-features --locked`. Guides, how-and-why posts, source archives, the site map, `Bindles/rust-ports/TOP20.md` and the `Bindles/bindles` map README are updated. Not published to crates.io yet.
+
+- **Wave 7 (2026-12-16)** — 4 backlog crates ported in this workspace:
+  `html-entities`, `truncate-html`, `rolify` and `wizard`. Each has
+  `Cargo.toml`, `src/lib.rs` with a runnable doctest, an integration test
+  suite, and a README with install, quick start, API, behaviour, limits and
+  tests. The contracts, task board, site guides, how-and-why posts, source
+  archives, map and release checklist are updated. Not published to crates.io
+  yet; all 8 Wave 7 crates now have live standalone GitHub repositories.
 
 - **W0** — workspace, frozen manifests, lockfile, contracts, stubs. Stub
   workspace check passed.
@@ -56,10 +65,11 @@ This file is the workload. It has two layers:
   Rust snippets in the crate READMEs were compiled and run in a clean temporary
   crate, and every TOML install block and relative link was checked.
 
-- **Publication pass** — all 37 crates (30 original + 7 Wave 6)
-  uploaded as standalone GitHub repositories with READMEs, MIT licenses,
-  CI, source archives, guides and how-and-why posts; static site updated
-  to 214 pages with `/map`; map README, release checklist and
+- **Publication pass** — 66 of 80 standalone repositories are live
+  (41 Rails, 25 Python); 14 await GitHub's
+  repository creation limit. Every crate has a README, MIT license, CI or
+  workspace tests, source archive, guide and how-and-why post; static site
+  updated to 230 pages with `/map`; map README, release checklist and
   scorecard synced. See `docs/PUBLICATION.md`.
 
 The API contract for every crate on the board is in
@@ -162,6 +172,15 @@ crates, ~163 estimated hours (129h + 34h)**. Backlog below adds 60+ gems.
 | Top 20 | mobility | mobility | `mobility` | — | DONE |
 | Top 20 | dry-monads | dry-monads | `dry-monads` | — | DONE |
 | Top 20 | vcr | vcr | `vcr` | — | DONE |
+
+### Wave 7 wave (2026-12-16)
+
+| Wave | Card | Ports (gem) | Crate(s) | Est. | Status |
+|---|---|---|---|---|---|
+| W7 | W7-A · html-entities | htmlentities | `html-entities` | 3h | DONE |
+| W7 | W7-B · truncate-html | truncate_html | `truncate-html` | 3h | DONE |
+| W7 | W7-C · rolify | rolify | `rolify` | 3h | DONE |
+| W7 | W7-D · wizard | wicked | `wizard` | 3h | DONE |
 
 ## Cards
 
@@ -298,6 +317,24 @@ doctest) plus clippy `-D warnings` and `cargo fmt -p <crates>`.
   sequence checks; injectable clock plus thread-local freeze/travel for tests.
   Contract § W6-F. Est. 6h. Deps: thiserror; chrono.
 
+### Wave 7 — backlog next: entities, HTML truncation, roles, wizards
+
+- **W7-A · html-entities** — owns `crates/html-entities/**`; named entity table,
+  decimal and hexadecimal numeric entities, HTML5 Windows-1252 mapping,
+  invalid-code-point replacement, `encode`, `encode_non_ascii` and `lookup`.
+  Contract § Wave 7 (rail). Est. 3h. Deps: none.
+- **W7-B · truncate-html** — owns `crates/truncate-html/**`; HTML-aware
+  visible-character truncation with entity units, quoted attributes, void and
+  self-closing tags, balanced closing tags, word-boundary backup and escaped
+  ellipsis. Contract § Wave 7 (rail). Est. 3h. Deps: none.
+- **W7-C · rolify** — owns `crates/rolify/**`; `Resource`, `RoleStore`,
+  global and scoped grants, revokes, normalisation, subject/role/resource
+  queries and typed validation errors. Contract § Wave 7 (rail). Est. 3h.
+  Deps: none.
+- **W7-D · wizard** — owns `crates/wizard/**`; ordered step validation, next,
+  previous, peek, `go_to`, first-visit tracking, finish state, restart and
+  typed `WizardError`. Contract § Wave 7 (rail). Est. 3h. Deps: none.
+
 ## Backlog — next boards (not on this board yet)
 
 Sizes: S ≈ 1–3h, M ≈ 4–8h, L ≈ 9–20h. Target names are crate-name proposals.
@@ -334,7 +371,7 @@ crates) are not repeated here.
 
 | Gem | Target crate | Size | Notes |
 |---|---|---|---|
-| rolify | `rolify` | S | Role add/remove/has_role over resource + global scopes |
+| rolify | `rolify` | — | Done in Wave 7. |
 | doorkeeper | `doorkeeper` | L | OAuth2 provider core: grants, tokens, scopes, PKCE |
 | omniauth | `omniauth` | M | Provider registry, state/nonce, callback parsing |
 | attr_encrypted | `attr-encrypted` | S | Attribute-level encryption on top of `lockbox` primitives |
@@ -357,8 +394,8 @@ crates) are not repeated here.
 | premailer-rails | `premailer` | L | Inline CSS into HTML emails, CSS selector matching |
 | roadie | `roadie` | L | Email CSS inlining + URL rewriting |
 | inline_svg | `inline-svg` | S | Inline SVG files with sanitize/class/aria helpers |
-| truncate_html | `truncate-html` | S | HTML-aware truncation |
-| htmlentities | `html-entities` | S | Entity encode/decode table |
+| truncate_html | `truncate-html` | — | Done in Wave 7. |
+| htmlentities | `html-entities` | — | Done in Wave 7. |
 | twitter-text | `twitter-text` | M | Extract mentions/hashtags/URLs, weighted length, validate |
 | jbuilder | `jbuilder` | M | JSON template builder DSL |
 | jsonapi-serializer | `jsonapi-serializer` | M | JSON:API compound documents, links, meta |
@@ -411,7 +448,7 @@ crates) are not repeated here.
 | lograge | `lograge` | S | Single-line structured request logs + axum middleware |
 | request_store | (done on board) | — | `request-store` crate |
 | reform | `reform` | M | Form objects: validation + population + sync |
-| wicked | `wizard` | S | Multi-step wizard step tracking |
+| wicked | `wizard` | — | Done in Wave 7. |
 | scientist | (done on board) | — | `scientist` crate |
 | interactor | (done on board) | — | `interactor` crate |
 | factory_bot | (existing `Bindles/fictory`) | — | Fixtures/factories: existing repo |
@@ -420,9 +457,9 @@ crates) are not repeated here.
 
 ### Board totals
 
-- Board: 31 cards (24 wave cards + W5 integration + 6 Wave 6 cards), 37
-  crates, ~163h estimated (129h + 34h); waves W1–W6.
-- Backlog: 60+ gems, ~185h+ estimated.
-- Combined workload: 100+ gems, 350h+ of work; Wave 6 starts the backlog and
+- Board: 35 cards (24 wave cards + W5 integration + 6 Wave 6 cards + 4 Wave 7
+  cards), 41 catalog crates, ~175h estimated (129h + 34h + 12h); waves W1–W7.
+- Backlog: 56 remaining gems, ~173h+ estimated (after 4 Wave 7 items landed).
+- Combined workload: 100+ gems, 350h+ of work; Wave 7 continues the backlog and
   the remaining backlog is ready for the next board.
 

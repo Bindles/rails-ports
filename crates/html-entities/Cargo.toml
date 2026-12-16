@@ -1,0 +1,8 @@
+[package]
+name = "html-entities"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "HTML named and numeric entity encoding and decoding shaped like the htmlentities gem."

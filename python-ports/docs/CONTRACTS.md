@@ -2729,3 +2729,151 @@ header-only input -> `InvalidDictionary`, and no pattern matches -> empty
 positions. In Rust string literals write the two carets literally, e.g.
 `"UTF-8\n^^e93x\n"`.
 
+## Wave 7 — encoding, SemVer, JSON Pointer, JSON Patch
+
+Each Wave 7 crate has `#![forbid(unsafe_code)]`, no panics on user input, a
+README with install, quick start, API, behaviour, divergences and limits, tests
+and MIT license, and at least one runnable doctest.
+
+### W7-A · base58
+
+```rust
+pub const BITCOIN_ALPHABET: &str = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+pub enum Base58Error { InvalidAlphabet(String), InvalidCharacter { character: char, index: usize } }
+pub fn encode(input: &[u8]) -> String;
+pub fn decode(input: &str) -> Result<Vec<u8>, Base58Error>;
+pub fn encode_with_alphabet(input: &[u8], alphabet: &str) -> Result<String, Base58Error>;
+pub fn decode_with_alphabet(input: &str, alphabet: &str) -> Result<Vec<u8>, Base58Error>;
+pub fn is_valid(input: &str) -> bool;
+```
+
+- Alphabets have 58 to 94 unique printable ASCII (`!`..`~`) characters, no
+  whitespace or non-ASCII; shorter, duplicate or non-printable alphabets return
+  `InvalidAlphabet(reason)`. The first character is digit zero.
+- Encoding converts the non-zero suffix as a big-endian base-256 integer to
+  base 58; each leading zero byte emits one leading zero-digit character. All
+  zero bytes emit only zero digits. Empty bytes encode to `""`; empty string
+  decodes to `[]`.
+- Decoding counts leading zero-digit characters as zero bytes, then converts
+  base-58 digits to bytes. Invalid characters (including whitespace and
+  non-ASCII) return `InvalidCharacter { character, index }` with zero-based
+  character position in the full input.
+- Reference vectors: `encode(b"hello world") == "StV1DL6CwTryKyV"`,
+  `encode(b"Hello World") == "JxF12TrwUP45BMd"`, `encode(b"abc") == "ZiCa"`,
+  `[0,0,1] -> "112"`, `[0,1,2] -> "15T"`; all 256 byte values round-trip and
+  custom alphabets round-trip with leading zeros. No checksum/Base58Check.
+- Tests cover reference vectors, all bytes, leading zeros, invalid characters
+  with positions, custom alphabets, alphabet validation and Unicode input.
+
+### W7-B · semver-lite
+
+```rust
+pub enum Identifier { Numeric(u64), Alpha(String) }
+pub struct Version { pub major: u64, pub minor: u64, pub patch: u64, pub pre: Vec<Identifier>, pub build: Vec<String> }
+pub enum SemverError { Empty, Whitespace, CoreParts, InvalidNumber(String), LeadingZero(String), NumericOverflow(String), EmptySuffix, EmptyIdentifier, InvalidIdentifier(String) }
+impl Version {
+    pub fn new(major: u64, minor: u64, patch: u64) -> Self;
+    pub fn parse(input: &str) -> Result<Self, SemverError>;
+    pub fn is_prerelease(&self) -> bool;
+    pub fn precedence_cmp(&self, other: &Self) -> std::cmp::Ordering;
+    pub fn exact_eq(&self, other: &Self) -> bool;
+    pub fn bump_major(&self) -> Self;
+    pub fn bump_minor(&self) -> Self;
+    pub fn bump_patch(&self) -> Self;
+}
+// Display, FromStr, PartialEq, Eq, PartialOrd, Ord
+```
+
+- Strict SemVer 2.0.0: `major.minor.patch[-pre][+build]`. Reject empty/whitespace,
+  surrounding whitespace, wrong core part count, non-digits, leading zeros in
+  core numbers and numeric prerelease identifiers, empty prerelease/build
+  suffix or dot identifiers, characters outside ASCII alphanumerics and `-`,
+  and numbers above `u64::MAX`. Build identifiers allow leading zeros; letters
+  and hyphens make an identifier `Alpha` even if it contains digits.
+- Precedence compares major/minor/patch numerically; release ranks above
+  prerelease; prerelease identifiers compare left to right with numeric <
+  alphanumeric, numeric numerically, alphanumeric in ASCII order, shorter list
+  lower when prefixes match. Build metadata never affects precedence.
+- `PartialEq`/`Eq`/`Ord` compare precedence only (build ignored); `exact_eq`
+  compares core, prerelease and build. `to_string` round-trips the canonical
+  text. Bumps reset lower parts and suffixes and saturate at `u64::MAX`.
+- Tests cover full parse/display, hyphens and build leading zeros, the SemVer
+  precedence chain, build-metadata equality rules, every parse error class,
+  bumps and saturation, `FromStr` and sorting.
+
+### W7-C · jsonpointer
+
+```rust
+pub enum PointerError { InvalidPointer(String), InvalidEscape(String), NotFound(String), NotIndex(String), IndexOutOfBounds(String), NotContainer(String), CannotRemoveRoot }
+pub fn parse(pointer: &str) -> Result<Vec<String>, PointerError>;
+pub fn escape(token: &str) -> String;
+pub fn unescape(token: &str) -> Result<String, PointerError>;
+pub fn build<S: AsRef<str>>(tokens: &[S]) -> String;
+pub fn resolve<'a>(document: &'a serde_json::Value, pointer: &str) -> Result<&'a serde_json::Value, PointerError>;
+pub fn exists(document: &serde_json::Value, pointer: &str) -> bool;
+pub fn set(document: &serde_json::Value, pointer: &str, value: serde_json::Value) -> Result<serde_json::Value, PointerError>;
+pub fn remove(document: &serde_json::Value, pointer: &str) -> Result<(serde_json::Value, serde_json::Value), PointerError>;
+```
+
+- Empty pointer is the root. Non-empty pointer must start with `/`; tokens
+  split on `/`, so `/` is one empty token and `//` is two. `~0` -> `~`, `~1`
+  -> `/` in a single pass (`~01` -> `~1`); other `~` escapes are
+  `InvalidEscape`. `escape` replaces `~` then `/`; `build` emits `/` before
+  each escaped token, empty list -> `""`.
+- Lookup: exact object keys; arrays require ASCII digits with no leading zero
+  except `0`; invalid token -> `NotIndex`, out of range -> `IndexOutOfBounds`,
+  missing key -> `NotFound`, scalar traversal -> `NotContainer`. `-` is not
+  resolved by `resolve`. `exists` returns false on any error.
+- `set` clones: root returns the new value; object inserts/replaces; array
+  replaces existing index only, `-` appends; missing intermediates or bad
+  indices error. `remove` clones and returns `(new_document, removed)`; objects
+  remove keys, arrays remove and shift; root -> `CannotRemoveRoot`; missing or
+  bad index errors. Inputs are never mutated.
+- Tests cover the RFC 6901 example document, Unicode keys, token parsing and
+  escapes, resolve/exists errors, set add/replace/append/root/failures, remove
+  object/array/root/failures and immutability.
+
+### W7-D · jsonpatch
+
+```rust
+pub enum Operation { Add { path: String, value: Value }, Remove { path: String }, Replace { path: String, value: Value }, Move { from: String, path: String }, Copy { from: String, path: String }, Test { path: String, value: Value } }
+pub struct Patch { pub operations: Vec<Operation> }
+pub enum PatchError { NotArray, InvalidOperation { index: usize, message: String }, Pointer { index: usize, path: String, message: String }, NotFound { index: usize, path: String }, TestFailed { index: usize, path: String }, CannotRemoveRoot { index: usize }, CannotMoveIntoChild { index: usize, from: String, path: String } }
+impl Patch {
+    pub fn new() -> Self;
+    pub fn parse(value: &Value) -> Result<Self, PatchError>;
+    pub fn to_value(&self) -> Value;
+    pub fn apply(&self, document: &Value) -> Result<Value, PatchError>;
+    pub fn add(self, path: impl Into<String>, value: Value) -> Self;
+    pub fn remove(self, path: impl Into<String>) -> Self;
+    pub fn replace(self, path: impl Into<String>, value: Value) -> Self;
+    pub fn move_to(self, from: impl Into<String>, path: impl Into<String>) -> Self;
+    pub fn copy_from(self, from: impl Into<String>, path: impl Into<String>) -> Self;
+    pub fn test(self, path: impl Into<String>, value: Value) -> Self;
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+}
+pub fn apply(document: &Value, patch: &Value) -> Result<Value, PatchError>;
+```
+
+- Patch JSON must be an array of objects; each has string `op` and string
+  `path`; `add`/`replace`/`test` require `value` (any JSON including null);
+  `move`/`copy` require string `from`; unknown op/missing/wrong field returns
+  `InvalidOperation { index, message }`; extra members are ignored.
+- `add`: root replaces; object inserts or replaces; array index `0..=len`
+  inserts, `-` appends; missing parents/bad indices error. `remove`: existing
+  member/element only, root -> `CannotRemoveRoot`. `replace`: target must exist
+  (root allowed). `test`: resolves and compares `Value` equality; mismatch ->
+  `TestFailed { index, path }`. `copy`: clones source then adds at path. `move`:
+  rejects moving into proper descendant (`CannotMoveIntoChild`), checks source
+  exists, equal paths are a no-op, otherwise removes source then adds at path
+  evaluated after removal.
+- Pointers follow RFC 6901 inside this crate (no sibling crate dependency).
+  Operations run on a clone in order; application stops at the first error and
+  the caller's document is unchanged. `to_value` emits standard operation
+  objects; parse -> to_value -> parse preserves operations and later values
+  including null.
+- Tests cover each operation, root add/replace/test/remove, array insertion and
+  bounds, move/copy errors, pointer escaping and invalid pointers, test failure,
+  atomicity, every parse error and typed round trips.
+

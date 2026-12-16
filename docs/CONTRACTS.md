@@ -2355,4 +2355,178 @@ pub fn is_frozen() -> bool;
   timestamps such as `2024-01-02T03:04:05Z` and ranges of a few seconds for
   real-time assertions.
 
+## Wave 7 — backlog next: entities, HTML truncation, roles, wizards
+
+Each Wave 7 crate is a small, zero-dependency, framework-agnostic library with
+`#![forbid(unsafe_code)]`, typed errors where input can fail, no panics on user
+input, and a README with install, quick start, API, behaviour, divergences and
+limits, tests and MIT license.
+
+### W7-A · html-entities
+
+```rust
+pub fn lookup(name: &str) -> Option<char>;
+pub fn decode(input: &str) -> String;
+pub fn decode_attribute(input: &str) -> String;
+pub fn encode(input: &str) -> String;
+pub fn encode_non_ascii(input: &str) -> String;
+```
+
+- Named entities are case-sensitive, end with `;`, and come from a curated
+  table of over 100 common Latin, punctuation, currency, math, arrow and Greek
+  names (including both `amp` and `AMP`). Unknown names and names without `;`
+  stay unchanged.
+- Numeric entities use decimal `&#...;` or hex `&#x...;`/`&#X...;`; the final
+  `;` is optional. No digits leaves the input unchanged; overflow above `u32`
+  leaves the input unchanged. Code point 0, surrogates and values above
+  `0x10FFFF` decode to U+FFFD. Values `0x80..=0x9F` map to their HTML5
+  Windows-1252 characters (`0x80` -> `€`, `146` -> `’`, `0x99` -> `™`), with
+  undefined entries kept as control characters.
+- Decoding is one pass left to right: `&amp;lt;` becomes `&lt;`, not `<`.
+  `decode_attribute` is an alias with the same behaviour.
+- `encode` escapes exactly `&`, `<`, `>`, `"`, `'` to `&amp;`, `&lt;`, `&gt;`,
+  `&quot;`, `&#39;` and preserves everything else. `encode_non_ascii` also
+  writes every non-ASCII scalar as `&#xHEX;` with uppercase hex.
+- Tests cover named/unknown/case behaviour, decimal and hex numerics, optional
+  semicolons, Windows-1252 and invalid code points, malformed input, single
+  pass decoding, encode round trips, `lookup` and `encode_non_ascii`.
+
+### W7-B · truncate-html
+
+```rust
+pub struct TruncateOptions { /* private */ }
+impl TruncateOptions {
+    pub fn new(max_chars: usize) -> Self;
+    pub fn ellipsis(self, ellipsis: impl Into<String>) -> Self;
+    pub fn word_boundary(self, enabled: bool) -> Self;
+    pub fn max_chars(&self) -> usize;
+    pub fn ellipsis_text(&self) -> &str;
+    pub fn uses_word_boundary(&self) -> bool;
+}
+pub fn truncate_html(input: &str, max_chars: usize, ellipsis: &str) -> String;
+pub fn truncate_html_words(input: &str, max_chars: usize, ellipsis: &str) -> String;
+pub fn truncate_with(input: &str, options: &TruncateOptions) -> String;
+```
+
+- Count visible text units: every non-tag character outside comments and
+  script/style blocks counts once; a recognized entity (`&name;`, `&#...;`,
+  `&#x...;`) counts once and is copied whole; tags, attributes, comments,
+  declarations and doctypes count zero.
+- If the total visible unit count is `<= max_chars`, return the input
+  unchanged (including comments). Otherwise cut after `max_chars` units, append
+  the escaped ellipsis (escape `&`, `<`, `>`), and close all open non-void tags
+  in reverse order. Void elements are `area base br col embed hr img input link
+  meta param source track wbr`; self-closing tags are not closed. `max_chars =
+  0` returns only the escaped ellipsis with no tags.
+- Tokenizer scans quoted tag attributes so `>` inside quotes does not end a
+  tag; malformed/unterminated tags are treated as text units. A closing tag
+  closes its matching open tag and any unclosed tags above it; stray closing
+  tags are copied without changing the stack. Comments and complete script/style
+  blocks are removed when truncation happens; unclosed script/style consumes
+  the rest as skipped.
+- Word-boundary mode: if the cut is between two non-whitespace units, back up
+  to the last whitespace in the kept units (excluding that whitespace). After
+  any backup, trim trailing whitespace units from the kept text. If no
+  whitespace exists, keep the hard cut. Punctuation is non-whitespace.
+- Tests cover short unchanged input, quoted attributes, nested/sibling tags,
+  void/self-closing tags, entities, Unicode scalars, word boundaries, zero
+  limit, escaped ellipsis, comments, script/style blocks, doctypes, malformed
+  tags, stray closing tags and options getters.
+
+### W7-C · rolify
+
+```rust
+pub struct Resource { pub class: String, pub id: String }
+impl Resource { pub fn new(class: impl AsRef<str>, id: impl AsRef<str>) -> Result<Self, RoleError>; }
+pub enum RoleError { EmptySubject, InvalidSubject(String), EmptyRole, InvalidRole(String), EmptyResource, InvalidResource(String) }
+pub struct RoleStore { /* private */ }
+impl RoleStore {
+    pub fn new() -> Self;
+    pub fn grant(&mut self, subject: &str, role: &str) -> Result<bool, RoleError>;
+    pub fn grant_on(&mut self, subject: &str, role: &str, resource: &Resource) -> Result<bool, RoleError>;
+    pub fn revoke(&mut self, subject: &str, role: &str) -> Result<bool, RoleError>;
+    pub fn revoke_on(&mut self, subject: &str, role: &str, resource: &Resource) -> Result<bool, RoleError>;
+    pub fn revoke_all(&mut self, subject: &str) -> Result<usize, RoleError>;
+    pub fn clear(&mut self);
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn roles(&self, subject: &str) -> Vec<String>;
+    pub fn scoped_roles(&self, subject: &str, resource: &Resource) -> Vec<String>;
+    pub fn all_roles(&self, subject: &str) -> Vec<String>;
+    pub fn has_role(&self, subject: &str, role: &str) -> bool;
+    pub fn has_role_on(&self, subject: &str, role: &str, resource: &Resource) -> bool;
+    pub fn has_role_anywhere(&self, subject: &str, role: &str) -> bool;
+    pub fn subjects_with_role(&self, role: &str) -> Vec<String>;
+    pub fn subjects_with_role_on(&self, role: &str, resource: &Resource) -> Vec<String>;
+    pub fn resources_for(&self, subject: &str, role: &str) -> Vec<Resource>;
+    pub fn resources_with_role(&self, role: &str) -> Vec<Resource>;
+}
+```
+
+- `Resource::new` trims class and id; either empty gives `EmptyResource`; class
+  > 200 chars or id > 300 chars gives `InvalidResource`. Class is case-sensitive.
+- Subjects are trimmed; empty gives `EmptySubject`, over 200 chars gives
+  `InvalidSubject`. Roles are trimmed and ASCII-lowercased; allowed characters
+  are ASCII letters, digits, `_` and `-`, max 100 bytes; empty gives `EmptyRole`
+  and bad characters give `InvalidRole`. `"Admin"` and `" admin "` are the same
+  role `admin`.
+- `grant`/`grant_on` return `Ok(true)` only when a new assignment is inserted;
+  duplicate grants return `Ok(false)`. `revoke`/`revoke_on` return `Ok(true)`
+  only when an assignment is removed. `revoke_all` returns the count removed.
+- Global (`resource: None`) and scoped assignments are separate. `has_role`
+  checks global only; `has_role_on` checks exact resource only; `has_role_anywhere`
+  checks global or any scoped assignment. A global role does not appear in
+  `resources_for`.
+- All returned role/subject/resource lists are sorted and deduplicated. Query
+  methods never return errors: invalid or unknown subjects/roles give `false`
+  or an empty list.
+- Tests cover resource validation/trimming, normalization and idempotency,
+  invalid inputs, global vs scoped separation, revokes/counts, sorted queries
+  and invalid lookup arguments.
+
+### W7-D · wizard
+
+```rust
+pub enum WizardError { EmptySteps, EmptyStep, DuplicateStep(String), UnknownStep(String), AtFirstStep, AtLastStep, NotAtLastStep, AlreadyFinished }
+pub struct Wizard { /* private */ }
+impl Wizard {
+    pub fn new<S: AsRef<str>>(steps: &[S]) -> Result<Self, WizardError>;
+    pub fn steps(&self) -> &[String];
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn current_index(&self) -> usize;
+    pub fn current(&self) -> &str;
+    pub fn position(&self) -> (usize, usize);
+    pub fn step_index(&self, step: &str) -> Option<usize>;
+    pub fn is_first(&self) -> bool;
+    pub fn is_last(&self) -> bool;
+    pub fn is_finished(&self) -> bool;
+    pub fn visited(&self) -> Vec<&str>;
+    pub fn next_step(&self) -> Option<&str>;
+    pub fn previous_step(&self) -> Option<&str>;
+    pub fn next(&mut self) -> Result<&str, WizardError>;
+    pub fn previous(&mut self) -> Result<&str, WizardError>;
+    pub fn go_to(&mut self, step: &str) -> Result<&str, WizardError>;
+    pub fn finish(&mut self) -> Result<(), WizardError>;
+    pub fn restart(&mut self);
+}
+```
+
+- Construction rejects empty list (`EmptySteps`), blank name (`EmptyStep`) and
+  duplicate after trimming (`DuplicateStep`). Names are stored trimmed; step 0
+  is current and initially visited. `position()` is one-based `(index+1, len)`;
+  `is_empty()` is always false.
+- `next`/`previous` move one step and return the new current name; at the ends
+  they return `AtLastStep`/`AtFirstStep`. `next_step`/`previous_step` peek
+  without mutation. `go_to` trims the argument, accepts any known step
+  (including the current one), returns `UnknownStep` otherwise, and records
+  first visits without duplicates in `visited`.
+- `finish` succeeds only at the last step (`NotAtLastStep` otherwise) and sets
+  `is_finished`. After finishing, `next`, `previous`, `go_to` and `finish`
+  return `AlreadyFinished`; `restart` resets to step 0, clears `finished` and
+  resets `visited` to `[first]`. `WizardError` implements `Display` and
+  `std::error::Error`.
+- Tests cover validation, navigation and peeking, jumps and visit history,
+  finish gating, restart, and single-step wizards.
+
 <!-- APPEND-END -->

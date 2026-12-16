@@ -8,19 +8,21 @@ Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) al
 `active-job`, `toggles`, `inbound-email`, `fictory` and `iron`.
 
 **Status:** 0.1.0 delivered — the original 25 cards (30 crates), the 6 Wave 6
-backlog cards (7 crates) and the top 20 Rails gems wave (20 crates) are done:
-57 crates in this workspace, an Axum example app, and a backlog of more gems for
-the next boards. Workspace CI runs fmt, clippy (`-D warnings`) and
-`cargo test --workspace --all-features --locked`. See
+backlog cards (7 crates), Wave 7 (4 cards: 4 crates) and the top 20 Rails gems
+wave (20 crates) are done: 61 crates in this workspace, an Axum example app,
+and a backlog of more gems for the next boards. Workspace CI runs fmt, clippy
+(`-D warnings`) and `cargo test --workspace --all-features --locked`. See
 [`TASKS.md`](TASKS.md) for the board, estimates, wave plan, delivery log and
-backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for the original 30
-crates' public API contracts.
+backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for the public API
+contracts of the ordered waves.
 
-**Published:** all 37 earlier Rails crates are uploaded as standalone GitHub
-repositories with READMEs, MIT licenses, CI workflows, source archives,
-guides and how-and-why posts. The 20 newer top-20 Rails gem crates live in this
-workspace under `crates/<name>` with READMEs, tests, source archives, guides
-and how-and-why posts. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
+**Published:** 41 of 41 publication Rails crates and
+25 of 39 Python crates have live standalone GitHub
+repositories. The other 14 standalone repositories are queued behind
+GitHub's repository creation limit; their READMEs, MIT licenses, CI workflows,
+source archives, guides and how-and-why posts are already in this workspace and
+on the site. The 20 top-20 Rails gem crates also live
+in this workspace under `crates/<name>`. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
 [`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)
@@ -29,8 +31,9 @@ for every crate and link.
 ## Install
 
 No crate is on crates.io yet. Inside this workspace use path dependencies; each
-of the 30 earlier crates also installs from its standalone GitHub repository.
-Each crate README has its own install line and Online links. Example:
+crate with a live standalone GitHub repository also installs from git, and
+pending crates link their workspace source. Each crate README has its own
+install line and Online links. Example:
 
 ```toml
 [dependencies]
@@ -41,13 +44,15 @@ pagy = { path = "crates/pagy", features = ["axum"] }
 The workspace uses Rust 1.85 or newer, edition 2021. Tests and checks run
 offline against the committed `Cargo.lock`.
 
-## Crates on this board (57)
+## Crates on this board (61)
 | Area | Crate | Ports | Axum feature |
 |---|---|---|---|
 | Text | [`inflector`](crates/inflector/README.md) | ActiveSupport::Inflector | — |
 | Text | [`email-address`](crates/email-address/README.md) | email_address | — |
 | Text | [`public-suffix`](crates/public-suffix/README.md) | public_suffix | — |
 | Text | [`accept-language`](crates/accept-language/README.md) | http_accept_language | — |
+| Text | [`html-entities`](crates/html-entities/README.md) | htmlentities | — |
+| Text | [`truncate-html`](crates/truncate-html/README.md) | truncate_html | — |
 | Security | [`rotp`](crates/rotp/README.md) | rotp | — |
 | Security | [`lockbox`](crates/lockbox/README.md) | lockbox | — |
 | Security | [`secure-headers`](crates/secure-headers/README.md) | secure_headers | middleware |
@@ -56,6 +61,7 @@ offline against the committed `Cargo.lock`.
 | Security | [`jwt-auth`](crates/jwt-auth/README.md) | jwt / knock | extractor |
 | Security | [`strong-password`](crates/strong-password/README.md) | strong_password | — |
 | Auth | [`pundit`](crates/pundit/README.md) | pundit | — |
+| Auth | [`rolify`](crates/rolify/README.md) | rolify | — |
 | Data | [`hashid`](crates/hashid/README.md) | hashids / hashid-rails | — |
 | Data | [`money`](crates/money/README.md) | money + monetize | — |
 | Data | [`blueprinter`](crates/blueprinter/README.md) | blueprinter | — |
@@ -89,6 +95,7 @@ offline against the committed `Cargo.lock`.
 | Flow | [`interactor`](crates/interactor/README.md) | interactor | — |
 | Flow | [`scientist`](crates/scientist/README.md) | scientist | — |
 | Flow | [`wisper`](crates/wisper/README.md) | wisper | — |
+| Flow | [`wizard`](crates/wizard/README.md) | wicked | — |
 | Web | [`pagy`](crates/pagy/README.md) | pagy | extractor |
 | Web | [`turbo-rails`](crates/turbo-rails/README.md) | turbo-rails | responses |
 | Web | [`request-store`](crates/request-store/README.md) | request_store | middleware |
@@ -133,7 +140,7 @@ crates/<crate>/          one port per crate: src/, tests/, README.md, Cargo.toml
 examples/axum-gemstack/  Axum integration example (README.md, src/, tests/)
 docs/CONTRACTS.md        public API contract of every crate on the board
 docs/PUBLICATION.md      publication map and site links
-TASKS.md                 the board (31 cards: 24 wave cards + W5 + 6 Wave 6 cards, plus the top 20 wave) and backlog
+TASKS.md                 the board (35 cards: 24 wave cards + W5 + 6 Wave 6 cards + 4 Wave 7 cards, plus the top 20 wave) and backlog
 AGENTS.md                card rules for agents
 ```
 

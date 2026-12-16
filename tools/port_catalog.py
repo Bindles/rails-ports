@@ -26,8 +26,14 @@ TOPICS = {
     "python": ["rustports", "python", "rust", "port"],
 }
 
+# Rails catalog crates whose standalone repository is queued behind GitHub's
+# repository creation limit. Their source, tests and archives are already in
+# the rails-ports workspace and on the shared site.
+PENDING_RAILS_REPOS: set[str] = set()
+
 LIVE_PYTHON_REPOS = (
     "babel",
+    "base58",
     "bleach",
     "cachetools",
     "configparser",
@@ -36,8 +42,11 @@ LIVE_PYTHON_REPOS = (
     "deepdiff",
     "dotenv",
     "feedparser",
+    "humanize",
     "isodate",
     "itsdangerous",
+    "jsonpatch",
+    "jsonpointer",
     "jsonschema",
     "jwt",
     "markdown",
@@ -45,6 +54,7 @@ LIVE_PYTHON_REPOS = (
     "more-itertools",
     "requests",
     "schedule",
+    "semver-lite",
     "tabulate",
     "werkzeug",
 )
@@ -141,6 +151,22 @@ def repo_url(name: str) -> str:
     return f"{GITHUB_ORG}/{repo_for(name)}"
 
 
+def standalone_live(name: str, group: str) -> bool:
+    """Return True when the standalone GitHub repository already exists."""
+    if group == "rails":
+        return name not in PENDING_RAILS_REPOS
+    return name in LIVE_PYTHON_REPOS
+
+
+def source_url(name: str, group: str) -> str:
+    """Best current source link: the standalone repo or the workspace tree."""
+    if standalone_live(name, group):
+        return repo_url(name)
+    if group == "rails":
+        return f"{GITHUB_ORG}/rails-ports/tree/main/crates/{name}"
+    return f"{GITHUB_ORG}/rails-ports/tree/main/python-ports/crates/{name}"
+
+
 def archive_url(name: str) -> str:
     return f"{SITE_URL}/packages/{repo_for(name)}.tar.gz.base64.txt"
 
@@ -152,7 +178,16 @@ def github_archive_url(name: str) -> str:
 def publication_counts(crates: list[dict], include_remote_extra: bool = False) -> dict[str, int]:
     rails = sum(1 for c in crates if c["group"] == "rails")
     python = len(crates) - rails
+    live_rails = sum(
+        1 for c in crates if c["group"] == "rails" and standalone_live(c["name"], "rails")
+    )
+    pending_rails = rails - live_rails
+    live_python = sum(
+        1 for c in crates if c["group"] == "python" and standalone_live(c["name"], "python")
+    )
+    pending_python = python - live_python
     extra = len(EXTRA_REMOTE_CRATES) if include_remote_extra else 0
+    extra_live = sum(1 for c in EXTRA_REMOTE_CRATES if c.get("repo")) if include_remote_extra else 0
     rails += extra
     new = len(crates) + extra
     guides = new + 4
@@ -166,6 +201,12 @@ def publication_counts(crates: list[dict], include_remote_extra: bool = False) -
         "crates": guides,
         "pages": guides + posts + 8,
         "repos": new + 4 + 1,
+        "live_rails": live_rails + extra_live,
+        "pending_rails": pending_rails + (extra - extra_live),
+        "live_python": live_python,
+        "pending_python": pending_python,
+        "live": live_rails + extra_live + live_python,
+        "pending": pending_rails + pending_python + (extra - extra_live),
     }
 
 
@@ -355,7 +396,7 @@ def online_refs_block(crate: dict) -> str:
     return (
         "Online: [GitHub][port-repo] · [Docs][port-docs] ·\n"
         "[How and why][port-blog] · [Map][port-map].\n\n"
-        f"[port-repo]: {repo_url(name)}\n"
+        f"[port-repo]: {source_url(name, crate['group'])}\n"
         f"[port-docs]: {docs_url(name)}\n"
         f"[port-blog]: {blog_url(name)}\n"
         f"[port-map]: {MAP_URL}"
@@ -537,6 +578,9 @@ def load_crates() -> list[dict]:
                 "group": group,
                 "kind_label": "Rails gem port" if group == "rails" else "Python package port",
                 "repo": repo,
+                "repo_url": source_url(name, group),
+                "standalone_url": repo_url(name),
+                "standalone_live": standalone_live(name, group),
                 "description": pkg.get("description", ""),
                 "title": title[2:].strip(),
                 "version": version,

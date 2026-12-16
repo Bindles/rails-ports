@@ -1,0 +1,11 @@
+[package]
+name = "jsonpointer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "RFC 6901 JSON Pointer parsing, resolution, set and remove helpers shaped like Python's jsonpointer package."
+
+[dependencies]
+serde_json.workspace = true

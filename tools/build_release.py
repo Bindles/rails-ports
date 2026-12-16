@@ -54,11 +54,25 @@ def publication_counts(crates: list[dict]) -> dict[str, int]:
     extras = remote_extras(crates)
     extra_rails = sum(1 for c in extras if c["group"] == "rails")
     extra_python = sum(1 for c in extras if c["group"] == "python")
+    extra_live_rails = sum(
+        1
+        for c in extras
+        if c["group"] == "rails" and "/rails-ports/tree/" not in crate_repo_url(c)
+    )
+    extra_live_python = sum(
+        1
+        for c in extras
+        if c["group"] == "python" and "/rails-ports/tree/" not in crate_repo_url(c)
+    )
     new = base["new"] + len(extras)
     rails = base["rails"] + extra_rails
     python = base["python"] + extra_python
     guides = new + 4
     posts = new + 6
+    live_rails = base["live_rails"] + extra_live_rails
+    pending_rails = base["pending_rails"] + (extra_rails - extra_live_rails)
+    live_python = base["live_python"] + extra_live_python
+    pending_python = base["pending_python"] + (extra_python - extra_live_python)
     return {
         "rails": rails,
         "python": python,
@@ -68,6 +82,12 @@ def publication_counts(crates: list[dict]) -> dict[str, int]:
         "crates": guides,
         "pages": guides + posts + 8,
         "repos": new + 4 + 1,
+        "live_rails": live_rails,
+        "pending_rails": pending_rails,
+        "live_python": live_python,
+        "pending_python": pending_python,
+        "live": live_rails + live_python,
+        "pending": pending_rails + pending_python,
     }
 
 
@@ -88,6 +108,25 @@ def crate_label(crate: dict) -> str:
 
 def crate_repo_url(crate: dict) -> str:
     return crate.get("repo_url") or f"{pc.GITHUB_ORG}/{crate.get('repo', pc.repo_for(crate['name']))}"
+
+
+def crate_is_live(crate: dict) -> bool:
+    if "standalone_live" in crate:
+        return bool(crate["standalone_live"])
+    return "/rails-ports/tree/" not in crate_repo_url(crate)
+
+
+def crate_readme_url(crate: dict) -> str:
+    url = crate_repo_url(crate)
+    if "/tree/main/" in url:
+        return url.replace("/tree/main/", "/blob/main/") + "/README.md"
+    return f"{url}#readme"
+
+
+def crate_archive_link(crate: dict) -> str:
+    if crate_is_live(crate):
+        return pc.github_archive_url(crate["name"])
+    return pc.archive_url(crate["name"])
 
 
 def ensure_refs():
@@ -399,25 +438,35 @@ def doc_page(crate: dict) -> str:
     name = crate["name"]
     repo = crate["repo"]
     md = pc.clean_for_docs(crate["standalone_readme"])
-    body_html, _ = pc.render_blocks(md, repo_for_links=repo)
+    if crate_is_live(crate):
+        body_html, _ = pc.render_blocks(md, repo_for_links=repo)
+    else:
+        body_html, _ = pc.render_blocks(md, repo_for_links=None)
+        workspace_license = (
+            "https://github.com/Bindles/rails-ports/blob/main/LICENSE"
+            if crate["group"] == "rails"
+            else "https://github.com/Bindles/rails-ports/blob/main/python-ports/LICENSE"
+        )
+        body_html = body_html.replace('href="LICENSE"', f'href="{workspace_license}"')
     desc = crate["description"]
     title = f"{name} guide — {crate['kind_label'].lower()} — Bindles Rust"
+    source = crate_repo_url(crate)
     body = f"""  <article class="post">
     <p class="meta">Guide · {name} {crate['version']} · MIT · MSRV {crate['msrv']} · {crate['kind_label']}</p>
     <h1>{html.escape(name)}</h1>
     <p class="sub">{html.escape(desc)}</p>
     <p class="sub" style="font-size:.95rem">
-      <a href="{pc.repo_url(name)}">GitHub</a> ·
-      <a href="{pc.repo_url(name)}#readme">README</a> ·
+      <a href="{source}">GitHub</a> ·
+      <a href="{crate_readme_url(crate)}">README</a> ·
       <a href="{pc.blog_url(name)}">How and why</a> ·
-      <a href="{pc.github_archive_url(name)}">Source archive</a> ·
+      <a href="{crate_archive_link(crate)}">Source archive</a> ·
       <a href="/map">Map</a>
     </p>
     {toc_html(body_html)}
 {body_html}
-    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="{pc.repo_url(name)}">Source on GitHub</a></p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="{source}">Source on GitHub</a></p>
   </article>"""
-    return page_shell(title, desc, body, active="docs", github=pc.repo_url(name))
+    return page_shell(title, desc, body, active="docs", github=source)
 
 
 def _render_ports_line(crate: dict) -> str:
@@ -458,8 +507,8 @@ def blog_page(crate: dict) -> str:
         "## Where to go next",
         "",
         f"Read the [{name} guide]({pc.docs_url(name)}) for install steps, the API table and tests. "
-        f"Browse the [port map]({PROD_URL}/map), the [source on GitHub]({pc.repo_url(name)}), "
-        f"or the [source archive]({pc.github_archive_url(name)}).",
+        f"Browse the [port map]({PROD_URL}/map), the [source on GitHub]({crate_repo_url(crate)}), "
+        f"or the [source archive]({crate_archive_link(crate)}).",
         "",
     ])
     blog_md = "\n".join(parts)
@@ -473,9 +522,9 @@ def blog_page(crate: dict) -> str:
     <h1>{html.escape(name)}: how it works, and why</h1>
     <p class="sub">{html.escape(desc)}</p>
 {body_html}
-    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/{name}">Read the {name} guide</a> · <a href="{pc.repo_url(name)}">Source on GitHub</a></p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/{name}">Read the {name} guide</a> · <a href="{crate_repo_url(crate)}">Source on GitHub</a></p>
   </article>"""
-    return page_shell(title, desc, body, active="blog", github=pc.repo_url(name))
+    return page_shell(title, desc, body, active="blog", github=crate_repo_url(crate))
 
 
 def old_page_meta(path: Path) -> dict:
@@ -540,11 +589,12 @@ def map_page(crates: list[dict]) -> str:
     <p class="sub">One map for the whole set. Each crate links to its source, its guide and the how-and-why post that explains its design and limits.</p>
     <div class="callout">
       <strong>Start with a guide.</strong> Every package has a README, MIT license,
-      CI workflow, a full guide and a how-and-why post. All {n['rails']} Rails ports
-      live in GitHub source repositories (standalone, or in <code>rails-ports</code> for the newest
-      batch), and {len(pc.LIVE_PYTHON_REPOS)} of {n['python']} Python ports have standalone
-      repositories; the other {n['python'] - len(pc.LIVE_PYTHON_REPOS)} Python repositories are
-      listed as pending in
+      CI workflow, a full guide and a how-and-why post. {n['live_rails']} of {n['rails']} Rails ports
+      and {n['live_python']} of {n['python']} Python ports have live standalone
+      repositories. The other {n['pending_rails'] + n['pending_python']} standalone
+      repositories are pending GitHub's repository creation limit; their source lives in
+      <code>rails-ports</code>, and links below go to the workspace source when a standalone
+      repository is still queued. The pending list is in
       <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The
       <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map README</a>
       mirrors this list, and the <a href="/docs/">guide index</a> and <a href="/blog/">blog index</a>
@@ -605,7 +655,7 @@ def landing_page(crates: list[dict]) -> str:
     <div class="wrap">
       <div class="callout">
         <strong>All packages are documented; repositories are live in stages.</strong>
-        All {n['rails']} Rails gems and {n['python']} Python packages have READMEs, MIT licenses, CI workflows, full docs guides, how-and-why posts, source archives and map entries. All {n['rails']} Rails ports are live in GitHub source repositories (standalone, or in <code>rails-ports</code> for the newest batch), and {len(pc.LIVE_PYTHON_REPOS)} of {n['python']} Python ports have standalone repositories; the other {n['python'] - len(pc.LIVE_PYTHON_REPOS)} Python repositories await GitHub's limit of 10 new repositories per UTC hour. The pending list is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
+        All {n['rails']} Rails gems and {n['python']} Python packages have READMEs, MIT licenses, CI workflows, full docs guides, how-and-why posts, source archives and map entries. {n['live_rails']} Rails ports and {n['live_python']} Python ports have live standalone repositories; the other {n['pending_rails'] + n['pending_python']} standalone repositories are queued behind GitHub's limit of 10 new repositories per UTC hour. Their source lives in <code>rails-ports</code> and this site links the workspace source while a repository is pending. The pending list is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
       </div>
       <div class="cards">
         <a class="card" href="/map"><span class="kicker">Map</span><strong>{n['crates']} crates · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
@@ -827,6 +877,111 @@ test("pages stay static and self-contained", async () => {
 """
 
 
+def workload_board(crates: list[dict]) -> str:
+    n = publication_counts(crates)
+    rows: list[tuple[str, str, str, str]] = [
+        ("GEM-01", "`interactor_rs`", "done", "[Bindles/interactor](https://github.com/Bindles/interactor) — published separately; the workspace `interactor` crate is the core for the board"),
+        ("GEM-02", "`wisper_rs`", "done", "[Bindles/wisper](https://github.com/Bindles/wisper) — published separately; the workspace `wisper` crate is the core for the board"),
+        ("GEM-03", "`double-entry`", "done", "[Bindles/double-entry](https://github.com/Bindles/double-entry)"),
+        ("GEM-04", "`acts-as-list`", "done", "[Bindles/acts-as-list](https://github.com/Bindles/acts-as-list)"),
+        ("GEM-05", "`ancestry`", "done", "[Bindles/ancestry](https://github.com/Bindles/ancestry)"),
+        ("GEM-06", "`taggable`", "done", "[Bindles/taggable](https://github.com/Bindles/taggable)"),
+        ("GEM-07", "`event-store`", "planned", "Not on the current board."),
+        ("GEM-08", "`blueprinter`", "done", "[crates/blueprinter](https://github.com/Bindles/rails-ports/tree/main/crates/blueprinter)"),
+        ("GEM-09", "`counter-cache`", "done", "[crates/counter-cache](https://github.com/Bindles/rails-ports/tree/main/crates/counter-cache)"),
+        ("GEM-10", "`strong-migrations`", "done", "[crates/strong-migrations](https://github.com/Bindles/rails-ports/tree/main/crates/strong-migrations)"),
+        ("GEM-11", "`votable`", "planned", "Not on the current board."),
+        ("GEM-12", "`hashid`", "done", "[crates/hashid](https://github.com/Bindles/rails-ports/tree/main/crates/hashid) (renamed from `hashids`)"),
+        ("GEM-13", "`request-store`", "done", "[crates/request-store](https://github.com/Bindles/rails-ports/tree/main/crates/request-store)"),
+        ("GEM-14", "`lograge`", "done", "[crates/lograge](https://github.com/Bindles/rails-ports/tree/main/crates/lograge)"),
+        ("GEM-15", "`split`", "planned", "Not on the current board."),
+        ("GEM-16", "`inertia`", "planned", "Not on the current board."),
+        ("GEM-17", "`email-address`", "done", "[crates/email-address](https://github.com/Bindles/rails-ports/tree/main/crates/email-address)"),
+        ("GEM-18", "`meta-tags`", "done", "[crates/meta-tags](https://github.com/Bindles/rails-ports/tree/main/crates/meta-tags)"),
+        ("GEM-19", "`turbo-rails`", "done", "[crates/turbo-rails](https://github.com/Bindles/rails-ports/tree/main/crates/turbo-rails)"),
+        ("GEM-20", "`accept-language`", "done", "[crates/accept-language](https://github.com/Bindles/rails-ports/tree/main/crates/accept-language)"),
+        ("GEM-21", "`ahoy`", "planned", "Not on the current board."),
+        ("GEM-22", "`noticed`", "done", "[crates/noticed](https://github.com/Bindles/rails-ports/tree/main/crates/noticed)"),
+        ("GEM-23", "`wizard`", "done", "[crates/wizard](https://github.com/Bindles/rails-ports/tree/main/crates/wizard) — Wave 7, ports `wicked`"),
+        ("GEM-24", "`cancan`", "done", "[crates/cancan](https://github.com/Bindles/rails-ports/tree/main/crates/cancan)"),
+        ("GEM-25", "`ice-cube`", "done", "[crates/ice-cube](https://github.com/Bindles/rails-ports/tree/main/crates/ice-cube)"),
+        ("GEM-26", "`fugit`", "done", "[crates/fugit](https://github.com/Bindles/rails-ports/tree/main/crates/fugit)"),
+        ("GEM-27", "`business-time`", "planned", "Not on the current board."),
+        ("GEM-28", "`groupdate`", "planned", "Not on the current board."),
+        ("GEM-29", "`timecop`", "done", "[crates/timecop](https://github.com/Bindles/rails-ports/tree/main/crates/timecop)"),
+        ("GEM-30", "`vcr`", "done", "[crates/vcr](https://github.com/Bindles/rails-ports/tree/main/crates/vcr)"),
+        ("GEM-31", "`liquid`", "planned", "Not on the current board."),
+        ("GEM-32", "`sanitize`", "planned", "Rails HTML sanitizer is not on the current board."),
+        ("GEM-33", "`jsonapi`", "planned", "Not on the current board."),
+        ("GEM-34", "`html-pipeline`", "planned", "Not on the current board."),
+        ("GEM-35", "`terminal-table`", "planned", "Not on the current board."),
+        ("GEM-36", "`mime-types`", "planned", "Not on the current board."),
+        ("GEM-37", "`rack-attack` fix + adapters", "planned", "Private repository; unchanged."),
+        ("GEM-38", "Axum adapter batch", "partial", "Several workspace crates expose their own `axum` feature; a separate adapter batch is not tracked."),
+        ("GEM-39", "Iron adapter shims", "planned", "Not tracked on the current board."),
+        ("GEM-40", "`larevl-rs` adapters", "blocked", "`Bindles/larevl-rs` returns 404."),
+        ("GEM-41", "Site pages and tests", "done", f"The site now has {n['pages']} pages with tests and a link checker."),
+        ("GEM-42", "Release and Bindles map", "partial", "Checklist, map README, scorecard and publication docs are updated; crates.io publish and new repositories wait for owner credentials and GitHub's rate limit."),
+    ]
+    table = "\n".join(
+        f"| {card} | {name} | {status} | {detail} |" for card, name, status, detail in rows
+    )
+    return f"""# Rails gems to Rust — workload board (original GEM plan)
+
+This was the first 42-card plan for the Rails-to-Rust site. The day-to-day
+boards now live in the two workspaces:
+
+- `Bindles/rails-ports/TASKS.md` — **{n['rails']} Rails catalog crates** plus the
+  earlier waves, backlog and delivery logs.
+- `Bindles/python-ports/TASKS.md` — **{n['python']} Python catalog crates** with
+  their contracts, card briefs and backlog.
+- `Bindles/rust-ports/TOP20.md` — the top 20 Rails wave that supplied many of
+  the original GEM crates.
+- `docs/PUBLICATION.md` in `rails-ports` — every live and pending repository,
+  guide and how-and-why post.
+
+Current site totals (16 December 2026): **{n['new']} new crates**
+({n['rails']} Rails gems including 26 extra Rails ports, and {n['python']} Python
+packages), plus the four earlier crates and the Go auth port; **{n['guides']} guides**
+(including the earlier guides), **{n['posts']} posts**, **{n['pages']} pages** and
+**{n['new']} source archives**.
+
+## Original GEM cards mapped to the current work
+
+Of the 42 original cards, 24 are done, 2 are partial (GEM-38 and GEM-42), 1 is
+blocked (GEM-40) and 15 remain planned. The six Wave 2 crates were published
+first; the later crates landed in the `rails-ports` catalog under their final
+crate names and have guides, how-and-why posts and source archives on this
+site.
+
+| Card | Original target | Status | Where it lives now |
+|---|---|---|---|
+{table}
+
+## Ground rules kept from this plan
+
+1. Contracts first: types, operations, error cases and tests are written down
+   before or with the code (`docs/CONTRACTS.md` in each workspace).
+2. One card owns its exact paths; shared files are updated by the integrator.
+3. Flat waves of at most six cards, each file-disjoint.
+4. Definition of done: source, doc comments with a runnable doctest,
+   integration tests, README with install and limits, and offline fmt, clippy
+   (`-D warnings`), test and doc checks.
+5. No silent weakening: failures are fixed, not hidden.
+
+## What is not done
+
+- No crate is published to crates.io. Standalone repository creation for the
+  newest 23 catalog crates and 20 top-20 Rails workspace crates waits behind
+  GitHub's repository creation limit; their source lives in `rails-ports` and
+  all links point there until the repositories exist.
+- Separate Axum, Iron and `larevl-rs` adapter crates are not part of the current
+  board; web-aware crates expose their own optional `axum` feature.
+- `Bindles/rack-attack` remains private and unchanged.
+- The 15 planned GEM cards above are still open and can be scheduled later.
+"""
+
+
 def site_readme(crates: list[dict]) -> str:
     n = publication_counts(crates)
     return f"""# Bindles Rust ports — website
@@ -840,7 +995,7 @@ no JavaScript, no tracking, no external assets, no client-side routing.
 
 Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports).
 
-The Rails-to-Rust port backlog, wave plan and status live in
+The original GEM workload plan and its mapping to the current boards live in
 [WORKLOAD.md](WORKLOAD.md).
 
 ## Live site
@@ -851,10 +1006,12 @@ The earlier copies, <https://rust-ports-bnb0zs.freebuff.site> and
 <https://bindles-rust-ports-qr8ppo.freebuff.site>, remain online with the
 older pages. The current site includes all earlier pages plus the new map,
 {n['guides']} guides, {n['posts']} how-and-why posts and {n['new']} source archives.
-All {n['rails']} Rails ports are live in GitHub source repositories (standalone, or
-in `rails-ports` for the newest batch), plus {len(pc.LIVE_PYTHON_REPOS)} of
-{n['python']} Python standalone repositories; the other
-{n['python'] - len(pc.LIVE_PYTHON_REPOS)} are listed as pending in `docs/PUBLICATION.md`.
+{n['live_rails']} of {n['rails']} Rails ports and {n['live_python']} of
+{n['python']} Python ports have live standalone repositories; the other
+{n['pending']} are queued behind GitHub's repository limit and listed in
+`docs/PUBLICATION.md`. Every crate has a README, guide, how-and-why post and
+source archive, and links use the workspace source when a standalone repository
+is still pending.
 
 ## Pages
 
@@ -1040,6 +1197,7 @@ def build_site(crates: list[dict], archives: list[Path]) -> Path:
         raise ValueError("check-links refs pattern changed")
     write_text(site_repo / "check-links.mjs", check_links)
     write_text(site_repo / "README.md", site_readme(crates))
+    write_text(site_repo / "WORKLOAD.md", workload_board(crates))
     # Source archive list is ready; the map/site repo sync tarballs are added by build_all.
     return site_repo
 
@@ -1060,7 +1218,7 @@ def build_bindles(crates: list[dict]) -> Path:
         for c in items:
             label = crate_label(c)
             url = crate_repo_url(c)
-            readme_link = f"{url}/README.md" if "/tree/" in url else f"{url}#readme"
+            readme_link = crate_readme_url(c)
             out.append(
                 f"| [{label}]({url}) | 0.1.0 | {c['description']} | "
                 f"[README]({readme_link}) · [docs]({pc.docs_url(c['name'])}) · "
@@ -1068,15 +1226,16 @@ def build_bindles(crates: list[dict]) -> Path:
             )
         return "\n".join(out)
 
-    live_rails_repos = sum(1 for c in rails if "/rails-ports/tree/" not in crate_repo_url(c))
+    live_rails_repos = n["live_rails"]
     tree_rails = len(rails) - live_rails_repos
-    live_python = len(pc.LIVE_PYTHON_REPOS)
-    pending_python = len(python) - live_python
+    live_python = n["live_python"]
+    pending_python = n["pending_python"]
+    pending_workspace_rails = tree_rails
     live_standalone = live_rails_repos + live_python + 4 + 1
     layout_sentence = (
         "Each crate is a standalone repository."
         if tree_rails == 0
-        else f"{live_rails_repos} Rails crates have live standalone repositories; the newest {tree_rails} Rails crates live in `rails-ports` under `crates/` until their standalone repositories are created."
+        else f"{live_rails_repos} Rails crates have live standalone repositories; {tree_rails} Rails crates live in `rails-ports` under `crates/` until their standalone repositories are created."
     )
     pending_note = ""
     if pending_python or tree_rails:
@@ -1086,7 +1245,7 @@ def build_bindles(crates: list[dict]) -> Path:
                 f"the other {pending_python} Python standalone repositories await GitHub's limit of 10 new repositories per UTC hour (see `docs/PUBLICATION.md` in `rails-ports`)"
             )
         if tree_rails:
-            pieces.append(f"{tree_rails} Rails crates live in `rails-ports` under `crates/`")
+            pieces.append(f"{pending_workspace_rails} Rails crates live in `rails-ports` under `crates/`")
         joined = "; and ".join(pieces)
         pending_note = " " + joined[0].upper() + joined[1:] + "."
 
@@ -1151,9 +1310,77 @@ switch and the map and site updates.
     readme = pattern.sub(lambda _m: new_section, readme, count=1)
     readme_path.write_text(readme)
 
-    # Release checklist: include the extra Rails ports that share the site.
+    # Release checklist: regenerate the catalog repositories and the extra Rails ports.
     release_path = bindles / "RELEASE.md"
     release = release_path.read_text()
+    catalogue_live = sum(1 for c in crates if crate_is_live(c))
+    catalogue_pending = len(crates) - catalogue_live
+    main_lines = [
+        f"## Publication crate repositories ({len(crates)})",
+        "",
+        f"The {n['rails']} Rails gems and {n['python']} Python packages in the publication catalog",
+        f"are each a single-crate repository once created. {catalogue_live} standalone",
+        f"repositories are live and {catalogue_pending} are pending GitHub's repository",
+        "creation limit; pending entries link their workspace source below. All are",
+        "0.1.0, none has `publish = false`, and each README and guide installs from git",
+        "until a crates.io release. Publish `inflector` before `friendly-id`, and",
+        "`markupsafe` before `markdown`; replace the git dependency with a version",
+        "dependency at that point. The source archives on",
+        f"<{PROD_URL}/packages/> match the repository contents.",
+        "",
+        "| Order | Crate | Repository | Version now | Notes |",
+        "|---|---|---|---|---|",
+    ]
+    for c in crates:
+        crate_name = c["name"]
+        full_name = pc.repo_url(crate_name)
+        if crate_is_live(c):
+            repo_cell = f"[{full_name}]({full_name})"
+            note = "Independent. No path dependencies."
+        else:
+            source = crate_repo_url(c)
+            repo_cell = f"[workspace source]({source}) (pending; target `{full_name}`)"
+            note = "Workspace crate; standalone repository pending GitHub limit."
+        order = 1
+        if crate_name == "friendly-id":
+            order = 2
+            if crate_is_live(c):
+                note = "Publish `inflector` first; git dependency becomes a version pin."
+            else:
+                note += " Publish `inflector` first."
+        elif crate_name == "markdown":
+            order = 2
+            if crate_is_live(c):
+                note = "Publish `markupsafe` first; git dependency becomes a version pin."
+            else:
+                note += " Publish `markupsafe` first."
+        elif c["group"] == "python" and "serde_json" in (c["manifest"].get("dependencies") or {}):
+            serde_note = "Uses `serde_json` from crates.io."
+            note = (
+                f"Independent. {serde_note}"
+                if crate_is_live(c)
+                else f"Workspace crate; standalone repository pending GitHub limit. {serde_note}"
+            )
+        main_lines.append(
+            f"| {order} | `{crate_name}` | {repo_cell} | {c['version']} | {note} |"
+        )
+    main_section = "\n".join(main_lines) + "\n\n"
+    main_pattern = re.compile(
+        r"## (?:New standalone crates|Publication crate repositories) \(\d+\)\n.*?(?=## Additional Rails ports \(\d+\)\n)",
+        re.S,
+    )
+    if main_pattern.search(release):
+        release = main_pattern.sub(lambda _m: main_section, release, count=1)
+    else:
+        extra_marker = "## Additional Rails ports"
+        if extra_marker in release:
+            release = release.replace(extra_marker, main_section + extra_marker, 1)
+        else:
+            marker = "## Before the first release (once)"
+            if marker in release:
+                release = release.replace(marker, main_section + marker, 1)
+            else:
+                release = release.rstrip() + "\n\n" + main_section
     extras = remote_extras(crates)
     standalone_extras = [c for c in extras if "/rails-ports/tree/" not in crate_repo_url(c)]
     workspace_extras = [c for c in extras if "/rails-ports/tree/" in crate_repo_url(c)]
@@ -1213,16 +1440,15 @@ switch and the map and site updates.
     # Quality scorecard: record this pass.
     quality_path = bindles / "QUALITY.md"
     quality = quality_path.read_text()
-    note = f"""- **Publication pass (16 December 2026)**: {n['new']} Rust ports
-  ({n['rails']} Rails gems, {n['python']} Python packages) documented on the
-  shared site and map with README, LICENSE, guide, how-and-why post and source
-  archive. All {n['rails']} Rails ports are live in GitHub source repositories
-  (standalone, or in `rails-ports` for the newest batch); {live_python} of
-  {n['python']} Python ports are live as standalone repositories, and the other
-  {pending_python} await GitHub's limit of 10 new repositories per UTC hour (see
-  `docs/PUBLICATION.md` in the `rails-ports` workspace). The `rust-ports` site
-  has {n['pages']} pages including `/map`, and the README map has a row for
-  every crate plus the site. Name overlaps with unrelated newer repos use
+    note = f"""- **Publication pass (16 December 2026)**: {n['new']} documented Rust ports
+  ({n['rails']} Rails gems, {n['python']} Python packages, plus the earlier set)
+  with README, LICENSE, guide, how-and-why post and source archive. {n['live_rails']}
+  of {n['rails']} Rails ports and {n['live_python']} of {n['python']} Python ports
+  have live standalone repositories; the other {n['pending_rails'] + n['pending_python']}
+  standalone repositories await GitHub's repository creation limit and link their
+  workspace source (see `docs/PUBLICATION.md` in the `rails-ports` workspace). The
+  `rust-ports` site has {n['pages']} pages including `/map`, and the README map has a
+  row for every crate plus the site. Name overlaps with unrelated newer repos use
   `wisper-rs`, `interactor-rs` and `dotenv-rs`.
 """
     qpattern = re.compile(r"- \*\*Publication pass \(16 December 2026\)\*\*:.*?(?=\n\n|\Z)", re.S)

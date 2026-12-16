@@ -126,6 +126,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "base58"
+version = "0.1.0"
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -565,6 +569,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonpatch"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "jsonpointer"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "jsonschema"
 version = "0.1.0"
 dependencies = [
@@ -783,6 +801,10 @@ version = "0.1.0"
 dependencies = [
  "chrono",
 ]
+
+[[package]]
+name = "semver-lite"
+version = "0.1.0"
 
 [[package]]
 name = "serde"

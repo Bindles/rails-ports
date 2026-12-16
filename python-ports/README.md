@@ -1,13 +1,13 @@
 # python-ports
 
 Rust ports of Python ecosystem packages, shaped for the `axum` / `tower` /
-`http` stack. One Cargo workspace, 35 small library crates and one example
+`http` stack. One Cargo workspace, 39 small library crates and one example
 Axum app. Each crate keeps the Python package's concepts, defaults and
 well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 
 **Publication:** site guides, how-and-why posts and source archives exist
-for all 35 crates. On GitHub, 20 standalone Python
-repositories (`babel`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `isodate`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `tabulate`, `werkzeug`) are live; the other 15 are pending GitHub's limit
+for all 39 crates. On GitHub, 25 standalone Python
+repositories (`babel`, `base58`, `bleach`, `cachetools`, `configparser`, `croniter`, `dateutil`, `deepdiff`, `dotenv`, `feedparser`, `humanize`, `isodate`, `itsdangerous`, `jsonpatch`, `jsonpointer`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `more-itertools`, `requests`, `schedule`, `semver-lite`, `tabulate`, `werkzeug`) are live; the other 14 are pending GitHub's limit
 of 10 new repositories per UTC hour. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/) and
 [`docs/PUBLICATION.md`](../docs/PUBLICATION.md).
@@ -51,8 +51,12 @@ of 10 new repositories per UTC hour. See the [port map](https://bindles-rust-por
 | 6 | [`num2words`](crates/num2words) | num2words | Cardinal, ordinal and ordinal-numeral words in en/fr/de/es |
 | 6 | [`titlecase`](crates/titlecase) | titlecase | Smart title casing with small words, acronyms and callbacks |
 | 6 | [`pyphen`](crates/pyphen) | pyphen | Liang hyphenation patterns, `.dic` parsing and a curated en_US list |
+| 7 | [`base58`](crates/base58) | base58 | Base58 encoding and decoding with custom alphabets |
+| 7 | [`semver-lite`](crates/semver-lite) | semver | Strict SemVer 2.0.0 parsing, display and precedence comparison |
+| 7 | [`jsonpointer`](crates/jsonpointer) | jsonpointer | RFC 6901 JSON Pointer resolution, set and remove |
+| 7 | [`jsonpatch`](crates/jsonpatch) | jsonpatch | RFC 6902 JSON Patch parse and apply with typed operations |
 
-Totals: 35 crates, 28 wave cards plus one integration card, 92 backlog
+Totals: 39 crates, 32 wave cards plus one integration card, 88 backlog
 packages. The board, estimates and backlog live in [`TASKS.md`](TASKS.md); the
 binding API for each crate is in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
 
@@ -67,7 +71,9 @@ binding API for each crate is in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
   reference links, footnotes or nested lists; `feedparser` has no DTD or
   entity expansion; `babel` covers five locales and the core number/date
   surface; `num2words` covers four languages and integer forms; `pyphen`
-  bundles a curated word list rather than full LibreOffice dictionaries).
+  bundles a curated word list rather than full LibreOffice dictionaries;
+  `semver-lite` parses strict SemVer 2.0.0 only; `jsonpointer` covers RFC 6901
+  and `jsonpatch` covers RFC 6902 without JSON diff generation).
 - No network access at build or test time. All tests are offline and
   deterministic.
 

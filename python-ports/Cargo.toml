@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/slugify",
+    "crates/base58",
     "crates/inflect",
     "crates/humanize",
     "crates/nanoid",
@@ -23,6 +24,8 @@ members = [
     "crates/tabulate",
     "crates/feedparser",
     "crates/jsonschema",
+    "crates/jsonpatch",
+    "crates/jsonpointer",
     "crates/dotenv",
     "crates/configparser",
     "crates/passlib",
@@ -36,6 +39,7 @@ members = [
     "crates/num2words",
     "crates/titlecase",
     "crates/pyphen",
+    "crates/semver-lite",
     "examples/axum-pystack",
 ]
 
