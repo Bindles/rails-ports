@@ -132,11 +132,13 @@ crates; they are listed under [Pending standalone repositories](#pending-standal
 
 ## Pending standalone repositories (34)
 
-These crates have a standalone repository tree (README, MIT license, CI/sync
-workflows), source archive, guide, how-and-why post and map entry ready. Their
-standalone GitHub repository has
-not been created yet because GitHub limits new repository creation per hour.
-They are queued for a later window.
+The 14 pending catalog crates have a standalone repository tree
+(README, MIT license, CI/sync workflows), source archive, guide, how-and-why
+post and map entry ready. The 20 top-20 Rails workspace crates
+have a README, tests, guide, how-and-why post and source archive in
+`rails-ports`; their standalone repositories are queued with the catalog
+crates. GitHub limits new repository creation per hour, so all of these are
+queued for a later window.
 
 - `fernet` (python) — target [fernet](https://github.com/Bindles/fernet) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/fernet)
 - `filelock` (python) — target [filelock](https://github.com/Bindles/filelock) · [workspace source](https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/filelock)

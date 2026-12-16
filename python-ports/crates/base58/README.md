@@ -79,7 +79,7 @@ The suite covers reference vectors, round trips of all 256 byte values, leading 
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/base58
+[port-repo]: https://github.com/Bindles/base58
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/base58
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/base58-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

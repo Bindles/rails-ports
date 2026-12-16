@@ -79,7 +79,7 @@ The suite covers constructor validation, forward and back navigation, peeking, j
 
 MIT.
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/crates/wizard
+[port-repo]: https://github.com/Bindles/wizard
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/wizard
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/wizard-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

@@ -83,7 +83,7 @@ The suite covers short inputs, nested tags, siblings, void and self-closing tags
 
 MIT.
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/crates/truncate-html
+[port-repo]: https://github.com/Bindles/truncate-html
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/truncate-html
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/truncate-html-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

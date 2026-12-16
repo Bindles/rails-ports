@@ -92,7 +92,7 @@ The suite covers the RFC 6901 example document, Unicode keys, token parsing and 
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/jsonpointer
+[port-repo]: https://github.com/Bindles/jsonpointer
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jsonpointer
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jsonpointer-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

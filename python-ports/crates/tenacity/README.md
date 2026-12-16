@@ -136,7 +136,7 @@ and the real-sleep `retry` wrapper with short waits.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/tenacity
+[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/tenacity
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/tenacity
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tenacity-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

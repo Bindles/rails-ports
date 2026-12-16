@@ -18,11 +18,14 @@ contracts of the ordered waves.
 
 **Published:** 41 of 41 publication Rails crates and
 25 of 39 Python crates have live standalone GitHub
-repositories. The other 14 standalone repositories are queued behind
-GitHub's repository creation limit; their READMEs, MIT licenses, CI workflows,
-source archives, guides and how-and-why posts are already in this workspace and
-on the site. The 20 top-20 Rails gem crates also live
-in this workspace under `crates/<name>`. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
+repositories. The other 14 standalone catalog repositories are
+queued behind GitHub's repository creation limit; their READMEs, source
+archives, guides and how-and-why posts are ready, and each pending catalog
+crate has a standalone repository tree with an MIT license and CI workflows
+waiting for its repository. The 20 top-20 Rails gem
+crates also live in this workspace under `crates/<name>` with READMEs, tests,
+guides, posts and source archives, and their standalone repositories are also
+pending. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
 [`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)

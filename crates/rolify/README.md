@@ -88,7 +88,7 @@ The suite covers resource validation, normalisation and idempotency, invalid inp
 
 MIT.
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/crates/rolify
+[port-repo]: https://github.com/Bindles/rolify
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/rolify
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/rolify-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

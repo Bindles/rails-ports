@@ -164,7 +164,7 @@ input immutability.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/glom
+[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/glom
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/glom
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/glom-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

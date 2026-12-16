@@ -145,8 +145,9 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 | W6 | W6-E · paper-trail | paper_trail | `paper-trail` | 6h | DONE |
 | W6 | W6-F · security+clock | strong_password + timecop | `strong-password`, `timecop` | 6h | DONE |
 
-Total board: **31 cards (24 wave cards + W5 integration + 6 Wave 6 cards), 37
-crates, ~163 estimated hours (129h + 34h)**. Backlog below adds 60+ gems.
+Total board: **35 cards (24 wave cards + W5 integration + 6 Wave 6 cards + 4
+Wave 7 cards), 41 catalog crates, ~175 estimated hours (129h + 34h + 12h)**.
+Backlog below adds 56 remaining gems after Wave 7 moved four onto the board.
 
 ### Top 20 wave (2026-12-16)
 

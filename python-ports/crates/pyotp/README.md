@@ -134,7 +134,7 @@ provisioning URIs and random secrets.
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/pyotp
+[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/pyotp
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyotp
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/pyotp-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

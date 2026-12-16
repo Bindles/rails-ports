@@ -655,7 +655,7 @@ def landing_page(crates: list[dict]) -> str:
     <div class="wrap">
       <div class="callout">
         <strong>All packages are documented; repositories are live in stages.</strong>
-        All {n['rails']} Rails gems and {n['python']} Python packages have READMEs, MIT licenses, CI workflows, full docs guides, how-and-why posts, source archives and map entries. {n['live_rails']} Rails ports and {n['live_python']} Python ports have live standalone repositories; the other {n['pending_rails'] + n['pending_python']} standalone repositories are queued behind GitHub's limit of 10 new repositories per UTC hour. Their source lives in <code>rails-ports</code> and this site links the workspace source while a repository is pending. The pending list is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
+All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python packages, including the extra Rails ports) have READMEs, full docs guides, how-and-why posts, source archives and map entries. {n['live_rails']} Rails ports and {n['live_python']} Python ports have live standalone repositories with MIT licenses and CI/sync workflows; the other {n['pending_rails'] + n['pending_python']} standalone repositories are queued behind GitHub's limit of 10 new repositories per UTC hour. Their source lives in <code>rails-ports</code> and this site links the workspace source while a repository is pending. The pending list is in <a href="https://github.com/Bindles/rails-ports/blob/main/docs/PUBLICATION.md">docs/PUBLICATION.md</a>. The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
       </div>
       <div class="cards">
         <a class="card" href="/map"><span class="kicker">Map</span><strong>{n['crates']} crates · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
@@ -1315,10 +1315,12 @@ switch and the map and site updates.
     release = release_path.read_text()
     catalogue_live = sum(1 for c in crates if crate_is_live(c))
     catalogue_pending = len(crates) - catalogue_live
+    catalogue_rails = sum(1 for c in crates if c["group"] == "rails")
+    catalogue_python = sum(1 for c in crates if c["group"] == "python")
     main_lines = [
         f"## Publication crate repositories ({len(crates)})",
         "",
-        f"The {n['rails']} Rails gems and {n['python']} Python packages in the publication catalog",
+        f"The {catalogue_rails} Rails gems and {catalogue_python} Python packages in the publication catalog",
         f"are each a single-crate repository once created. {catalogue_live} standalone",
         f"repositories are live and {catalogue_pending} are pending GitHub's repository",
         "creation limit; pending entries link their workspace source below. All are",
@@ -1440,16 +1442,18 @@ switch and the map and site updates.
     # Quality scorecard: record this pass.
     quality_path = bindles / "QUALITY.md"
     quality = quality_path.read_text()
-    note = f"""- **Publication pass (16 December 2026)**: {n['new']} documented Rust ports
-  ({n['rails']} Rails gems, {n['python']} Python packages, plus the earlier set)
-  with README, LICENSE, guide, how-and-why post and source archive. {n['live_rails']}
-  of {n['rails']} Rails ports and {n['live_python']} of {n['python']} Python ports
-  have live standalone repositories; the other {n['pending_rails'] + n['pending_python']}
-  standalone repositories await GitHub's repository creation limit and link their
-  workspace source (see `docs/PUBLICATION.md` in the `rails-ports` workspace). The
-  `rust-ports` site has {n['pages']} pages including `/map`, and the README map has a
-  row for every crate plus the site. Name overlaps with unrelated newer repos use
-  `wisper-rs`, `interactor-rs` and `dotenv-rs`.
+    note = f"""- **Publication pass (16 December 2026)**: {n['new']} newly documented Rust
+  ports ({n['rails']} Rails gems including 26 extra Rails ports, and {n['python']}
+  Python packages), plus the four earlier guides, with README, guide, how-and-why
+  post, source archive and map entry. {n['live_rails']} Rails ports and
+  {n['live_python']} Python ports have live standalone repositories; the other
+  {n['pending_rails'] + n['pending_python']} standalone repositories await
+  GitHub's repository creation limit and link their workspace source. Live
+  standalone repositories carry MIT licenses and CI/sync workflows (see
+  `docs/PUBLICATION.md` in the `rails-ports` workspace). The `rust-ports` site has
+  {n['pages']} pages including `/map`, and the README map has a row for every crate
+  plus the site. Name overlaps with unrelated newer repos use `wisper-rs`,
+  `interactor-rs` and `dotenv-rs`.
 """
     qpattern = re.compile(r"- \*\*Publication pass \(16 December 2026\)\*\*:.*?(?=\n\n|\Z)", re.S)
     if qpattern.search(quality):

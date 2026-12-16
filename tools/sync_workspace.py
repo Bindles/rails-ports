@@ -59,10 +59,25 @@ def update_crate_readme(crate: dict):
     path = crate["src_dir"] / "README.md"
     original = path.read_text()
     text = fix_stale_wording(original)
+    if "[port-repo]:" in text:
+        replacements = {
+            "port-repo": pc.source_url(crate["name"], crate["group"]),
+            "port-docs": pc.docs_url(crate["name"]),
+            "port-blog": pc.blog_url(crate["name"]),
+            "port-map": pc.MAP_URL,
+        }
+        for label, url in replacements.items():
+            text = re.sub(
+                rf"^\[{re.escape(label)}\]: .*$",
+                lambda _match, u=url: f"[{label}]: {u}",
+                text,
+                flags=re.M,
+            )
+        if text != original:
+            path.write_text(text)
+        return
     if text != original:
         path.write_text(text)
-    if "[port-repo]:" in text:
-        return
     text = text.replace(
         "https://github.com/Bindles/bindles#rust-ports)",
         "https://github.com/Bindles/bindles#rust-ports-rustports)",
@@ -100,11 +115,14 @@ def update_root_readme(crates: list[dict]):
     n = publication_counts(crates)
     published = f"""**Published:** {n['live_rails']} of {n['rails']} publication Rails crates and
 {n['live_python']} of {n['python']} Python crates have live standalone GitHub
-repositories. The other {n['pending']} standalone repositories are queued behind
-GitHub's repository creation limit; their READMEs, MIT licenses, CI workflows,
-source archives, guides and how-and-why posts are already in this workspace and
-on the site. The {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem crates also live
-in this workspace under `crates/<name>`. See the [port map]({pc.SITE_URL}/map),
+repositories. The other {n['pending']} standalone catalog repositories are
+queued behind GitHub's repository creation limit; their READMEs, source
+archives, guides and how-and-why posts are ready, and each pending catalog
+crate has a standalone repository tree with an MIT license and CI workflows
+waiting for its repository. The {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem
+crates also live in this workspace under `crates/<name>` with READMEs, tests,
+guides, posts and source archives, and their standalone repositories are also
+pending. See the [port map]({pc.SITE_URL}/map),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
 [`Bindles/rust-ports/TOP20.md`](https://github.com/Bindles/rust-ports/blob/main/TOP20.md)
@@ -322,11 +340,13 @@ crates; they are listed under [Pending standalone repositories](#pending-standal
 
 ## Pending standalone repositories ({pending_standalone})
 
-These crates have a standalone repository tree (README, MIT license, CI/sync
-workflows), source archive, guide, how-and-why post and map entry ready. Their
-standalone GitHub repository has
-not been created yet because GitHub limits new repository creation per hour.
-They are queued for a later window.
+The {n['pending']} pending catalog crates have a standalone repository tree
+(README, MIT license, CI/sync workflows), source archive, guide, how-and-why
+post and map entry ready. The {len(extra_workspace)} top-20 Rails workspace crates
+have a README, tests, guide, how-and-why post and source archive in
+`rails-ports`; their standalone repositories are queued with the catalog
+crates. GitHub limits new repository creation per hour, so all of these are
+queued for a later window.
 
 {pending_list}
 

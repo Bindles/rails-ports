@@ -73,7 +73,7 @@ The suite covers named and numeric decoding, unknown and malformed inputs, Windo
 
 MIT.
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/crates/html-entities
+[port-repo]: https://github.com/Bindles/html-entities
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/html-entities
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/html-entities-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

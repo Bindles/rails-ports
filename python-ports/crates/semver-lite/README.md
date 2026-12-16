@@ -89,7 +89,7 @@ The suite covers full parsing and display, leading zeros in build metadata, the 
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/semver-lite
+[port-repo]: https://github.com/Bindles/semver-lite
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/semver-lite
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/semver-lite-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports

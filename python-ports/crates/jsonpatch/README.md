@@ -100,7 +100,7 @@ The suite covers every operation, root add/replace/test/remove, array index and 
 
 MIT. See the workspace [LICENSE](../../LICENSE).
 
-[port-repo]: https://github.com/Bindles/rails-ports/tree/main/python-ports/crates/jsonpatch
+[port-repo]: https://github.com/Bindles/jsonpatch
 [port-docs]: https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jsonpatch
 [port-blog]: https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jsonpatch-how-and-why
 [port-map]: https://github.com/Bindles/bindles#rust-ports-rustports
