@@ -10,6 +10,8 @@ listed below. The Python crates in the first publication batch were selected
 for broad utility and strong test coverage; `markupsafe` followed because the
 published `markdown` crate installs it from Git.
 
+The 20 new top-20 Rails gem crates (`omniauth`, `doorkeeper`, `jbuilder`, `httparty`, `carrierwave`, `public-activity`, `enumerize`, `view-component`, `rack-cors`, `impressionist`, `useragent`, `noticed`, `lograge`, `meta-tags`, `strong-migrations`, `counter-cache`, `dry-types`, `mobility`, `dry-monads`, `vcr`) live in the `Bindles/rails-ports` workspace under `crates/<name>`. They have READMEs, tests, guides, how-and-why posts, source archives and rows in the Bindles map. No standalone GitHub repository was created for them yet because of GitHub's repository creation limit.
+
 - Live site: <https://bindles-rust-ports-7k5h3q.freebuff.site>
 - Port map: <https://bindles-rust-ports-7k5h3q.freebuff.site/map>
 - Docs index: <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/>
@@ -72,31 +74,6 @@ original names:
 | `vcard` | [vcard](https://github.com/Bindles/vcard) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/vcard) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/vcard-how-and-why) |
 | `wisper` | [wisper-rs](https://github.com/Bindles/wisper-rs) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/wisper) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/wisper-how-and-why) |
 | `working-hours` | [working-hours](https://github.com/Bindles/working-hours) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/working-hours) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/working-hours-how-and-why) |
-
-## Top 20 Rails ports (in this workspace)
-
-| Crate | Source | Guide | How and why |
-|---|---|---|---|
-| `omniauth` | [crates/omniauth](https://github.com/Bindles/rails-ports/tree/main/crates/omniauth) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/omniauth) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/omniauth-how-and-why) |
-| `doorkeeper` | [crates/doorkeeper](https://github.com/Bindles/rails-ports/tree/main/crates/doorkeeper) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/doorkeeper) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/doorkeeper-how-and-why) |
-| `jbuilder` | [crates/jbuilder](https://github.com/Bindles/rails-ports/tree/main/crates/jbuilder) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/jbuilder) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jbuilder-how-and-why) |
-| `httparty` | [crates/httparty](https://github.com/Bindles/rails-ports/tree/main/crates/httparty) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/httparty) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/httparty-how-and-why) |
-| `carrierwave` | [crates/carrierwave](https://github.com/Bindles/rails-ports/tree/main/crates/carrierwave) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/carrierwave) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/carrierwave-how-and-why) |
-| `public-activity` | [crates/public-activity](https://github.com/Bindles/rails-ports/tree/main/crates/public-activity) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/public-activity) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/public-activity-how-and-why) |
-| `enumerize` | [crates/enumerize](https://github.com/Bindles/rails-ports/tree/main/crates/enumerize) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/enumerize) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/enumerize-how-and-why) |
-| `view-component` | [crates/view-component](https://github.com/Bindles/rails-ports/tree/main/crates/view-component) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/view-component) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/view-component-how-and-why) |
-| `rack-cors` | [crates/rack-cors](https://github.com/Bindles/rails-ports/tree/main/crates/rack-cors) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/rack-cors) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/rack-cors-how-and-why) |
-| `impressionist` | [crates/impressionist](https://github.com/Bindles/rails-ports/tree/main/crates/impressionist) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/impressionist) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/impressionist-how-and-why) |
-| `useragent` | [crates/useragent](https://github.com/Bindles/rails-ports/tree/main/crates/useragent) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/useragent) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/useragent-how-and-why) |
-| `noticed` | [crates/noticed](https://github.com/Bindles/rails-ports/tree/main/crates/noticed) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/noticed) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/noticed-how-and-why) |
-| `lograge` | [crates/lograge](https://github.com/Bindles/rails-ports/tree/main/crates/lograge) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/lograge) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/lograge-how-and-why) |
-| `meta-tags` | [crates/meta-tags](https://github.com/Bindles/rails-ports/tree/main/crates/meta-tags) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/meta-tags) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/meta-tags-how-and-why) |
-| `strong-migrations` | [crates/strong-migrations](https://github.com/Bindles/rails-ports/tree/main/crates/strong-migrations) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/strong-migrations) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/strong-migrations-how-and-why) |
-| `counter-cache` | [crates/counter-cache](https://github.com/Bindles/rails-ports/tree/main/crates/counter-cache) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/counter-cache) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/counter-cache-how-and-why) |
-| `dry-types` | [crates/dry-types](https://github.com/Bindles/rails-ports/tree/main/crates/dry-types) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-types) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-types-how-and-why) |
-| `mobility` | [crates/mobility](https://github.com/Bindles/rails-ports/tree/main/crates/mobility) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/mobility) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/mobility-how-and-why) |
-| `dry-monads` | [crates/dry-monads](https://github.com/Bindles/rails-ports/tree/main/crates/dry-monads) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-monads) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/dry-monads-how-and-why) |
-| `vcr` | [crates/vcr](https://github.com/Bindles/rails-ports/tree/main/crates/vcr) | [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/vcr) | [how and why](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/vcr-how-and-why) |
 
 ## Python ports (35)
 
