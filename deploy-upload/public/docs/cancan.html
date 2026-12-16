@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cancan guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Authorization rules shaped like the cancancan gem: allow and deny rules, guards, wildcards and accessible_by filtering.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/cancan">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · cancan 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>cancan</h1>
+    <p class="sub">Authorization rules shaped like the cancancan gem: allow and deny rules, guards, wildcards and accessible_by filtering.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/cancan">GitHub</a> ·
+      <a href="https://github.com/Bindles/cancan#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/cancan-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/cancan/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour">Behaviour</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Authorization rules for Rust shaped like the <a href="https://github.com/CanCanCommunity/cancancan">CanCanCan</a> gem. Allow and deny rules, optional conditions over JSON records, <code>manage</code> / <code>all</code> wildcards, last-rule-wins evaluation and in-memory <code>accessible_by</code> filtering.</p>
+<p><strong>Ports:</strong> <code>cancancan</code>.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+cancan = { git = "https://github.com/Bindles/cancan" }</code></pre>
+<p>Default dependencies: <code>serde_json</code>, <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use cancan::Ability;
+use serde_json::json;
+
+let ability = Ability::new()
+    .allow("read", "Post")
+    .allow_when("update", "Post", |post| post["user_id"] == json!(1))
+    .deny_when("update", "Post", |post| post["locked"] == json!(true));
+
+let locked = json!({ "id": 1, "user_id": 1, "locked": true });
+let draft = json!({ "id": 2, "user_id": 1, "locked": false });
+
+assert!(ability.can("read", "Post"));               // class check
+assert!(!ability.can_record("update", "Post", &amp;locked));
+assert!(ability.can_record("update", "Post", &amp;draft));
+assert!(ability.authorize_record("update", "Post", &amp;draft).is_ok());</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Behaviour</th></tr></thead><tbody><tr><td><code>Ability::new()</code> / <code>Default</code></td><td>Empty rule set; every check returns <code>false</code>.</td></tr><tr><td><code>allow(action, subject)</code></td><td>Unconditional allow rule.</td></tr><tr><td><code>allow_when(action, subject, f)</code></td><td>Allow when <code>f(&amp;record)</code> is <code>true</code>.</td></tr><tr><td><code>deny(action, subject)</code></td><td>Unconditional deny rule.</td></tr><tr><td><code>deny_when(action, subject, f)</code></td><td>Deny when <code>f(&amp;record)</code> is <code>true</code>.</td></tr><tr><td><code>can(action, subject)</code></td><td>Class-level check; conditions are ignored.</td></tr><tr><td><code>can_record(action, subject, record)</code></td><td>Record-level check evaluating conditions.</td></tr><tr><td><code>authorize(action, subject)</code></td><td><code>Ok(())</code> or <code>Err(Unauthorized { action, subject })</code>.</td></tr><tr><td><code>authorize_record(action, subject, record)</code></td><td>Record-level authorization.</td></tr><tr><td><code>accessible_by(action, subject, records)</code></td><td>In-memory filter preserving order.</td></tr><tr><td><code>Unauthorized</code></td><td>Public fields <code>action</code>, <code>subject</code>; <code>Display</code> is <code>not authorized to &lt;action&gt; &lt;subject&gt;</code>.</td></tr></tbody></table></div>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><strong>Matching:</strong> an action matches when <code>rule.action == action</code> or <code>rule.action == "manage"</code>; a subject matches when <code>rule.subject == subject</code> or <code>rule.subject == "all"</code>.</li><li><strong>Last rule wins:</strong> rules are evaluated from last declared to first. The first matching rule decides. For <code>can_record</code>, a conditional rule whose condition returns <code>false</code> is skipped, so an earlier rule can still apply (<code>allow("update", "Post").deny_when("update", "Post", |p| p["locked"] == true)</code> allows unlocked posts and blocks locked ones).</li><li><strong>Class vs record:</strong> <code>can</code> and <code>authorize</code> ignore conditions and return the behaviour (allow or deny) of the last rule matching action and subject. No matching rule means <code>false</code>.</li><li><strong>Errors:</strong> <code>authorize</code> and <code>authorize_record</code> return <code>Unauthorized { action, subject }</code> with the arguments exactly as given.</li><li><strong>Clones:</strong> <code>Ability</code> stores its rules behind an <code>Arc</code>. Cloning is cheap; adding rules to a clone copies the rule list only when shared, so branches do not leak into each other.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Records are <code>serde_json::Value</code> objects; subjects are caller-provided strings (<code>"Post"</code>, <code>"Comment"</code>, ...). There is no model class registry.</li><li><code>accessible_by</code> filters an in-memory slice. It does not generate SQL scopes; for a large database workload, translate the same rules into your query.</li><li>No action aliasing (<code>read</code> covering <code>index</code>/<code>show</code>) and no <code>cannot</code> block DSL. Use <code>deny</code> / <code>deny_when</code> in the order you want.</li><li><code>manage</code> and <code>all</code> are the only wildcards; they are matched literally against rule strings.</li><li>Conditions are <code>Fn(&amp;Value) -&gt; bool + Send + Sync + 'static</code> closures; they cannot be serialized.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/cancan/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/cancan">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

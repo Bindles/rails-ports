@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jwt guide — python package port — Bindles Rust</title>
+  <meta name="description" content="JSON Web Tokens (HS256/HS384/HS512) with claim validation shaped like PyJWT.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/jwt">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · jwt 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>jwt</h1>
+    <p class="sub">JSON Web Tokens (HS256/HS384/HS512) with claim validation shaped like PyJWT.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/jwt">GitHub</a> ·
+      <a href="https://github.com/Bindles/jwt#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jwt-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/jwt/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour">Behaviour</a> · <a href="#divergences-from-pyjwt">Divergences from PyJWT</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>JSON Web Tokens (HS256, HS384, HS512) with HMAC signing and claim validation, shaped like PyJWT.</p>
+<p><strong>Ports:</strong> PyJWT (PyPI: <code>PyJWT</code>)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+jwt = { git = "https://github.com/Bindles/jwt" }</code></pre>
+<p>Dependencies: <code>hmac</code>, <code>sha2</code>, <code>base64</code>, <code>serde_json</code>, <code>thiserror</code> (<code>serde</code> is frozen in the workspace manifest and unused at present).</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use jwt::{decode, encode, Algorithm, Validation};
+use serde_json::json;
+
+fn main() {
+    let key = b"super-secret-key";
+    let claims = json!({
+        "sub": "user-1",
+        "role": "admin",
+        "exp": 1_900_000_000_u64,
+        "aud": "api://default",
+        "iss": "auth.example",
+    });
+
+    // Encode: header is {"alg":"HS256","typ":"JWT"}.
+    let token = encode(&amp;claims, key, Algorithm::HS256).unwrap();
+
+    // Decode with the default validation (exp and nbf checked, no leeway).
+    let decoded = decode(&amp;token, key, &amp;[Algorithm::HS256]).unwrap();
+    assert_eq!(decoded.claims["sub"], "user-1");
+    assert_eq!(decoded.header.alg, Algorithm::HS256);
+
+    // Stricter validation: audience, issuer and required claims.
+    let validation = Validation::new()
+        .audience("api://default")
+        .issuer("auth.example")
+        .require("sub")
+        .leeway(30);
+    let decoded = jwt::decode_with_validation(&amp;token, key, &amp;[Algorithm::HS256], &amp;validation).unwrap();
+    assert_eq!(decoded.claims["role"], "admin");
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td><code>Algorithm</code></td><td><code>HS256</code>, <code>HS384</code>, <code>HS512</code>; <code>name()</code>, <code>from_name(&amp;str) -&gt; Option&lt;Algorithm&gt;</code>.</td></tr><tr><td><code>JwtError</code></td><td><code>InvalidToken</code>, <code>InvalidSignature</code>, <code>ExpiredSignature</code>, <code>ImmatureSignature</code>, <code>InvalidAlgorithm</code>, <code>InvalidKey</code>, <code>InvalidClaim(String)</code>, <code>InvalidAudience</code>, <code>InvalidIssuer</code>, <code>MissingRequiredClaim(String)</code>, <code>Json(String)</code>.</td></tr><tr><td><code>Header { alg, typ, kid, extra }</code></td><td>JOSE header. <code>Header::new(alg)</code> sets <code>typ = Some("JWT")</code>. Unknown fields are kept in <code>extra: BTreeMap&lt;String, Value&gt;</code>.</td></tr><tr><td><code>DecodedToken { header, claims }</code></td><td>Result of a successful decode. <code>claims</code> is always a JSON object.</td></tr><tr><td><code>Validation</code></td><td><code>new()</code>, <code>leeway(secs)</code>, <code>audience(aud)</code>, <code>issuer(iss)</code>, <code>require(claim)</code>, <code>without_exp()</code>, <code>without_nbf()</code>. <code>Default</code> equals <code>new()</code>.</td></tr><tr><td><code>encode(&amp;claims, key, alg)</code></td><td>Sign an object payload with the default header.</td></tr><tr><td><code>encode_with_header(&amp;claims, key, &amp;header)</code></td><td>Sign with a caller-supplied header (uses <code>header.alg</code>).</td></tr><tr><td><code>decode(token, key, &amp;[alg])</code></td><td>Verify with <code>Validation::new()</code> and the current time.</td></tr><tr><td><code>decode_with_validation(token, key, &amp;[alg], &amp;validation)</code></td><td>Verify with explicit options and the current time.</td></tr><tr><td><code>decode_at(token, key, &amp;[alg], &amp;validation, now)</code></td><td>Deterministic variant that takes the Unix time <code>now</code> in seconds.</td></tr></tbody></table></div>
+<h2 id="behaviour">Behaviour</h2>
+<h3 id="token-format">Token format</h3>
+<ul><li>JWS compact serialization: <code>base64url(header) . base64url(claims) . base64url(signature)</code>.</li><li>Base64url is unpadded (<code>-</code> and <code>_</code>). Padding (<code>=</code>), the standard alphabet (<code>+</code>, <code>/</code>), non-ASCII and non-canonical trailing bits are rejected.</li><li>The signature is <code>HMAC-SHA256/384/512(key, "&lt;header&gt;.&lt;claims&gt;")</code> and is compared in constant time over the full MAC length.</li><li><code>encode</code> emits the header <code>{"alg":"HS256","typ":"JWT"}</code> (or <code>HS384</code> / <code>HS512</code>) with exactly that key order. Claims are serialized compactly with object keys in sorted order.</li><li><code>encode_with_header</code> writes <code>alg</code>, then <code>typ</code> when set, then <code>kid</code> when set, then <code>extra</code> entries in <code>BTreeMap</code> order. Entries in <code>extra</code> named <code>alg</code>, <code>typ</code> or <code>kid</code> are ignored because those fields are typed.</li><li>An empty key is <code>InvalidKey</code> in every encode and decode function (checked before anything else).</li></ul>
+<h3 id="decode-order">Decode order</h3>
+<ol><li>Segment count (exactly 3), non-empty header and claims segments, strict base64url of the header, header JSON object, <code>typ</code>/<code>kid</code> strings when present. Failures here are <code>InvalidToken</code>.</li><li>Header <code>alg</code>: must be the string <code>HS256</code>, <code>HS384</code> or <code>HS512</code> and must be in the caller's allow-list. Missing, non-string, unknown, <code>"none"</code>, or unlisted algorithms give <code>InvalidAlgorithm</code>. This check runs before the claims and signature segments are decoded, so an <code>alg: "none"</code> token with an empty signature reports <code>InvalidAlgorithm</code>, not <code>InvalidToken</code>.</li><li>Strict base64url of the claims and signature segments (<code>InvalidToken</code>).</li><li>HMAC verification (<code>InvalidSignature</code>). An empty signature segment with an allowed HMAC algorithm is <code>InvalidSignature</code>; any well-formed signature of the wrong length is also <code>InvalidSignature</code>.</li><li>Claims JSON parsing (<code>Json</code> on syntax errors or when the payload is not a JSON object).</li><li>Claim validation in the order below.</li></ol>
+<h3 id="claim-validation-order">Claim validation order</h3>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>Claim</th><th>Rule</th><th>Error</th></tr></thead><tbody><tr><td>1</td><td><code>required_claims</code></td><td>Each listed name must be present, in builder order. Presence is enough, even for <code>null</code>.</td><td><code>MissingRequiredClaim(name)</code></td></tr><tr><td>2</td><td><code>exp</code></td><td>Must be a JSON integer (not a float, string, bool, null, array or object). If <code>verify_exp</code>, expired when <code>now &gt; exp + leeway</code>.</td><td><code>InvalidClaim("exp")</code>, <code>ExpiredSignature</code></td></tr><tr><td>3</td><td><code>nbf</code></td><td>Must be a JSON integer. If <code>verify_nbf</code>, immature when <code>now + leeway &lt; nbf</code>.</td><td><code>InvalidClaim("nbf")</code>, <code>ImmatureSignature</code></td></tr><tr><td>4</td><td><code>iat</code></td><td>Must be a JSON integer. Not compared with the clock.</td><td><code>InvalidClaim("iat")</code></td></tr><tr><td>5</td><td><code>aud</code></td><td>With an expected audience: a string equal to it, or an array of strings containing it; missing or absent match is <code>InvalidAudience</code>. Without an expected audience: a string or an array of strings when present (an empty array is accepted). Other types are <code>InvalidClaim("aud")</code>.</td><td><code>InvalidAudience</code>, <code>InvalidClaim("aud")</code></td></tr><tr><td>6</td><td><code>iss</code></td><td>With an expected issuer: must be a string equal to it. Without one: a string when present.</td><td><code>InvalidIssuer</code>, <code>InvalidClaim("iss")</code></td></tr><tr><td>7</td><td><code>sub</code>, <code>jti</code></td><td>Must be strings when present.</td><td><code>InvalidClaim("sub")</code>, <code>InvalidClaim("jti")</code></td></tr></tbody></table></div>
+<ul><li>Type checks for <code>exp</code>/<code>nbf</code> still run when clock verification is disabled with <code>without_exp()</code> / <code>without_nbf()</code>.</li><li><code>exp == now + leeway</code> is valid; <code>now + leeway == nbf</code> is valid. A future <code>exp</code> and a past <code>nbf</code> are always accepted. Negative <code>exp</code> values are expired at <code>now = 0</code> unless leeway covers them.</li><li>Numeric date values use <code>u64</code>/<code>i64</code> JSON integers; comparisons use wide integers, so <code>u64::MAX</code> and large leeway values do not overflow.</li><li>A claim check failure stops validation; later claims are not examined.</li></ul>
+<h2 id="divergences-from-pyjwt">Divergences from PyJWT</h2>
+<ul><li>Only the HMAC family (<code>HS256</code>, <code>HS384</code>, <code>HS512</code>) is implemented. There is no RSA, ECDSA, EdDSA, JWK/JWKS support and no automatic key lookup by <code>kid</code>.</li><li>Errors are typed <code>JwtError</code> values instead of Python exception classes. <code>InvalidToken</code> covers structural, base64, header-JSON and <code>typ</code>/<code>kid</code> type errors; <code>Json</code> covers claims JSON syntax and non-object payloads.</li><li><code>encode</code> emits the header keys in the fixed order <code>alg</code>, <code>typ</code>, <code>kid</code>, then sorted extras. <code>decode</code> preserves unknown header parameters in <code>Header::extra</code>.</li><li><code>aud</code> with no expected audience only checks that the claim is a string or an array of strings; PyJWT can accept a sequence of acceptable audiences.</li><li><code>iss</code> accepts a single expected issuer string rather than a list.</li><li><code>sub</code>, <code>jti</code>, <code>iat</code>, <code>nbf</code> type checks are always on (PyJWT has separate verify switches for some of these).</li><li><code>decode</code> uses the system clock (<code>SystemTime::now</code>); tests and deterministic callers use <code>decode_at(..., now)</code>.</li><li>Leeway is one <code>u64</code> applied to both <code>exp</code> and <code>nbf</code>, with no separate per-claim options.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No JWE/encryption, no detached payloads, no unencoded payloads (<code>b64: false</code>), no critical-header handling and no <code>typ</code> enforcement.</li><li>No async key fetching, no clock injection other than <code>decode_at</code>, and no <code>validate_aud=False</code>-style individual disable switches beyond <code>without_exp()</code> and <code>without_nbf()</code>.</li><li>Claims must be a JSON object for both encoding and decoding.</li><li>Non-empty keys of any byte length are accepted (including short keys); key quality and rotation are the caller's responsibility.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite covers independent HMAC vectors for all three algorithms, exact header JSON, token shape, tampering, wrong keys, allow-list enforcement, <code>alg: "none"</code> handling, malformed and non-canonical base64url, signed non-object and invalid claims JSON, every claim check and boundary, leeway, overflow-safe numeric dates, required claims, check order, error messages and the real-clock wrappers.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/jwt/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/jwt">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

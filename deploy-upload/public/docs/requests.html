@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>requests guide — python package port — Bindles Rust</title>
+  <meta name="description" content="HTTP request building, sessions, redirects and JSON decoding shaped like requests, over a pluggable Transport trait.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/requests">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · requests 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>requests</h1>
+    <p class="sub">HTTP request building, sessions, redirects and JSON decoding shaped like requests, over a pluggable Transport trait.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/requests">GitHub</a> ·
+      <a href="https://github.com/Bindles/requests#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/requests-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/requests/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour">Behaviour</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>HTTP request building, sessions, redirects and JSON decoding shaped like Python's <code>requests</code>, over a pluggable <code>Transport</code> trait and a deterministic in-memory <code>MockTransport</code> for tests.</p>
+<p><strong>Ports:</strong> requests (PyPI: <code>requests</code>)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+requests = { git = "https://github.com/Bindles/requests" }</code></pre>
+<p>Dependencies: <code>http</code>, <code>form_urlencoded</code>, <code>base64</code>, <code>serde</code>, <code>serde_json</code>, <code>thiserror</code> (<code>percent-encoding</code> is frozen in the workspace manifest and unused directly).</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use requests::{MockTransport, Request, Response, Session};
+
+fn main() {
+    // Build a request without sending it.
+    let prepared = Request::new("POST", "https://api.example.com/items?draft=1")
+        .unwrap()
+        .param("notify", "yes")
+        .header("X-Request-Id", "abc-123")
+        .bearer_auth("secret-token")
+        .json_body(&amp;serde_json::json!({"name": "café"}))
+        .prepare()
+        .unwrap();
+    assert_eq!(
+        prepared.url,
+        "https://api.example.com/items?draft=1&amp;notify=yes"
+    );
+    assert_eq!(prepared.header("authorization"), Some("Bearer secret-token"));
+    assert_eq!(prepared.header("content-type"), Some("application/json"));
+    assert_eq!(
+        prepared.body,
+        serde_json::to_vec(&amp;serde_json::json!({"name": "café"})).unwrap()
+    );
+
+    // Send through a session with a queued mock response.
+    let mut transport = MockTransport::new();
+    transport.push(Response {
+        status: 200,
+        headers: vec![("Content-Type".to_string(), "application/json".to_string())],
+        body: br#"{"ok":true}"#.to_vec(),
+        url: String::new(),
+    });
+    let mut session = Session::with_transport(transport)
+        .header("X-Api-Key", "key-1")
+        .bearer_auth("session-token");
+
+    let response = session
+        .get("https://api.example.com/items", &amp;[("page", "2")])
+        .unwrap();
+    assert_eq!(response.status, 200);
+    assert_eq!(response.url, "https://api.example.com/items?page=2");
+    let value: serde_json::Value = response.json().unwrap();
+    assert_eq!(value["ok"], true);
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td><code>RequestError</code></td><td><code>InvalidUrl(String)</code>, <code>InvalidHeader(String)</code>, <code>Transport(String)</code>, <code>TooManyRedirects { url }</code>, <code>Decode(String)</code>, <code>MissingSchema</code>, <code>InvalidSchema(String)</code>; implements <code>Error</code>, <code>Display</code>, <code>Clone</code>, <code>PartialEq</code>, <code>Eq</code>.</td></tr><tr><td><code>PreparedRequest</code></td><td>Public fields <code>method</code>, <code>url</code>, <code>headers: Vec&lt;(String, String)&gt;</code>, <code>body: Vec&lt;u8&gt;</code>; <code>header(name)</code> (case-insensitive first match), <code>set_header(name, value)</code> (replace first match in place or append; invalid pairs ignored).</td></tr><tr><td><code>Response</code></td><td>Public fields <code>status</code>, <code>headers</code>, <code>body</code>, <code>url</code>; <code>header(name)</code>, <code>text()</code> (UTF-8 lossy), <code>json::&lt;T&gt;()</code> (<code>Decode</code> on failure), <code>is_success()</code> (200–299); extra constructor <code>Response::new(status, body)</code>.</td></tr><tr><td><code>Transport</code></td><td><code>fn send(&amp;self, request: &amp;PreparedRequest) -&gt; Result&lt;Response, RequestError&gt;</code>. Implement it to connect a real HTTP client.</td></tr><tr><td><code>MockTransport</code></td><td><code>new()</code>, <code>push(response)</code> (FIFO queue), <code>with_handler(closure)</code>, <code>requests()</code> (recorded requests in order). <code>Default</code> is empty.</td></tr><tr><td><code>Request::new(method, url)</code></td><td>Validate and start a builder; method is trimmed and uppercased.</td></tr><tr><td><code>.param(key, value)</code> / <code>.params(&amp;[(k, v)])</code></td><td>Append query parameters in order (serialized at <code>prepare</code>).</td></tr><tr><td><code>.header(name, value)</code></td><td>Add a raw header (validated at <code>prepare</code>).</td></tr><tr><td><code>.bearer_auth(token)</code> / <code>.basic_auth(user, Option&lt;password&gt;)</code></td><td>Set <code>Authorization: Bearer …</code> or <code>Basic base64(user:pass)</code> (<code>None</code> means empty password).</td></tr><tr><td><code>.body(bytes)</code> / <code>.json_body(&amp;Value)</code></td><td>Set raw bytes, or compact JSON with an automatic <code>Content-Type: application/json</code>.</td></tr><tr><td><code>.prepare()</code></td><td>Validate headers and freeze into a <code>PreparedRequest</code>.</td></tr><tr><td><code>Session::new()</code></td><td>Session with no transport and no defaults; sending returns <code>RequestError::Transport</code>.</td></tr><tr><td><code>Session::with_transport(transport)</code></td><td>Session using the given transport. <code>Default</code> is <code>new()</code>.</td></tr><tr><td><code>.header(name, value)</code> / <code>.bearer_auth(token)</code> / <code>.basic_auth(user, Option&lt;password&gt;)</code></td><td>Session defaults.</td></tr><tr><td><code>.max_redirects(n)</code></td><td>Redirect limit, default 10.</td></tr><tr><td><code>.get(url, params)</code> / <code>.post(url, body)</code> / <code>.request(method, url, params, body)</code></td><td>Build with session defaults merged and send.</td></tr><tr><td><code>.send_request(request)</code></td><td>Extra helper: prepare a <code>Request</code>, merge session defaults, send (allows per-request headers/auth to override defaults).</td></tr><tr><td><code>.send(prepared)</code></td><td>Send a prepared request as is (no session defaults) and follow redirects.</td></tr></tbody></table></div>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><strong>URLs.</strong> Absolute <code>http</code>/<code>https</code> URLs only. The scheme is lowercased; host case and path/query/fragment are kept as given. Default path is <code>/</code>. Explicit ports are kept (default port is still used for origin comparison). IPv6 literals must be bracketed (<code>http://[::1]:8080/</code>). Whitespace, control characters, userinfo (<code>user@host</code>), empty/malformed hosts, bare IPv6, bad ports and non-<code>http</code>/<code>https</code> schemes are rejected. Missing scheme gives <code>MissingSchema</code>; another scheme gives <code>InvalidSchema(scheme)</code>; other malformed URLs give <code>InvalidUrl</code>. An empty or malformed method also gives <code>InvalidUrl</code>.</li><li><strong>Query parameters.</strong> Encoded with <code>form_urlencoded</code> (space becomes <code>+</code>). Existing query strings stay first, new parameters follow (<code>?a=1&amp;b=2</code>), and a repeated key is appended, never replaced. Parameters are inserted before the fragment; the fragment is kept in <code>PreparedRequest.url</code>.</li><li><strong>Headers.</strong> Names must be HTTP tokens and values may contain visible ASCII, obs-text (non-ASCII UTF-8 bytes) and tabs; CR, LF, NUL and other control characters give <code>InvalidHeader</code> (validation uses the <code>http</code> crate). Setting a name that already exists replaces the first match in place, keeping its position and original spelling. An explicit <code>Authorization</code> header overrides <code>bearer_auth</code>/<code>basic_auth</code>, regardless of call order.</li><li><strong>Bodies.</strong> <code>.body</code> accepts <code>&amp;str</code>, <code>String</code>, <code>Vec&lt;u8&gt;</code> and similar. <code>.json_body</code> stores compact JSON and adds <code>Content-Type: application/json</code> unless a <code>Content-Type</code> header was set explicitly (any case). The last body call wins.</li><li><strong>Session defaults.</strong> Default auth is applied first, then default headers, then per-request headers/auth via the replace-in-place rule. This applies to <code>get</code>, <code>post</code>, <code>request</code> and <code>send_request</code>. <code>send</code> does not apply defaults. Invalid default headers or auth values give <code>InvalidHeader</code> when used.</li><li><strong>Responses.</strong> <code>header</code> is case-insensitive and returns the first match; <code>text</code> is lossy UTF-8; <code>json</code> maps serde errors to <code>Decode</code>; <code>is_success</code> is 200–299. <code>Session::send</code> sets the final <code>Response.url</code> to the last request URL, overriding any URL supplied by the transport.</li><li><strong>Redirects.</strong> Statuses 301, 302, 303, 307 and 308 with a <code>Location</code> header are followed. The limit is the number of redirects followed (<code>max_redirects</code>, default 10); when another redirect response arrives at the limit, <code>TooManyRedirects { url }</code> carries the last requested URL. <code>Location</code> is resolved against the current URL: absolute, scheme-relative (<code>//host/path</code>), root-relative (<code>/path</code>), relative paths with <code>.</code>/<code>..</code> removal, query-only (<code>?a=b</code>), fragment-only (<code>#f</code>) and leading/trailing whitespace trimming.<ul><li>303 always switches to <code>GET</code> and clears the body and <code>Content-Type</code>.</li><li>301 and 302 switch a <code>POST</code> to <code>GET</code> and clear the body and <code>Content-Type</code>; other methods keep their method and body.</li><li>307 and 308 keep the method, body and headers.</li><li><code>Authorization</code> is removed when the redirect changes the origin (scheme, host or effective port); same-origin redirects keep it.</li><li>A redirect status without <code>Location</code> is returned as-is; a non-redirect status with <code>Location</code> is never followed.</li><li>Transport errors pass through unchanged; an invalid or empty <code>Location</code> returns a URL error.</li></ul></li><li><strong>MockTransport.</strong> Records every request before answering (including requests that fail with an empty queue). A handler takes precedence over queued responses. An empty queue returns <code>Transport("no queued response")</code>; a session without a transport returns <code>Transport("no transport configured")</code>.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>No built-in network transport, TLS, proxies, cookie jar, connection pooling, timeouts, retries, streaming/chunked bodies, multipart uploads or automatic decompression. Only <code>MockTransport</code> ships with the crate; implement <code>Transport</code> for real I/O.</li><li>Authentication helpers cover Basic and Bearer only (no digest, OAuth, netrc or redirect auth re-application).</li><li>URL handling is hand-written and smaller than Python's <code>urllib3</code> parser: no IDNA/Punycode normalization, no IPv6 zone IDs, no percent-encoding of paths or fragments (spaces in URLs must already be encoded), and no URL userinfo (<code>http://user:pass@host/</code> is rejected).</li><li><code>RequestError</code> has no dedicated method error; an invalid method is reported as <code>InvalidUrl</code>.</li><li><code>PreparedRequest::set_header</code> cannot return an error, so invalid pairs are ignored silently; use <code>Request::header</code> + <code>Request::prepare</code> for typed errors.</li><li><code>Session::send</code> sends a prepared request as is. Use <code>Session::send_request</code> (extra helper, not in Python <code>requests</code>) or <code>get</code>/<code>post</code>/<code>request</code> to merge session defaults. There is no per-request <code>headers=</code> argument on <code>get</code>/<code>post</code>.</li><li><code>Response.json</code> does not decode other encodings and does not strip a BOM.</li><li>Redirect <code>Location</code> handling has no support for non-<code>http</code> schemes; an empty <code>Location</code> is an <code>InvalidUrl</code> error rather than ignored.</li><li><code>TooManyRedirects.url</code> is the URL of the last request sent (the one whose redirect response exceeded the limit), not the unfollowed target.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite has 34 integration tests in <code>tests/request.rs</code> (14) and <code>tests/session.rs</code> (20) plus 4 doctests: URL parsing and errors, method validation, query encoding, headers, auth, bodies/JSON, response helpers, mock transport queue/handler/recording, session defaults and overrides, every redirect status and <code>Location</code> form, redirect limits, cross-origin <code>Authorization</code> stripping, validation errors and transport error propagation.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/requests/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/requests">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rack-cors: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="CORS policy core shaped like the rack-cors gem: origins, paths, methods, headers, credentials, max age and preflight.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>rack-cors: how it works, and why</h1>
+    <p class="sub">CORS policy core shaped like the rack-cors gem: origins, paths, methods, headers, credentials, max age and preflight.</p>
+<p>CORS policy core for Rust, shaped like the <code>rack-cors</code> gem: resources by path, allowed origins, methods, request headers, exposed headers, credentials, max age and preflight checks.</p>
+<p><strong>Ports:</strong> the <code>rack-cors</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>CORS policy core shaped like the rack-cors gem: origins, paths, methods, headers, credentials, max age and preflight. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use rack_cors::{CorsPolicy, CorsRequest, Resource};
+
+let policy = CorsPolicy::new().resource(
+    Resource::new(&quot;/api/*&quot;)
+        .origin(&quot;https://app.test&quot;)
+        .methods(&amp;[&quot;GET&quot;, &quot;POST&quot;])
+        .header(&quot;Content-Type&quot;)
+        .credentials(true),
+);
+let request = CorsRequest::new(&quot;GET&quot;, &quot;/api/posts&quot;, &quot;https://app.test&quot;);
+let response = policy.evaluate(&amp;request).unwrap();
+assert_eq!(response.header(&quot;Access-Control-Allow-Origin&quot;), Some(&quot;https://app.test&quot;));
+</code></pre>
+<h2 id="why">Why</h2>
+<p>rack-cors keeps the original workflow in one small crate with no runtime dependencies. Errors are values, not exceptions, and every public item has a test.</p>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li>Path patterns are exact or a prefix ending in <code>/*</code>. The first matching resource wins.</li>
+<li><code>origin_any</code> answers <code>*</code> for simple requests unless credentials are on; then the request origin is echoed.</li>
+<li>Every allowed response includes <code>Vary: Origin</code>. A preflight is an <code>OPTIONS</code> request with <code>preflight_method</code>.</li>
+<li>Default methods are <code>GET</code>, <code>HEAD</code> and <code>POST</code>. Method checks ignore case; header checks ignore case too.</li>
+<li>Preflight headers include allow-methods, the requested headers (or the resource headers when none were requested), and max-age when set.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>No Rack or Axum middleware, regex paths, wildcard subdomains or actual request handling.</li>
+<li>Returns the headers to attach and an error for refused requests. Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/rack-cors">rack-cors guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/rails-ports/tree/main/crates/rack-cors">source on GitHub</a>, or the <a href="/packages/rack-cors.tar.gz.base64.txt">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/rack-cors">Read the rack-cors guide</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/rack-cors">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

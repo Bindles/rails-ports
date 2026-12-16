@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>inbound-email: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="How inbound-email works: four types, six checks from webhook to mailbox, provider verification, limits and storage. A small Action Mailbox for Rust.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/active-job">Jobs</a>
+      <a href="/toggles">Flags</a>
+      <a href="/inbound-email">Email</a>
+      <a href="/map">Map</a>
+      <a href="/blog/">Blog</a>
+      <a href="/docs/">Docs</a>
+      <a class="btn small" href="https://github.com/Bindles/inbound-email">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-11 · 6 min read</p>
+    <h1>inbound-email: how it works, and why</h1>
+    <p class="sub">The mail server is someone else's. The four types are yours.</p>
+
+    <p>
+      Inbound email looks like magic until you see the seam. A provider receives
+      the SMTP conversation, stores the message, and posts a webhook to your
+      app. Everything after that is normal web work: check the request, parse a
+      body, write a row, call a function.
+    </p>
+
+    <h2>The four types</h2>
+    <ul>
+      <li><strong>Provider.</strong> Knows one webhook shape: how to verify it and how to turn the body into an <code>Email</code>. Postmark and Mailgun are in 0.1.0.</li>
+      <li><strong>Router.</strong> Maps a recipient address to a mailbox. It scores patterns, so an exact address beats a wildcard.</li>
+      <li><strong>Mailbox.</strong> Your code. One name, one <code>receive</code> method.</li>
+      <li><strong>Storage.</strong> Keeps the raw bytes and the parsed copy. Two async methods; swap in S3 later.</li>
+    </ul>
+    <p>
+      The axum crate binds them: a provider registry, a body cap and the two
+      routes. The core crate has no web dependency, so the parser and router
+      can run in a test or a worker.
+    </p>
+
+    <h2>What actually arrives</h2>
+    <p>
+      Postmark sends JSON with the raw MIME in a field, plus headers that let
+      you check HTTP Basic credentials. Mailgun sends form-encoded fields and
+      signs a timestamp and token with HMAC. The shapes differ; the job does
+      not: prove the request is yours, then treat the body as hostile until the
+      parser says otherwise.
+    </p>
+
+    <h2>The six checks</h2>
+    <ol>
+      <li><strong>Body cap.</strong> Reject an oversized body with <code>413</code> before it reaches a parser.</li>
+      <li><strong>Provider lookup.</strong> An unknown provider is <code>404</code>, not a generic handler that guesses.</li>
+      <li><strong>Verification.</strong> Basic auth or HMAC. A bad signature is <code>401</code> and no bytes are stored.</li>
+      <li><strong>Parse.</strong> MIME parsing is CPU work; run it on a blocking thread. Bad MIME is <code>400</code>.</li>
+      <li><strong>Store once.</strong> The content id is 64 hex characters. The same bytes answer <code>200 {"duplicate":true}</code>.</li>
+      <li><strong>Route and dispatch.</strong> Match the recipient to a mailbox and call it. Accepted work is <code>202</code>.</li>
+    </ol>
+
+    <h2>What the limits protect</h2>
+    <p>
+      The default body cap is 25 MiB, the attachment cap is 20, and the oldest
+      accepted Mailgun timestamp is 300 seconds. All three are fields on
+      <code>Limits</code>, set before the router is built. The body cap is also
+      the axum body limit, so an oversized request is refused before the MIME
+      parser allocates. A mail with too many attachments answers <code>413</code>.
+    </p>
+
+    <h2>Why dedupe by content</h2>
+    <p>
+      Providers retry. A retry after a timeout can deliver the same message
+      twice, and the second delivery must not send a second reply to a
+      customer. A hash of the raw bytes is the cheapest identity that does not
+      depend on a provider id. The disk store creates the <code>.eml</code>
+      with <code>create_new</code>, so two processes cannot both win the race.
+    </p>
+
+    <h2>Why the token is remembered</h2>
+    <p>
+      Mailgun signs <code>timestamp + token</code> with HMAC-SHA256. A valid
+      signature alone is not enough: someone can replay the same request. The
+      token is therefore accepted once per process, remembered in a
+      100,000-entry LRU for ten minutes, and a timestamp older than
+      <code>max_age</code> is refused as stale. The cache is in memory, not
+      shared, so a multi-instance deploy with strict one-use rules needs a
+      shared store. That gap is in the README.
+    </p>
+    <p>
+      Postmark is different. Its inbound webhooks use HTTP Basic auth, so
+      <code>Postmark::basic</code> is the mode for a real webhook.
+      <code>Postmark::new</code> keeps the signed-header mode.
+    </p>
+
+    <h2>Routing is a score, not a switch</h2>
+    <p>
+      An exact address beats a plus tag, a plus tag beats a domain wildcard, and
+      a domain wildcard beats <code>*</code>. Highest score wins; a tie goes to
+      the route registered first. The domain is compared without case; the local
+      part keeps its case, which is what Rails does and what most mail servers
+      assume.
+    </p>
+<pre><code>support@example.com      score 3
+support+*@example.com    score 2
+*@replies.example.com    score 1
+*                        score 0</code></pre>
+
+    <h2>Keep the raw bytes</h2>
+    <p>
+      The parsed object is convenient; the original message is evidence. Keep
+      both. When a customer says "your app lost my attachment", you want the
+      <code>.eml</code> that arrived, not a re-serialization of it.
+    </p>
+
+    <h2>What is not here</h2>
+    <ul>
+      <li>No SMTP server. The provider owns that port.</li>
+      <li>No outbound mail. This crate is the receiving half.</li>
+      <li>No SendGrid adapter in 0.1.0. A stub that pretends to verify is worse than an honest gap.</li>
+    </ul>
+    <p>
+      The result is a small surface: one route, one storage trait, one mailbox
+      trait. The provider changes; the method call does not.
+    </p>
+
+    <hr>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/inbound-email">inbound-email</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <span>© 2026 Bindles. MIT licensed.</span>
+    <span><a href="/">Home</a> · <a href="https://github.com/Bindles/inbound-email">inbound-email</a></span>
+  </div>
+</footer>
+</body>
+</html>

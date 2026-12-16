@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>isodate: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="ISO 8601 date, time, duration and interval parsing/formatting shaped like the isodate package.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/isodate">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 6 min read · Python package port</p>
+    <h1>isodate: how it works, and why</h1>
+    <p class="sub">ISO 8601 date, time, duration and interval parsing/formatting shaped like the isodate package.</p>
+<p>ISO 8601 dates, times, datetimes, durations and intervals on top of <code>chrono</code>, shaped like the Python <code>isodate</code> package.</p>
+<p><strong>Ports:</strong> isodate (PyPI: <code>isodate</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>ISO 8601 date, time, duration and interval parsing/formatting shaped like the isodate package. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use isodate::{
+    date_isoformat, datetime_isoformat, duration_isoformat, interval_isoformat, parse_date,
+    parse_datetime, parse_duration, parse_interval, parse_time, time_isoformat,
+};
+
+fn main() {
+    let date = parse_date("20240131").unwrap();
+    assert_eq!(date_isoformat(&amp;date), "2024-01-31");
+
+    let time = parse_time("09:30:15.5").unwrap();
+    assert_eq!(time_isoformat(&amp;time), "09:30:15.5");
+
+    let stamp = parse_datetime("2024-01-31T09:30:15Z").unwrap();
+    assert_eq!(datetime_isoformat(&amp;stamp), "2024-01-31T09:30:15+00:00");
+
+    let duration = parse_duration("P1Y2M3DT4H5M6,5S").unwrap();
+    assert_eq!(duration_isoformat(&amp;duration), "P1Y2M3DT4H5M6.5S");
+    assert_eq!(duration.years, 1);
+    assert_eq!(duration.seconds, 6.5);
+
+    // Calendar-aware interval resolution with month-end clamping.
+    let interval = parse_interval("2024-01-31T00:00:00Z/P1M").unwrap();
+    assert_eq!(
+        datetime_isoformat(&amp;interval.end.unwrap()),
+        "2024-02-29T00:00:00+00:00"
+    );
+    assert_eq!(
+        interval_isoformat(&amp;interval),
+        "2024-01-31T00:00:00+00:00/P1M"
+    );
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><strong>Dates.</strong> Extended <code>YYYY-MM-DD</code> and basic <code>YYYYMMDD</code>, four-digit years. Month and day must exist in the calendar (<code>2023-02-29</code> is an error; <code>2024-02-29</code> is valid). <code>date_isoformat</code> writes <code>YYYY-MM-DD</code>.</li><li><strong>Times.</strong> <code>HH</code>, <code>HH:MM</code>, <code>HH:MM:SS</code>, basic <code>HHMMSS</code>; fractional seconds (1 to 9 digits after <code>.</code>) are allowed only on the forms that include seconds. Hours are <code>00..=23</code>, minutes and seconds <code>00..=59</code>; <code>24:00</code> and leap seconds are rejected. <code>time_isoformat</code> writes <code>HH:MM:SS</code> and appends <code>.</code> plus the nanosecond fraction with trailing zeros removed (<code>09:30:15.5</code>, <code>12:30:45.123456789</code>).</li><li><strong>Datetimes.</strong> A date, an uppercase <code>T</code>, a time, and an optional offset: <code>Z</code>, <code>z</code>, <code>±HH:MM</code> or <code>±HHMM</code>. Without an offset the value is UTC. Basic and extended date/time forms may be mixed (for example <code>20240131T093000.25+0100</code>). Fractional seconds work on all forms with seconds. <code>datetime_isoformat</code> writes <code>YYYY-MM-DDTHH:MM:SS[.f]±HH:MM</code>; UTC is written <code>+00:00</code>.</li><li><strong>Durations.</strong> Optional leading <code>-</code> sets <code>negative</code>. After <code>P</code>, date components <code>nY</code>, <code>nM</code> (months), <code>nW</code>, <code>nD</code> may appear in that order, then an optional <code>T</code> followed by <code>nH</code>, <code>nM</code> (minutes), <code>nS</code> in that order. Each component appears at most once and must be an unsigned integer; only seconds may have a fractional part, with <code>.</code> or <code>,</code> as the decimal separator. At least one component is required. <code>duration_isoformat</code> is canonical: zero becomes <code>P0D</code>, non-zero fields are printed in <code>Y M W D T H M S</code> order with zero fields omitted, seconds without trailing zeros (<code>PT0.5S</code>, <code>PT1S</code>), and a leading <code>-</code> when <code>negative</code> is set.</li><li><strong><code>to_chrono_duration</code>.</strong> Uses fixed factors: 1 year = 365 days, 1 month = 30 days, 1 week = 7 days. Fields are summed as signed values and then negated when <code>negative</code> is set; fractional seconds are rounded to nanoseconds. Returns <code>None</code> for non-finite seconds or results outside <code>chrono::Duration</code>.</li><li><strong>Intervals.</strong> <code>parse_interval</code> accepts exactly three shapes with one <code>/</code>: <code>start/end</code>, <code>start/duration</code> and <code>duration/end</code>. An endpoint is a datetime or a date-only value (read as midnight UTC). A side is a duration when it starts with <code>P</code> or <code>-P</code>. Open intervals (empty side) and two durations are <code>ParserError</code>. <code>start/end</code> keeps both endpoints as given (inverted ranges are not rejected) and leaves <code>duration</code> as <code>None</code>. With a duration, the missing side is computed and all three fields are filled.</li><li><strong>Calendar arithmetic in intervals.</strong> Years and months are combined into one month shift on the local naive datetime: the day is clamped to the end of the target month and the offset is preserved. For example, <code>2024-01-31 + P1M = 2024-02-29</code> and <code>2024-02-29 + P1Y = 2025-02-28</code>. Because years and months shift together, <code>2024-02-29 + P1Y2M = 2025-04-29</code>. Weeks, days, hours, minutes and seconds are then added or subtracted as a time span. A negative duration flips the direction (a negative duration after the start moves the end backwards; before the end moves the start forwards). Overflow is <code>ISO8601Error</code>.</li><li><strong><code>interval_isoformat</code>.</strong> Emits <code>start/end</code> when <code>duration</code> is <code>None</code>; otherwise <code>start/duration</code> when <code>start</code> is present, else <code>duration/end</code>. Parsed intervals always have both endpoints filled, so output is complete; an interval parsed from <code>duration/end</code> is normalized to <code>start/duration</code> (for example <code>P1M/2024-03-31T00:00:00Z</code> prints as <code>2024-02-29T00:00:00+00:00/P1M</code>). The computed values are unchanged.</li></ul>
+<h3 id="errors">Errors</h3>
+<ul><li><code>ParserError</code>: the text does not match the accepted shape (wrong length, bad separators, missing <code>T</code>, out-of-order or duplicate duration components, a fraction on a non-seconds duration component, malformed offset, more than 9 fractional digits, open interval or two durations).</li><li><code>ISO8601Error</code>: the shape matched but a value is out of range (month 13, February 30, hour 24, minute 60, offset beyond <code>±23:59</code>, <code>i64</code> overflow, non-finite seconds) or interval arithmetic overflowed.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Only the syntax listed above is accepted. Week dates (<code>2024-W05-1</code>), ordinal dates (<code>2024-031</code>), reduced precision (<code>2024-01</code>), expanded or negative years, and fractional hours/minutes (<code>12.5</code>, <code>12:30.5</code>) are rejected.</li><li>Datetimes require an uppercase <code>T</code>; a space between date and time is rejected. Time zone names and offsets with seconds are rejected.</li><li><code>datetime_isoformat</code> always uses a numeric offset (<code>+00:00</code>, never <code>Z</code>) and prints offsets as <code>±HH:MM</code>; a <code>FixedOffset</code> constructed manually with a non-zero seconds part loses those seconds when formatted.</li><li>Date-only interval endpoints (<code>2024-01-01/P1D</code>) are an extension: the strict <code>isodate</code> datetime type has no date-only endpoints. They are returned as midnight UTC.</li><li><code>interval_isoformat</code> on manually built open or incomplete intervals is best-effort: <code>start/</code>, <code>/end</code>, a bare duration, or an empty string. Parsing never produces open intervals.</li><li>Years outside <code>0000..=9999</code> cannot be parsed (four digits only), although <code>chrono::NaiveDate</code> can hold them; formatting prints their full year number. A parsed interval endpoint can therefore land after year 9999 (for example <code>9999-12-31T23:59:59Z/PT1H</code>) and format as <code>10000-01-01T00:59:59+00:00</code>.</li><li><code>parse_datetime</code> accepts fractional seconds up to 9 digits (nanoseconds); digits beyond that are rejected rather than rounded.</li><li>Duration components are <code>i64</code> (seconds <code>f64</code>). Values that do not fit are <code>ISO8601Error</code>; very large finite second values parse but convert to <code>None</code> in <code>to_chrono_duration</code> and fail interval arithmetic.</li><li><code>IsoDuration</code> fields are public and signed. Parsed durations are always non-negative with the sign in <code>negative</code>; manual negative components are summed as signed values in arithmetic, while <code>duration_isoformat</code> prints magnitudes and takes the sign from <code>negative</code>. Non-finite seconds are formatted with Rust's <code>Display</code> (they are outside the ISO model).</li><li>Leap seconds are rejected by the parsers. <code>time_isoformat</code> still prints <code>:60</code> for a <code>NaiveTime</code> constructed with a leap-second nanosecond value.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/isodate">isodate guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/isodate">source on GitHub</a>, or the <a href="https://github.com/Bindles/isodate/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/isodate">Read the isodate guide</a> · <a href="https://github.com/Bindles/isodate">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

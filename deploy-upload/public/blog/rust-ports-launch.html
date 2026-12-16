@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Three Rails gems, now in Rust — Bindles Rust</title>
+  <meta name="description" content="active-job, toggles and inbound-email are a complete first set of Rails-shaped Rust crates: tests, docs, CI, a site and honest limits. Here is what is ready and how to try it.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/active-job">Jobs</a>
+      <a href="/toggles">Flags</a>
+      <a href="/inbound-email">Email</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/docs/">Docs</a>
+      <a class="btn small" href="https://github.com/Bindles/rust-ports">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-12 · 6 min read · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a></p>
+    <h1>Three Rails gems, now in Rust</h1>
+    <p class="sub">A queue, a flag store and an inbox: the first finished set, with tests, docs and CI.</p>
+
+    <p>
+      Rails gives a small team three boring, valuable things: background jobs, a
+      feature flag store and inbound email. Each one is a gem, and each gem
+      quietly assumes Ruby.
+    </p>
+    <p>
+      This set rebuilds those three shapes as small Rust crates. Not a
+      framework. Not a platform. Three libraries you can read in an afternoon,
+      with the same models and the same operational habits.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Rails shape</th><th>Rust crate</th><th>What is done</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>ActiveJob + Sidekiq</td>
+            <td><a href="https://github.com/Bindles/active-job">active-job</a></td>
+            <td>Job trait, retries, dead set, Redis wire format, dashboard. 52 tests + 1 doc test.</td>
+          </tr>
+          <tr>
+            <td>Flipper</td>
+            <td><a href="https://github.com/Bindles/toggles">toggles</a></td>
+            <td>Boolean, actor and percentage gates, four stores, axum guard, JSON admin. 47 tests.</td>
+          </tr>
+          <tr>
+            <td>Action Mailbox</td>
+            <td><a href="https://github.com/Bindles/inbound-email">inbound-email</a></td>
+            <td>Postmark and Mailgun, MIME parse, address routes, raw storage, dedupe. 54 tests.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>What “done” means here</h2>
+    <ul>
+      <li><strong>Tests that run.</strong> SQLite tests run in memory; Redis tests skip without a server; provider tests need no account.</li>
+      <li><strong>Green CI</strong> on all three repositories, plus a site job that checks every page and every internal link.</li>
+      <li><strong>READMEs with limits.</strong> Each one says what it does not do. That is more useful than a feature list.</li>
+      <li><strong>One guide per crate</strong> on this site, with the same order: install, example, configuration, limits.</li>
+      <li><strong>One map.</strong> The four repositories carry the <code>rustports</code> topic and link back to the <a href="https://github.com/Bindles/bindles#rust-ports-rustports">project map</a>.</li>
+    </ul>
+
+    <h2>The shared taste</h2>
+    <p>
+      The three crates make the same choices, because the same person has to
+      operate them:
+    </p>
+    <ul>
+      <li><strong>Small core, optional adapters.</strong> The job trait, the gates and the parser have no web dependency. axum, SQLx and the admin API are separate crates.</li>
+      <li><strong>Data crosses the boundary, not code.</strong> A job is JSON. A flag is a row. Mail is raw bytes plus a parsed view.</li>
+      <li><strong>Stable ids.</strong> A jid is generated client-side. A mail id is <code>sha256(raw)</code>. A percentage bucket is FNV-1a of <code>flag:actor</code>.</li>
+      <li><strong>Fail closed.</strong> A hidden route is <code>404</code>. A missing provider is <code>404</code>. An unverified webhook is <code>401</code> before the parser runs.</li>
+      <li><strong>No vendor at request time.</strong> Redis, SQLite, Postgres or a file. No call to a flag service to answer a boolean.</li>
+    </ul>
+
+    <h2>What it looks like</h2>
+<pre><code><span class="c-com">// Job: data plus perform, queued as Sidekiq JSON.</span>
+#[derive(Serialize, Deserialize)]
+<span class="c-kw">struct</span> Welcome { user_id: u64, email: String }
+
+#[async_trait::async_trait]
+<span class="c-kw">impl</span> Job <span class="c-kw">for</span> Welcome {
+    <span class="c-kw">const</span> KIND: &amp;'static str = "Welcome";
+    <span class="c-kw">async fn</span> perform(&amp;self, ctx: &amp;JobContext) -&gt; Result&lt;(), Error&gt; {
+        println!("attempt {}", ctx.attempt());
+        Ok(())
+    }
+}
+
+<span class="c-com">// Flag: three gates, any one can pass.</span>
+flags.enable_percentage("new-checkout", 10).<span class="c-kw">await</span>?;
+
+<span class="c-com">// Mail: verify, parse, store, route.</span>
+<span class="c-kw">let</span> app = Inbound::new(router, storage)
+    .provider(Postmark::basic("inbound", "secret"))
+    .router();</code></pre>
+
+    <h2>Honest limits</h2>
+    <p>
+      None of this is a drop-in replacement for the Ruby gems in a Rails app.
+      The limits matter:
+    </p>
+    <ul>
+      <li><strong>Not on crates.io yet.</strong> Build from git or a path until a token is set. The code and docs are ready; the publish step is not.</li>
+      <li><strong>active-job</strong> has no cron, batches, unique jobs or working set. It is at-least-once, so jobs must be idempotent.</li>
+      <li><strong>toggles</strong> has no web UI, targeting rules or audit log. The admin API is JSON only.</li>
+      <li><strong>inbound-email</strong> has two providers. No SendGrid, no S3 store, no SMTP listener, no spam or DKIM check.</li>
+    </ul>
+    <p>
+      The guides name every gap. A crate that hides a gap is worse than one that
+      lists it.
+    </p>
+
+    <h2>Try one thing, not three</h2>
+    <p>
+      Pick the problem you have today:
+    </p>
+    <ul>
+      <li><strong>A queue you can see.</strong> Start with <a href="/docs/active-job">the active-job guide</a>. Run the memory broker first; add Redis when the shape is clear.</li>
+      <li><strong>A rollout you can stop.</strong> Start with <a href="/docs/toggles">the toggles guide</a>. A boolean flag and a file store are enough for a first sell.</li>
+      <li><strong>An inbox you can trust.</strong> Start with <a href="/docs/inbound-email">the inbound-email guide</a>. Verify, store, then route.</li>
+    </ul>
+
+    <div class="callout">
+      <strong>The set is public.</strong> Every repository has a license, a
+      README, tests and CI. The site has no tracking and no JavaScript.
+      <a href="https://github.com/Bindles">Browse the source</a>.
+    </div>
+
+    <h2>What comes next</h2>
+    <p>
+      The next work is the boring, useful part: a cron entry for active-job, a
+      Redis store and a small audit table for toggles, an S3 store and SendGrid
+      for inbound-email. Each one starts in a README limit and ends as a test.
+    </p>
+    <p>
+      If you use one of these, the most helpful report is a limit you hit. The
+      map and the issue tracker are open.
+    </p>
+
+    <hr>
+    <p class="back"><a href="/map">Map</a>
+      <a href="/blog/">← All posts</a> · <a href="/docs/">Guides</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">The map</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <span>© 2026 Bindles. MIT licensed. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</span>
+    <span><a href="/">Home</a> · <a href="/blog/">Blog</a> · <a href="/docs/">Docs</a></span>
+  </div>
+</footer>
+</body>
+</html>

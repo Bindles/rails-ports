@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fernet: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Authenticated symmetric tokens (Fernet specification: AES-128-CBC + HMAC-SHA256) shaped like cryptography.fernet.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/fernet">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 4 min read · Python package port</p>
+    <h1>fernet: how it works, and why</h1>
+    <p class="sub">Authenticated symmetric tokens (Fernet specification: AES-128-CBC + HMAC-SHA256) shaped like cryptography.fernet.</p>
+<p>Authenticated symmetric tokens following the Fernet specification (AES-128-CBC + HMAC-SHA256), shaped like Python's <code>cryptography.fernet.Fernet</code>.</p>
+<p><strong>Ports:</strong> cryptography.fernet (PyPI: <code>cryptography</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Authenticated symmetric tokens (Fernet specification: AES-128-CBC + HMAC-SHA256) shaped like cryptography.fernet. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use fernet::{Fernet, FernetError};
+
+fn main() {
+    // 32 random bytes as URL-safe base64 with padding (44 characters).
+    let key = Fernet::generate_key().unwrap();
+    let fernet = Fernet::new(&amp;key).unwrap();
+
+    // encrypt_at fixes the timestamp; encrypt uses the current Unix time.
+    let token = fernet.encrypt_at(b"secret message", 1_700_000_000).unwrap();
+    assert_eq!(fernet.extract_timestamp(&amp;token).unwrap(), 1_700_000_000);
+
+    // 100 seconds old with a 300 second TTL: valid.
+    assert_eq!(
+        fernet.decrypt_at(&amp;token, Some(300), 1_700_000_100).unwrap(),
+        b"secret message"
+    );
+    // 301 seconds old: expired. Age == TTL is still valid.
+    assert_eq!(
+        fernet.decrypt_at(&amp;token, Some(300), 1_700_000_301),
+        Err(FernetError::Expired)
+    );
+    // Negative TTLs are rejected.
+    assert_eq!(
+        fernet.decrypt_at(&amp;token, Some(-1), 1_700_000_000),
+        Err(FernetError::InvalidTtl)
+    );
+
+    // Fresh token with the current time, no TTL.
+    let live = fernet.encrypt(b"live").unwrap();
+    assert_eq!(fernet.decrypt(&amp;live).unwrap(), b"live");
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<h3 id="key">Key</h3>
+<p>A key is 32 bytes: the first 16 bytes are the HMAC-SHA256 signing key and the last 16 bytes are the AES-128-CBC encryption key. <code>Fernet::new</code> decodes URL-safe base64 with or without <code>=</code> padding; a bad alphabet, bad padding or a decoded length other than 32 bytes returns <code>InvalidKey</code>. <code>generate_key</code> produces the padded 44-character form, as Python does.</p>
+<h3 id="token">Token</h3>
+<p>After URL-safe base64 decoding, a token is:</p>
+<pre><code>0x80 | timestamp (8 bytes, big-endian u64) | IV (16 bytes) | ciphertext | HMAC-SHA256 (32 bytes)</code></pre>
+<ul><li><code>ciphertext</code> is AES-128-CBC with PKCS#7 padding of the plaintext under the encryption key and the IV. Every plaintext, including the empty one, gives at least one 16-byte ciphertext block.</li><li><code>HMAC-SHA256</code> is computed with the signing key over every preceding byte (<code>version | timestamp | IV | ciphertext</code>). It is verified in constant time before anything is decrypted.</li><li>Encoding uses standard URL-safe base64 <strong>with</strong> <code>=</code> padding (for example 73 raw bytes become 100 characters ending in <code>==</code>), matching Python's <code>urlsafe_b64encode</code>. Decoding accepts both padded and unpadded base64.</li></ul>
+<h3 id="decryption-checks">Decryption checks</h3>
+<p><code>decrypt_at</code> runs these checks in order:</p>
+<ol><li>A negative <code>ttl</code> returns <code>InvalidTtl</code>.</li><li>Base64 decoding; any invalid character, padding error or non-zero trailing bit returns <code>InvalidToken</code>.</li><li>Length must be at least 73 bytes (25-byte header + one ciphertext block + 32-byte HMAC) and the ciphertext length must be a positive multiple of 16.</li><li>Version byte must be <code>0x80</code>.</li><li>HMAC-SHA256 must match (constant-time comparison).</li><li>AES-128-CBC decryption and PKCS#7 unpadding must succeed.</li><li>If <code>ttl</code> is <code>Some(m)</code>: <code>age = now.saturating_sub(timestamp)</code>; if <code>age &gt; m as u64</code>, return <code>Expired</code>. <code>age == ttl</code> is valid, and timestamps in the future (<code>timestamp &gt; now</code>) are allowed as clock skew.</li></ol>
+<p><code>extract_timestamp</code> runs checks 2–5 only and returns the timestamp; it does not decrypt, so a correctly signed token with bad ciphertext padding still yields its timestamp.</p>
+<p><code>encrypt</code> reads the system clock; a clock before the Unix epoch returns <code>Encryption</code>. RNG failures return <code>Random</code>.</p>
+<h2 id="interoperability">Interoperability</h2>
+<p>The token format is the Fernet spec, so tokens interoperate with Python's <code>cryptography.fernet.Fernet</code>:</p>
+<ul><li>The test suite embeds a token produced by Python <code>cryptography</code> 50.0.2 (<code>Fernet(key).encrypt_at_time(b"hello fernet", 1_700_000_000)</code>) and decrypts it, in both padded and unpadded form.</li><li>A fully deterministic vector built independently with Python AES-CBC and HMAC-SHA256 (key bytes <code>0x00..=0x1f</code>, timestamp <code>1_700_000_000</code>, IV <code>0x00..=0x0f</code>) is pinned byte for byte.</li><li>Tokens produced by this crate were also decrypted with Python <code>cryptography</code> 50.0.2 during development (that live check is not part of the offline test suite).</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li><strong>Expired variant.</strong> Python's <code>cryptography</code> raises <code>InvalidToken</code> for expired tokens; this port returns <code>FernetError::Expired</code>.</li><li><strong>Unsigned timestamps.</strong> Timestamps are <code>u64</code> seconds; pre-epoch timestamps are not representable (<code>encrypt_at</code> takes <code>u64</code>).</li><li><strong>Unpadded input accepted.</strong> Decoding accepts unpadded base64 tokens and keys; Python's <code>Fernet</code> requires padded tokens. Encoding always emits padding, like Python.</li><li><strong>No <code>MultiFernet</code> type.</strong> Use <code>decrypt_any_key(&amp;keys, token)</code> to try keys in order (no re-encryption-on-rotation helper).</li><li><strong>No key or plaintext zeroization.</strong> The <code>zeroize</code> dependency is not used, so key bytes and decrypted buffers are not wiped when dropped.</li><li><strong>No token size limit.</strong> A very large token string is base64-decoded into memory before its length is checked.</li><li><strong>Not async.</strong> The API is synchronous and CPU-bound; call it from a blocking task in async servers.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fernet">fernet guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/fernet">source on GitHub</a>, or the <a href="https://github.com/Bindles/fernet/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/fernet">Read the fernet guide</a> · <a href="https://github.com/Bindles/fernet">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

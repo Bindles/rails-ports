@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>num2words guide — python package port — Bindles Rust</title>
+  <meta name="description" content="Convert numbers to words in English, French, German and Spanish.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/num2words">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · num2words 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>num2words</h1>
+    <p class="sub">Convert numbers to words in English, French, German and Spanish.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/num2words">GitHub</a> ·
+      <a href="https://github.com/Bindles/num2words#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/num2words-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/num2words/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-from-num2words">Divergences from num2words</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Convert numbers to words and ordinals in English, French, German and Spanish.</p>
+<p><strong>Ports:</strong> num2words (PyPI: <code>num2words</code>)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+num2words = { git = "https://github.com/Bindles/num2words" }</code></pre>
+<p>Dependencies: <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use num2words::{num2words, Form, Lang, Num2Words};
+
+fn main() {
+    assert_eq!(Num2Words::new(42).to_words().unwrap(), "forty-two");
+    assert_eq!(
+        num2words(42, Lang::Fr, Form::Cardinal).unwrap(),
+        "quarante-deux"
+    );
+    assert_eq!(
+        num2words(42, Lang::En, Form::Ordinal).unwrap(),
+        "forty-second"
+    );
+    assert_eq!(
+        num2words(42, Lang::En, Form::OrdinalNum).unwrap(),
+        "42nd"
+    );
+    assert_eq!(
+        num2words(100, Lang::Es, Form::Ordinal).unwrap(),
+        "centésimo"
+    );
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Description</th><th>Example</th></tr></thead><tbody><tr><td><code>Lang</code></td><td>Output language: <code>En</code>, <code>Fr</code>, <code>De</code>, <code>Es</code></td><td><code>Lang::parse("fr_FR")</code> -&gt; <code>Ok(Lang::Fr)</code></td></tr><tr><td><code>Lang::parse(tag)</code></td><td>Parses <code>en</code>/<code>en_US</code>/<code>en_GB</code>, <code>fr</code>/<code>fr_FR</code>, <code>de</code>/<code>de_DE</code>, <code>es</code>/<code>es_ES</code> (case-insensitive, <code>-</code> or <code>_</code>)</td><td><code>"FR-fr"</code> -&gt; <code>Lang::Fr</code></td></tr><tr><td><code>Lang::code()</code></td><td>Returns <code>"en"</code>, <code>"fr"</code>, <code>"de"</code> or <code>"es"</code></td><td><code>Lang::De.code()</code> -&gt; <code>"de"</code></td></tr><tr><td><code>Form</code></td><td><code>Cardinal</code>, <code>Ordinal</code>, <code>OrdinalNum</code></td><td><code>Form::OrdinalNum</code></td></tr><tr><td><code>Num2WordsError</code></td><td><code>UnsupportedLanguage</code>, <code>OutOfRange</code>, <code>InvalidOrdinal</code></td><td><code>OutOfRange(1_000_000_000_000)</code></td></tr><tr><td><code>Num2Words</code></td><td>Builder: <code>new(value)</code>, <code>lang(lang)</code>, <code>form(form)</code>, <code>to_words()</code>; defaults to English cardinal</td><td><code>Num2Words::new(21).lang(Lang::Fr).to_words()</code> -&gt; <code>"vingt et un"</code></td></tr><tr><td><code>num2words(value, lang, form)</code></td><td>Free function with the same conversion</td><td><code>num2words(101, Lang::En, Form::Ordinal)</code> -&gt; <code>"one hundred and first"</code></td></tr></tbody></table></div>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<p>The supported integer range is <code>-999_999_999_999..=999_999_999_999</code>. Cardinals accept negatives and prepend the language minus word (<code>minus </code>, <code>moins </code>, <code>minus </code>, <code>menos </code>). Ordinals and ordinal numerals accept <code>0..=999_999_999_999</code>; negative ordinals return <code>InvalidOrdinal</code>. Values outside the magnitude range return <code>OutOfRange</code>. There is no float or currency conversion.</p>
+<ul><li><strong>English</strong> uses short scale <code>thousand</code>, <code>million</code>, <code>billion</code>, hyphens for tens (<code>forty-two</code>), <code>and</code> between hundreds and a small remainder (<code>one hundred and one</code>) and <code>and</code> before a remainder below 100 after a scale (<code>one thousand and one</code>, <code>one million and one</code>). Larger chunks are separated by commas (<code>one thousand, two hundred and thirty-four</code>). Ordinals replace the last word (<code>one -&gt; first</code>, <code>eight -&gt; eighth</code>, <code>twelve -&gt; twelfth</code>, <code>twenty -&gt; twentieth</code>, others add <code>th</code>). Ordinal numerals append the last two letters of the ordinal (<code>1st</code>, <code>2nd</code>, <code>3rd</code>, <code>4th</code>, <code>42nd</code>, <code>111th</code>).</li><li><strong>French</strong> follows the upstream patterns: <code>21</code> and <code>71</code> use <code>et</code> (<code>vingt et un</code>, <code>soixante et onze</code>), <code>80</code> is <code>quatre-vingts</code> and loses its <code>s</code> before another number (<code>quatre-vingt-un</code>) or <code>mille</code> (<code>quatre-vingt mille</code>), while <code>200</code> is <code>deux cents</code> and becomes <code>deux cent un</code> before a remainder (<code>deux cent mille</code> before <code>mille</code>). <code>mille</code> is invariant; <code>million</code> and <code>milliard</code> take <code>s</code> in the plural (<code>deux millions</code>, <code>deux milliards</code>, <code>deux cents millions</code>). Ordinals use <code>premier</code> for 1, replace final <code>cinq</code> / <code>neuf</code> with <code>cinquième</code> / <code>neuvième</code>, otherwise drop a final <code>e</code> and append <code>ième</code> (matching upstream, including <code>zéroième</code> and <code>quatre-vingtsième</code>). Ordinal numerals are <code>1er</code> and <code>{value}me</code> otherwise.</li><li><strong>German</strong> writes numbers as one word below a million (<code>einundzwanzig</code>, <code>einhunderteins</code>, <code>eintausendeins</code>) and uses the scale nouns <code>Million</code> / <code>Milliarde</code> with spaces (<code>eine Million</code>, <code>zwei Millionen</code>, <code>eine Milliarde</code>, <code>zwei Milliarden</code>). <code>100</code> is <code>einhundert</code>, <code>1000</code> <code>eintausend</code>, and the ordinal exceptions produce <code>hundertste</code>, <code>tausendste</code>, <code>millionste</code> and <code>milliardste</code> without spaces or <code>eine</code>. Ordinal numerals are <code>{value}.</code>.</li><li><strong>Spanish</strong> uses <code>veintiuno</code> through <code>veintinueve</code>, <code>y</code> for tens plus a unit (<code>treinta y uno</code>), <code>cien</code> alone but <code>ciento</code> with a remainder (<code>ciento uno</code>), and the irregular hundreds <code>quinientos</code>, <code>setecientos</code>, <code>novecientos</code> (<code>doscientos</code>, <code>cuatrocientos</code>, etc. otherwise). <code>mil</code> is invariant; <code>un millón</code> / <code>dos millones</code> and <code>mil millones</code> cover larger values. Upstream's <code>21000 -&gt; veintiuno mil</code> behaviour is preserved. Ordinals use <code>primero</code> through <code>décimo</code>; 11–29 concatenate (<code>decimoprimero</code>, <code>vigesimoprimero</code>, with <code>vigesimo</code> unaccented), 30–100 split on spaces (<code>trigésimo primero</code>), and 1000 and above use <code>milésimo</code>, <code>millonésimo</code>, <code>billonésimo</code>. <code>0</code> has an empty ordinal word, matching upstream. Ordinal numerals are <code>{value}º</code> (U+00BA).</li></ul>
+<h2 id="divergences-from-num2words">Divergences from num2words</h2>
+<ul><li>Only four languages are implemented: English, French, German and Spanish.</li><li>Only integer conversion is implemented: <code>Cardinal</code>, <code>Ordinal</code> and <code>OrdinalNum</code>. There are no <code>Year</code>, currency, float/decimal or gender helpers.</li><li>Language tags are limited to the base tags and the pinned regional tags listed above; other English/French/German/Spanish regions are not accepted.</li><li>Range is deliberately capped at <code>999_999_999_999</code> so results use the <code>billion</code> / <code>milliard</code> / <code>Milliarde</code> / <code>mil millones</code> scale and do not need long-scale names above <code>10^9</code>.</li><li>Upstream quirks are kept for compatibility: Spanish <code>21000 -&gt; veintiuno mil</code>, Spanish ordinal <code>0 -&gt; ""</code>, French <code>80 -&gt; quatre-vingtsième</code>, and German <code>101 -&gt; einhunderterste</code>.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Integers are <code>i64</code>; magnitudes above <code>999_999_999_999</code> return <code>Num2WordsError::OutOfRange</code>.</li><li>Ordinal forms reject negative values with <code>Num2WordsError::InvalidOrdinal</code>.</li><li><code>Lang::parse</code> rejects unknown tags with <code>Num2WordsError::UnsupportedLanguage</code> and never panics.</li><li>Output is UTF-8 Rust <code>String</code>; it uses the exact accented characters and <code>º</code> shown in the examples.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite covers language parsing, builder defaults, pinned cardinals and ordinals in all four languages, boundaries, negatives, zero ordinals, ordinal numerals, range errors and invalid-ordinal errors.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/num2words/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/num2words">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

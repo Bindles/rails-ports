@@ -11,6 +11,5 @@ description = "JSON Web Tokens (HS256/HS384/HS512) with claim validation shaped 
 hmac.workspace = true
 sha2.workspace = true
 base64.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

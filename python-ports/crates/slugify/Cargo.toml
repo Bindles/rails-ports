@@ -9,4 +9,3 @@ description = "URL-friendly slugs shaped like python-slugify: transliteration, r
 
 [dependencies]
 deunicode.workspace = true
-thiserror.workspace = true

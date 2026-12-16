@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pyphen: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Liang hyphenation patterns and dictionary parsing shaped like pyphen.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/pyphen">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Python package port</p>
+    <h1>pyphen: how it works, and why</h1>
+    <p class="sub">Liang hyphenation patterns and dictionary parsing shaped like pyphen.</p>
+<p>Liang hyphenation patterns and Hunspell <code>.dic</code> parsing, shaped like <code>pyphen</code>: a curated English (US) word list, a general pattern engine, and dictionary loading for per-word hyphenation.</p>
+<p><strong>Ports:</strong> pyphen (PyPI: <code>pyphen</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Liang hyphenation patterns and dictionary parsing shaped like pyphen. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use pyphen::Hyphenator;
+
+fn main() {
+    let hy = Hyphenator::english_us();
+    assert_eq!(hy.positions("hyphenation"), vec![2, 6]);
+    assert_eq!(hy.inserted("hyphenation", "-"), "hy-phen-ation");
+    assert_eq!(
+        hy.wrap("hyphenation", 8, "-"),
+        Some(("hyphen-".to_string(), "ation".to_string()))
+    );
+    assert_eq!(
+        hy.iterate("hyphenation"),
+        vec![
+            ("hyphen".to_string(), "ation".to_string()),
+            ("hy".to_string(), "phenation".to_string()),
+        ]
+    );
+
+    let dic = "UTF-8\n% comment\nLEFTHYPHENMIN 2\nRIGHTHYPHENMIN 2\nhy3ph\nen3a\n";
+    let custom = Hyphenator::from_dic(dic).expect("valid dictionary");
+    assert_eq!(custom.positions("hyphenation"), vec![2, 6]);
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li>Positions are Unicode scalar-value indices strictly between characters (<code>0 &lt; position &lt; word.chars().count()</code>). Words are lowercased for matching; <code>inserted</code>, <code>iterate</code> and <code>wrap</code> keep the original casing and slice on character boundaries.</li><li>Filtering is <code>left &lt;= position &lt;= word_chars - right</code>. Defaults are 2/2. Setting a minimum larger than the word yields no positions.</li><li>Built-in English words not in the curated table return no positions.</li><li><code>from_dic</code> follows the pyphen pattern format: the first line is an encoding header and is skipped; blank lines, <code>%</code>/<code>#</code> comments and <code>LEFTHYPHENMIN</code>/<code>RIGHTHYPHENMIN</code>/compound-minimum lines are ignored. <code>^^hh</code> escapes are decoded before parsing; patterns are alternating optional single digits and non-digit characters, with leading/trailing zero weights trimmed into an offset. All-zero patterns are skipped and a later duplicate pattern key replaces an earlier one.</li><li>The Liang engine pads the word with <code>.</code>, matches every pattern substring up to the longest pattern key, takes the maximum weight for each aligned gap, and returns positions with odd weights.</li><li><code>inserted</code> inserts the hyphen string at every position in ascending order. <code>iterate</code> returns <code>(before, after)</code> pairs from the largest position to the smallest.</li><li><code>wrap(word, width, hyphen)</code> subtracts the hyphen's character count from <code>width</code>; it returns the first split from <code>iterate</code> whose first part fits, with the hyphen attached, or <code>None</code> when no split fits or <code>width</code> is no larger than the hyphen.</li></ul>
+<p>Pinned examples with <code>Hyphenator::english_us()</code>:</p>
+<div class="table-wrap"><table><thead><tr><th>Call</th><th>Result</th></tr></thead><tbody><tr><td><code>positions("hyphenation")</code></td><td><code>[2, 6]</code></td></tr><tr><td><code>inserted("hyphenation", "-")</code></td><td><code>"hy-phen-ation"</code></td></tr><tr><td><code>iterate("hyphenation")</code></td><td><code>[("hyphen", "ation"), ("hy", "phenation")]</code></td></tr><tr><td><code>wrap("hyphenation", 8, "-")</code></td><td><code>Some(("hyphen-", "ation"))</code></td></tr><tr><td><code>wrap("hyphenation", 6, "-")</code></td><td><code>Some(("hy-", "phenation"))</code></td></tr><tr><td><code>positions("HyPhenation")</code></td><td><code>[2, 6]</code></td></tr><tr><td><code>positions("computer")</code></td><td><code>[3, 6]</code></td></tr><tr><td><code>positions("project")</code></td><td><code>[]</code></td></tr></tbody></table></div>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>The built-in English (US) list is a curated word-position table of 131 common words, not the full LibreOffice <code>hyph_en_US.dic</code> dictionary. No third-party dictionary data is bundled. Valid English tags other than <code>en_US</code> map to the same curated list; <code>enigma</code>, <code>en_</code> and other malformed <code>en</code>-prefixed tags are rejected. No other languages are bundled.</li><li>Only per-word hyphenation is implemented: there is no text-level splitting, <code>Pyphen(...)</code> constructor object, dictionary cache, or <code>__call__</code> alias.</li><li>Nonstandard Hunspell hyphenation alternatives (<code>/...=</code> lines and <code>DataInt</code> metadata) are rejected with <code>InvalidDictionary</code>, not supported.</li><li><code>from_dic</code> accepts UTF-8 text directly. Header minima lines are ignored; left/right minima always start at 2/2 until <code>.left()</code>/<code>.right()</code> is called.</li><li>A malformed <code>^^</code> escape, a pattern line with no non-digit characters, consecutive digits, internal whitespace, <code>/</code>/<code>=</code> alternatives, or a dictionary with no usable patterns returns <code>InvalidDictionary</code> with a line-numbered message where applicable.</li><li>Patterns are matched against lowercased text; decoded pattern keys are used as written. Unicode character indices are used throughout; width and hyphen lengths in <code>wrap</code> count Unicode characters.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pyphen">pyphen guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/pyphen">source on GitHub</a>, or the <a href="https://github.com/Bindles/pyphen/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/pyphen">Read the pyphen guide</a> · <a href="https://github.com/Bindles/pyphen">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

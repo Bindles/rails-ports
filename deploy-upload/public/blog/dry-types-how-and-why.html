@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dry-types: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Typed coercions and constraints shaped like dry-types: strings, integers, floats, booleans and bounds.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>dry-types: how it works, and why</h1>
+    <p class="sub">Typed coercions and constraints shaped like dry-types: strings, integers, floats, booleans and bounds.</p>
+<p>Typed coercions and constraints for Rust, shaped like <code>dry-types</code>: strict integers and floats, boolean words, filled strings, character lengths and integer bounds.</p>
+<p><strong>Ports:</strong> the <code>dry-types</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Typed coercions and constraints shaped like dry-types: strings, integers, floats, booleans and bounds. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use dry_types::{min_length, to_bool, to_integer, TypeError};
+
+assert_eq!(to_integer(&quot; 42 &quot;), Ok(42));
+assert_eq!(to_bool(&quot;yes&quot;), Ok(true));
+assert_eq!(min_length(&quot;hi&quot;, 3), Err(TypeError::TooShort(3)));
+</code></pre>
+<h2 id="why">Why</h2>
+<p>dry-types keeps the original workflow in one small crate with no runtime dependencies. Errors are values, not exceptions, and every public item has a test.</p>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li>Integer, float and boolean coercions trim surrounding whitespace first; blank input returns <code>Blank</code>.</li>
+<li>Integers are signed 64-bit. Floats reject <code>NaN</code>, <code>inf</code> and <code>-inf</code> with <code>NotFinite</code>.</li>
+<li>Booleans accept <code>true/false</code>, <code>1/0</code>, <code>yes/no</code>, <code>on/off</code> and <code>t/f</code> in any case.</li>
+<li><code>filled</code> returns the original string, not a trimmed one, when it has non-whitespace content.</li>
+<li>Length constraints count Unicode scalar values (<code>chars</code>). Bounds are inclusive.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>A small set of coercion helpers, not a type system: no structs, arrays, hashes, sums, enums or constructor DSL.</li>
+<li>Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-types">dry-types guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/rails-ports/tree/main/crates/dry-types">source on GitHub</a>, or the <a href="/packages/dry-types.tar.gz.base64.txt">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/dry-types">Read the dry-types guide</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/dry-types">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

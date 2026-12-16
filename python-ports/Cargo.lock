@@ -451,9 +451,6 @@ checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 [[package]]
 name = "humanize"
 version = "0.1.0"
-dependencies = [
- "chrono",
-]
 
 [[package]]
 name = "hyper"
@@ -582,7 +579,6 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "hmac",
- "serde",
  "serde_json",
  "sha2",
  "thiserror",
@@ -704,7 +700,6 @@ dependencies = [
 name = "pyotp"
 version = "0.1.0"
 dependencies = [
- "base64",
  "getrandom",
  "hmac",
  "sha1",
@@ -902,7 +897,6 @@ name = "slugify"
 version = "0.1.0"
 dependencies = [
  "deunicode",
- "thiserror",
 ]
 
 [[package]]
@@ -1140,7 +1134,6 @@ dependencies = [
 name = "werkzeug"
 version = "0.1.0"
 dependencies = [
- "form_urlencoded",
  "percent-encoding",
  "thiserror",
 ]

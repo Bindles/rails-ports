@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pagy: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Offset pagination shaped like the pagy gem: page math, overflow modes, series with gaps, metadata, Link headers and an optional axum extractor.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/pagy">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>pagy: how it works, and why</h1>
+    <p class="sub">Offset pagination shaped like the pagy gem: page math, overflow modes, series with gaps, metadata, Link headers and an optional axum extractor.</p>
+<p>Offset pagination for Rust, shaped like the <a href="https://github.com/ddnexus/pagy">pagy</a> gem. One small value type for page math, overflow modes, navigation series with gaps, JSON metadata, RFC 8288 <code>Link</code> headers and an optional Axum extractor.</p>
+<p><strong>Ports:</strong> <a href="https://github.com/ddnexus/pagy">pagy</a> (offset pagination, overflow modes, series, metadata, Link headers, Axum extractor).</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Offset pagination shaped like the pagy gem: page math, overflow modes, series with gaps, metadata, Link headers and an optional axum extractor. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use pagy::{Overflow, Pagy, SeriesItem};
+
+let pagy = Pagy::new(95, 3, 10).unwrap();
+assert_eq!(pagy.last(), 10);
+assert_eq!((pagy.from(), pagy.to()), (21, 30));
+assert_eq!(pagy.next_page(), Some(4));
+assert_eq!(
+    pagy.series(),
+    vec![
+        SeriesItem::Page(1),
+        SeriesItem::Page(2),
+        SeriesItem::Page(3),
+        SeriesItem::Page(4),
+        SeriesItem::Page(5),
+        SeriesItem::Gap,
+        SeriesItem::Page(10),
+    ]
+);
+
+// Link header for the HTTP response:
+let link = pagy.link_header("/posts?q=rust").unwrap();
+assert!(link.contains("rel=\"next\""));
+
+// Out-of-range pages can clamp or become empty instead of erroring:
+let clamped = Pagy::with_overflow(95, 99, 10, Overflow::LastPage).unwrap();
+assert_eq!(clamped.page(), 10);</code></pre>
+<h3 id="axum">Axum</h3>
+<pre><code>use axum::{Router, routing::get};
+use pagy::PageQuery;
+
+async fn list(q: PageQuery) -&gt; String {
+    let pagy = q.into_pagy(95, 20).unwrap();
+    let link = pagy.link_header("/items").unwrap_or_default();
+    format!("page {} of {} | {link}", pagy.page(), pagy.last())
+}
+
+let app: Router = Router::new().route("/items", get(list));</code></pre>
+<p><code>PageQuery</code> implements <code>FromRequestParts</code> with <code>Rejection = Infallible</code>: a missing, non-numeric or zero <code>page</code> becomes 1; a missing, non-numeric or zero <code>per</code> becomes <code>None</code>.</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li><code>page == 0</code> is treated as 1; <code>per == 0</code> is <code>PagyError::PerZero</code>.</li><li><code>last()</code> is at least 1 so an empty collection has one empty page; counts beyond <code>u32::MAX</code> pages saturate at <code>u32::MAX</code>.</li><li><code>new</code> is strict (raises <code>PageOutOfRange</code>) like Pagy's default overflow; <code>with_overflow</code> provides Pagy's <code>:last_page</code> and <code>:empty_page</code> modes.</li><li><code>series()</code> shows page 1, the last page and the current page +/- 2; skipped runs become a single <code>Gap</code>.</li><li><code>link_header</code> always emits <code>first</code>, then <code>prev</code> and <code>next</code> when present, then <code>last</code>; it returns <code>None</code> when there is only one page. Existing query parameters are preserved and an existing <code>page</code> parameter is replaced in place; fragments are stripped.</li><li><code>PageQuery</code> never rejects; duplicate <code>page</code>/<code>per</code> parameters use the first value.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Offset pagination only (no keyset, elasticsearch or array pagination).</li><li>The series window is fixed at +/- 2 pages (no custom slots yet).</li><li>The Axum extractor lives behind the <code>axum</code> feature; Iron/Laravel Rust adapters can use the core <code>Pagy</code> directly.</li><li><code>link_header</code> re-encodes preserved query parameters with <code>application/x-www-form-urlencoded</code>, so values may be normalized (<code>%20</code> -&gt; <code>+</code>).</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/pagy">pagy guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/pagy">source on GitHub</a>, or the <a href="https://github.com/Bindles/pagy/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/pagy">Read the pagy guide</a> · <a href="https://github.com/Bindles/pagy">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dateutil: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Relative deltas, flexible date parsing and RFC 5545 recurrence rules shaped like python-dateutil.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/dateutil">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 7 min read · Python package port</p>
+    <h1>dateutil: how it works, and why</h1>
+    <p class="sub">Relative deltas, flexible date parsing and RFC 5545 recurrence rules shaped like python-dateutil.</p>
+<p>Relative date arithmetic, flexible date parsing and RFC 5545 recurrence rules, shaped like the core of Python's <code>python-dateutil</code>.</p>
+<p><strong>Ports:</strong> python-dateutil (PyPI: <code>python-dateutil</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Relative deltas, flexible date parsing and RFC 5545 recurrence rules shaped like python-dateutil. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use chrono::{Datelike, NaiveDate, Weekday};
+use dateutil::{parse, Frequency, RRule, Relativedelta};
+
+fn main() {
+    // Calendar-aware offsets with end-of-month preservation.
+    let jan31 = NaiveDate::from_ymd_opt(2024, 1, 31).unwrap();
+    let feb29 = Relativedelta::new().months(1).apply_date(jan31);
+    assert_eq!(feb29, NaiveDate::from_ymd_opt(2024, 2, 29));
+
+    let tue = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+    assert_eq!(
+        Relativedelta::new().weekday(-1, Weekday::Mon).apply_date(tue),
+        NaiveDate::from_ymd_opt(2024, 1, 1)
+    );
+
+    // Flexible parsing; missing offsets mean UTC.
+    let parsed = parse("December 15, 2026 9:30 PM").unwrap();
+    assert_eq!(parsed.to_rfc3339(), "2026-12-15T21:30:00+00:00");
+    let parsed = parse("2024-01-31T09:30:00+02:00").unwrap();
+    assert_eq!(parsed.offset().local_minus_utc(), 2 * 3600);
+
+    // Recurrence rules.
+    let dtstart = NaiveDate::from_ymd_opt(2024, 1, 1)
+        .unwrap()
+        .and_hms_opt(9, 0, 0)
+        .unwrap();
+    let rule = RRule::parse("FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=4", dtstart).unwrap();
+    let days: Vec&lt;u32&gt; = rule.occurrences(10).iter().map(|dt| dt.day()).collect();
+    assert_eq!(days, [1, 3, 5, 8]);
+    assert_eq!(
+        rule.to_string(),
+        "RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=MO,WE,FR"
+    );
+
+    let monthly = RRule::new(dtstart).frequency(Frequency::Monthly).bymonthday(-1);
+    let first = monthly.occurrences(1)[0];
+    assert_eq!(first.format("%Y-%m-%d").to_string(), "2024-01-31");
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<h3 id="relativedelta">Relativedelta</h3>
+<ol><li>Years and months are added first. The target day is clamped to the target month length, and if the input date is the last day of its month the result is the last day of the target month: <code>2024-01-31 + 1 month = 2024-02-29</code>, <code>2024-02-29 + 1 month = 2024-03-31</code>, <code>2024-04-30 + 1 month = 2024-05-31</code>, <code>2024-02-29 + 1 year = 2025-02-28</code>.</li><li>Weeks (7 days each) and days are added.</li><li>The weekday rule runs: <code>weekday(1, Fri)</code> from Tuesday is the coming Friday; <code>weekday(1, Tue)</code> from Tuesday is the same day; <code>weekday(-1, Mon)</code> from Tuesday is the previous Monday; <code>weekday(-1, Tue)</code> from Tuesday is the same day.</li><li>Hours, minutes and seconds are added by <code>.apply</code> (with nanosecond preservation); <code>.apply_date</code> stops after step 3.</li></ol>
+<p>Builder calls may be made in any order; the apply order above is fixed.</p>
+<h3 id="parser">Parser</h3>
+<ul><li>Input is trimmed; empty or whitespace-only input gives <code>DateutilError::Empty</code>.</li><li>Missing time zones default to UTC (<code>+00:00</code>); missing times default to <code>00:00:00</code>.</li><li>Time-only input, <code>MM/DD/YYYY</code> slash dates, two-digit years, compact <code>YYYYMMDD</code>, unpadded ISO fields such as <code>2024-1-5</code>, fractional seconds in named forms, and zone names other than <code>UTC</code>/<code>GMT</code> are rejected with <code>Invalid</code>.</li><li>A leading weekday in RFC-style input is validated as a weekday name but is not checked against the date.</li><li>Invalid calendar dates (<code>2023-02-29</code>, <code>February 30, 2024</code>) and out-of-range clock or offset values are rejected.</li><li><code>AM</code>/<code>PM</code> require an hour in <code>1..=12</code>; <code>12 AM</code> is hour 0 and <code>12 PM</code> is hour 12.</li></ul>
+<h3 id="rrule">RRule</h3>
+<p><strong>Parsing.</strong> The optional <code>RRULE:</code> prefix, lowercase text and spaces around parts are accepted. Keys may appear in any order; duplicate keys, unknown keys, missing <code>FREQ</code>, empty parts and invalid values are <code>Invalid</code>. <code>BYWEEKNO</code> is <code>Unsupported</code>. Supported keys: <code>FREQ</code>, <code>INTERVAL</code>, <code>COUNT</code>, <code>UNTIL</code>, <code>WKST</code>, <code>BYMONTH</code>, <code>BYMONTHDAY</code>, <code>BYYEARDAY</code>, <code>BYDAY</code>, <code>BYHOUR</code>, <code>BYMINUTE</code>, <code>BYSECOND</code>, <code>BYSETPOS</code>. <code>UNTIL</code> accepts <code>YYYYMMDD</code> or <code>YYYYMMDDTHHMMSSZ</code> (UTC).</p>
+<p><strong>Expansion.</strong> Periods are anchored at <code>dtstart</code> and advance by <code>INTERVAL</code>:</p>
+<ul><li><code>YEARLY</code>: one calendar year per period. With no <code>BY*</code> day rule, month and day come from <code>dtstart</code> (so <code>FREQ=YEARLY</code> on February 29 fires only in leap years). <code>BYMONTH</code> limits months; <code>BYYEARDAY</code>, <code>BYMONTHDAY</code> and <code>BYDAY</code> select days. When <code>BYMONTH</code> is absent, ordinal <code>BYDAY</code> entries count within the year (<code>1MO</code> is the first Monday of the year, <code>-1FR</code> the last Friday); when <code>BYMONTH</code> is present they count within each month.</li><li><code>MONTHLY</code>: one calendar month per period. <code>BYMONTH</code> filters months. With no <code>BYMONTHDAY</code>/<code>BYDAY</code>, the day comes from <code>dtstart</code> and months without that day are skipped (the 31st fires only in 31-day months). Ordinal <code>BYDAY</code> entries count within the month (<code>2TU</code> is the second Tuesday, <code>-1FR</code> the last Friday). When both <code>BYMONTHDAY</code> and <code>BYDAY</code> are given, a date must satisfy both (Friday the 13th).</li><li><code>WEEKLY</code>: seven-day periods starting on <code>WKST</code> (default Monday). <code>BYDAY</code> selects weekdays; without <code>BYDAY</code> the weekday of <code>dtstart</code> is used. Ordinal <code>BYDAY</code> entries act as plain weekdays.</li><li><code>DAILY</code>: one day per period. Date filters (<code>BYMONTH</code>, <code>BYMONTHDAY</code>, <code>BYYEARDAY</code>, <code>BYDAY</code>) filter days; ordinal <code>BYDAY</code> entries act as plain weekdays.</li><li><code>HOURLY</code>, <code>MINUTELY</code>, <code>SECONDLY</code>: periods advance by the interval in hours/minutes/seconds from <code>dtstart</code> (floored to the unit). Smaller time fields expand from <code>BYMINUTE</code>/<code>BYSECOND</code>, larger ones filter, and date filters apply to the period date.</li></ul>
+<p><strong>Times.</strong> For date frequencies, hours, minutes and seconds come from <code>BYHOUR</code>, <code>BYMINUTE</code>, <code>BYSECOND</code> when present, otherwise from <code>dtstart</code>. The cartesian product is sorted. Fractional seconds of <code>dtstart</code> are ignored.</p>
+<p><strong>BYSETPOS.</strong> Applied to the sorted, deduplicated candidate set of each period, before candidates earlier than <code>dtstart</code> are dropped. Positions are 1-based; negative positions count from the end; out-of-range positions are skipped.</p>
+<p><strong>Limits and filtering.</strong> Values before <code>dtstart</code> are dropped. <code>COUNT</code> counts generated instances (from <code>dtstart</code> inclusive, before <code>EXDATE</code> removal); <code>UNTIL</code> is inclusive (<code>UNTIL=YYYYMMDD</code> includes the whole day). <code>EXDATE</code> matches exact date-times and removes them from the output without freeing a <code>COUNT</code> slot. If <code>COUNT</code> and <code>UNTIL</code> are both present, both apply. If no <code>FREQ</code> is set, no occurrences are generated.</p>
+<p><strong>Serialization.</strong> Canonical part order is <code>FREQ</code>, <code>INTERVAL</code>, <code>COUNT</code>, <code>UNTIL</code>, <code>WKST</code>, <code>BYMONTH</code>, <code>BYMONTHDAY</code>, <code>BYYEARDAY</code>, <code>BYDAY</code>, <code>BYHOUR</code>, <code>BYMINUTE</code>, <code>BYSECOND</code>, <code>BYSETPOS</code>. Defaults are omitted (<code>INTERVAL=1</code>, <code>WKST=MO</code>). Lists are sorted and deduplicated. Positive <code>BYDAY</code> ordinals carry a <code>+</code> sign (<code>+2TU</code>, <code>-1FR</code>). <code>UNTIL</code> keeps its parsed form: <code>YYYYMMDD</code> when parsed as date-only, otherwise <code>YYYYMMDDTHHMMSSZ</code>; the builder's <code>.until(dt)</code> serializes as <code>YYYYMMDDTHHMMSSZ</code>.</p>
+<p><strong>Safety bounds.</strong> Searches stop after 400 years, after 1,000,000 periods for sub-daily frequencies, or after 2,000,000 generated candidate date-times. Rules that cannot match (for example February 30) return an empty list instead of looping. <code>occurrences</code> and <code>between</code> always terminate.</p>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Fixed offsets only: there is no IANA time-zone database, no <code>TZID</code> handling and no daylight-saving logic. <code>dateutil.tz</code> is not ported.</li><li><code>Relativedelta</code> preserves the last day of the month when adding years or months; <code>apply_date</code> ignores time fields; weekday rules run before time fields.</li><li>For <code>YEARLY</code> rules with a <code>BY*</code> day rule but no <code>BYMONTH</code>, all months are searched (RFC 5545 expansion, for example <code>FREQ=YEARLY;BYDAY=MO</code> gives every Monday of the year and <code>FREQ=YEARLY;BYMONTHDAY=10</code> gives the 10th of every month). Month and day default to <code>dtstart</code> only when no day rule is present.</li><li><code>UNTIL</code> date-times must carry a <code>Z</code> suffix when parsed; time-zone offsets in <code>UNTIL</code> are rejected.</li><li><code>COUNT</code> and <code>UNTIL</code> may appear together (both limits apply).</li><li><code>BYSETPOS</code> is applied per period before the <code>dtstart</code> filter.</li><li><code>EXDATE</code> matches exact date-times; it does not remove by date only.</li><li>Not implemented: <code>dateutil.tz</code>, <code>dateutil.easter</code>, <code>BYEASTER</code>, <code>BYWEEKNO</code>, <code>rruleset</code>/<code>rrule.rrulestr</code> with multiple rule lines, <code>DTSTART</code>/<code>EXDATE</code> lines inside <code>parse</code>, <code>cache</code> options, and <code>byweekday</code> weekday objects with <code>n</code> outside <code>-53..=53</code> (the parser rejects ordinals outside that range and <code>0</code>).</li><li>Precision is one second; sub-second parts are ignored in recurrences.</li><li>The parser does not accept <code>MM/DD/YYYY</code>, time-only strings, two-digit years, or zone abbreviations other than <code>UTC</code>/<code>GMT</code>.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dateutil">dateutil guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/dateutil">source on GitHub</a>, or the <a href="https://github.com/Bindles/dateutil/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/dateutil">Read the dateutil guide</a> · <a href="https://github.com/Bindles/dateutil">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

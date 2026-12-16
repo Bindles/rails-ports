@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>taggable guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Tag list parsing, in-memory taggings, counts and tag queries shaped like the acts-as-taggable-on gem.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/taggable">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · taggable 0.1.0 · MIT · MSRV 1.89 · Rails gem port</p>
+    <h1>taggable</h1>
+    <p class="sub">Tag list parsing, in-memory taggings, counts and tag queries shaped like the acts-as-taggable-on gem.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/taggable">GitHub</a> ·
+      <a href="https://github.com/Bindles/taggable#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/taggable-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/taggable/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#rails-to-rust">Rails to Rust</a> · <a href="#quick-start">Quick start</a> · <a href="#rules">Rules</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Tag list parsing, in-memory taggings, counts and tag queries for Rust.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/mbleigh/acts-as-taggable-on"><code>acts-as-taggable-on</code></a> gem.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+taggable = { git = "https://github.com/Bindles/taggable" }</code></pre>
+<p>Zero third-party runtime dependencies. Version 0.1.0; the core is framework-neutral.</p>
+<h2 id="rails-to-rust">Rails to Rust</h2>
+<div class="table-wrap"><table><thead><tr><th>acts-as-taggable-on gem</th><th>This crate</th></tr></thead><tbody>
+<tr><td><code>acts_as_taggable_on :tags, :skills</code></td><td>contexts passed to <code>Taggings</code> methods</td></tr>
+<tr><td><code>tag_list = "a, b"</code></td><td><code>Taggings::set(taggable, context, "a, b")</code></td></tr>
+<tr><td><code>tag_list.add("a, b", parse: true)</code></td><td><code>Taggings::add(...)</code></td></tr>
+<tr><td><code>tag_list.remove("a", parse: true)</code></td><td><code>Taggings::remove(...)</code></td></tr>
+<tr><td><code>tag_list</code></td><td><code>Taggings::tags(taggable, context)</code></td></tr>
+<tr><td><code>TagList</code></td><td><code>TagList</code></td></tr>
+<tr><td><code>tag_counts_on(:tags)</code></td><td><code>Taggings::counts("tags")</code></td></tr>
+<tr><td><code>Tag.most_used(n)</code>, <code>Tag.least_used(n)</code></td><td><code>most_used</code>, <code>least_used</code></td></tr>
+<tr><td><code>tagged_with(tags, :any =&gt; true, :on =&gt; :tags)</code></td><td><code>tagged_with(context, tags, TagMatch::Any, false)</code></td></tr>
+<tr><td><code>tagged_with(tags, :exclude =&gt; true)</code></td><td><code>tagged_with(..., true)</code></td></tr>
+<tr><td><code>force_lowercase</code>, <code>strict_case_match</code></td><td><code>TagOptions::force_lowercase</code>, <code>TagOptions::strict_case</code></td></tr>
+<tr><td><code>delimiter = ','</code> or an array</td><td><code>TagOptions::with_delimiters</code></td></tr>
+</tbody></table></div>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use taggable::{TagList, TagMatch, Taggings};
+
+let list = TagList::parse("rust, rails, rust");
+assert_eq!(list.len(), 2);
+
+let mut store = Taggings::default();
+store.set("post:1", "tags", "rust, rails");
+store.set("post:2", "tags", "rust, wasm");
+assert_eq!(store.add("post:1", "tags", "wasm"), 1);
+assert_eq!(store.counts("tags")[0].name, "rust");
+let both = store.tagged_with("tags", &amp;["rust", "wasm"], TagMatch::All, false);
+assert_eq!(both, vec!["post:1", "post:2"]);</code></pre>
+<h2 id="rules">Rules</h2>
+<ul>
+<li><code>TagList::parse</code> splits on the delimiter, trims each part, drops empty parts and removes duplicates in order.</li>
+<li>With the default options, tags match case-insensitively and keep the spelling they had when first added. <code>force_lowercase</code> stores them in lowercase; <code>strict_case</code> makes matching exact.</li>
+<li><code>Taggings</code> keeps one tag list per taggable key and context. Keys are strings, such as <code>"post:1"</code>.</li>
+<li><code>counts</code> merges spellings that match under the current options and uses the first spelling seen as the display name. It sorts by count, highest first, then by name.</li>
+<li><code>set</code> with an empty input removes the entry. <code>remove</code> also removes an entry when no tags are left.</li>
+<li><code>tagged_with</code> with <code>TagMatch::Any</code> matches at least one tag, <code>TagMatch::All</code> matches every tag, and an empty tag slice matches nothing. <code>exclude</code> flips the result.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The store is in memory. There is no ActiveRecord model, <code>Tag</code> or <code>Tagging</code> table, SQL query or counter cache.</li>
+<li>There is no custom parser trait, owned-tag API, tenant column, dirty tracking, tag cloud view helper or <code>force_parameterize</code>.</li>
+<li>Metadata-style tag lists (such as <code>contexts</code> with <code>context</code> and <code>taggable</code> columns) and <code>acts_as_ordered_taggable</code> options are not ported.</li>
+<li><code>Display</code> always joins with <code>", "</code>, even when <code>TagOptions</code> uses other delimiters.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/taggable/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/taggable">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

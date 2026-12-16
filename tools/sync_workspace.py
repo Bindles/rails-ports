@@ -11,6 +11,19 @@ import port_catalog as pc  # noqa: E402
 
 ROOT = pc.ROOT
 SITE_ID = "d7a8e6a1-4b5c-4d2e-9f10-2a3b4c5d6e7f"
+LIVE_PYTHON_REPOS = pc.LIVE_PYTHON_REPOS
+
+
+def publication_counts(crates: list[dict]) -> dict[str, int]:
+    return pc.publication_counts(crates)
+
+
+def remote_extra_crates(crates: list[dict]) -> list[dict]:
+    return pc.load_remote_extra_crates(Path("/tmp/ref-rust-ports"), {c["name"] for c in crates})
+
+
+def site_page_count(crates: list[dict]) -> int:
+    return publication_counts(crates)["pages"] + 2 * len(remote_extra_crates(crates))
 
 
 def fix_stale_wording(text: str) -> str:
@@ -77,25 +90,32 @@ def update_crate_readme(crate: dict):
     path.write_text(text)
 
 
-def update_root_readme():
+def update_root_readme(crates: list[dict]):
     path = ROOT / "README.md"
     text = path.read_text()
     text = text.replace(
         "https://github.com/Bindles/bindles#rust-ports)",
         "https://github.com/Bindles/bindles#rust-ports-rustports)",
     )
-    if "**Published:**" not in text:
-        marker = "## Install\n"
-        published = f"""**Published:** all 30 crates are uploaded as standalone GitHub
+    n = publication_counts(crates)
+    published = f"""**Published:** all {n['rails']} crates are uploaded as standalone GitHub
 repositories with READMEs, MIT licenses, CI workflows, source archives,
 guides and how-and-why posts. See the [port map]({pc.SITE_URL}/map),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/) and
-[`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every repository and link.
-
-"""
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every repository and link."""
+    if "**Published:**" in text:
+        text = re.sub(
+            r"\*\*Published:\*\*.*?(?=\n## Install)",
+            lambda _match: published + "\n",
+            text,
+            count=1,
+            flags=re.S,
+        )
+    else:
+        marker = "## Install\n"
         if marker not in text:
             raise ValueError("root README: Install heading missing")
-        text = text.replace(marker, published + marker, 1)
+        text = text.replace(marker, published + "\n\n" + marker, 1)
     old = (
         "No crate is on crates.io yet: use workspace path dependencies. Each crate\n"
         "README has its own install line. Example:"
@@ -110,21 +130,31 @@ guides and how-and-why posts. See the [port map]({pc.SITE_URL}/map),
     path.write_text(text)
 
 
-def update_python_readme():
+def update_python_readme(crates: list[dict]):
     path = ROOT / "python-ports" / "README.md"
     text = path.read_text()
-    if "**Published:**" not in text:
-        marker = "## Crates\n"
-        published = f"""**Published:** all 35 crates are uploaded as standalone GitHub
-repositories with READMEs, MIT licenses, CI workflows, source archives,
-guides and how-and-why posts. See the [port map]({pc.SITE_URL}/map),
+    n = publication_counts(crates)
+    live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS)
+    pending = n["python"] - len(LIVE_PYTHON_REPOS)
+    published = f"""**Publication:** site guides, how-and-why posts and source archives exist
+for all {n['python']} crates. On GitHub, {len(LIVE_PYTHON_REPOS)} standalone Python
+repositories ({live_names}) are live; the other {pending} are pending GitHub's limit
+of 10 new repositories per UTC hour. See the [port map]({pc.SITE_URL}/map),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/) and
-[`docs/PUBLICATION.md`](../docs/PUBLICATION.md) for every repository and link.
-
-"""
+[`docs/PUBLICATION.md`](../docs/PUBLICATION.md)."""
+    if re.search(r"\*\*(?:Published|Publication):\*\*", text):
+        text = re.sub(
+            r"\*\*(?:Published|Publication):\*\*.*?(?=\n## Crates)",
+            lambda _match: published + "\n",
+            text,
+            count=1,
+            flags=re.S,
+        )
+    else:
+        marker = "## Crates\n"
         if marker not in text:
             raise ValueError("python README: Crates heading missing")
-        text = text.replace(marker, published + marker, 1)
+        text = text.replace(marker, published + "\n\n" + marker, 1)
     old = "The crates live in this workspace and are not published to crates.io. Use a\npath dependency:"
     new = (
         "The crates are not published to crates.io yet. Inside this workspace use a\n"
@@ -136,36 +166,76 @@ guides and how-and-why posts. See the [port map]({pc.SITE_URL}/map),
     path.write_text(text)
 
 
-def update_tasks():
+def update_tasks(crates: list[dict]):
+    n = publication_counts(crates)
     path = ROOT / "TASKS.md"
     text = path.read_text()
     line = (
-        "- **Publication pass** — all 30 crates uploaded as standalone GitHub\n"
-        "  repositories with READMEs, CI, source archives, guides and how-and-why\n"
-        "  posts; static site updated to 148 pages with `/map`; map README, release\n"
-        "  checklist and scorecard synced. See `docs/PUBLICATION.md`.\n"
+        f"- **Publication pass** — all {n['rails']} crates (30 original + 7 Wave 6)\n"
+        "  uploaded as standalone GitHub repositories with READMEs, MIT licenses,\n"
+        "  CI, source archives, guides and how-and-why posts; static site updated\n"
+        f"  to {site_page_count(crates)} pages with `/map`; map README, release checklist and\n"
+        "  scorecard synced. See `docs/PUBLICATION.md`.\n"
     )
-    if "**Publication pass**" not in text:
+    if "**Publication pass**" in text:
+        text = re.sub(
+            r"- \*\*Publication pass\*\* — .*?(?=\n\nThe API contract)",
+            lambda _match: line.rstrip("\n"),
+            text,
+            count=1,
+            flags=re.S,
+        )
+    else:
         marker = "\n\nThe API contract for every crate on the board is in"
         if marker not in text:
             raise ValueError("TASKS: marker missing")
         text = text.replace(marker, "\n" + line.rstrip("\n") + marker, 1)
-        path.write_text(text)
+    path.write_text(text)
     path = ROOT / "python-ports" / "TASKS.md"
     text = path.read_text()
-    if "**Publication pass**" not in text:
-        text = text.rstrip() + (
-            "\n\n- **Publication pass** — all 35 crates uploaded as standalone\n"
-            "  GitHub repositories with READMEs, CI, source archives, guides and\n"
-            "  how-and-why posts; site, map README and workspace docs synced. See\n"
-            "  `../docs/PUBLICATION.md`.\n"
-        )
-        path.write_text(text)
+    live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS)
+    pending = n["python"] - len(LIVE_PYTHON_REPOS)
+    line = (
+        "- **Publication pass** — site pages, archives, guides and how-and-why posts\n"
+        f"  are ready for all {n['python']} crates; {len(LIVE_PYTHON_REPOS)} standalone GitHub\n"
+        f"  repositories ({live_names}) are live and {pending} are pending GitHub's limit of\n"
+        "  10 new repositories per UTC hour. The shared site now has\n"
+        f"  {site_page_count(crates)} pages; map README, workspace docs and `docs/PUBLICATION.md` are\n"
+        "  synced. See `../docs/PUBLICATION.md`.\n"
+    )
+    if "**Publication pass**" in text:
+        text = re.sub(
+            r"- \*\*Publication pass\*\* — .*",
+            lambda _match: line.rstrip("\n"),
+            text,
+            count=1,
+            flags=re.S,
+        ).rstrip() + "\n"
+    else:
+        text = text.rstrip() + "\n\n" + line.rstrip("\n") + "\n"
+    path.write_text(text)
 
 
 def publication_doc(crates: list[dict]) -> str:
     rails = [c for c in crates if c["group"] == "rails"]
     python = [c for c in crates if c["group"] == "python"]
+    n = publication_counts(crates)
+    live_names = ", ".join(f"`{name}`" for name in LIVE_PYTHON_REPOS)
+    live_total = len(rails) + len(LIVE_PYTHON_REPOS)
+    pending = len(python) - len(LIVE_PYTHON_REPOS)
+    pending_list = "\n".join(
+        f"- `{c['name']}` — [{c['repo']}]({pc.repo_url(c['name'])})"
+        for c in python
+        if c["name"] not in LIVE_PYTHON_REPOS
+    )
+    extra_ports = remote_extra_crates(crates)
+    extra_ports_lines = "\n".join(
+        f"- `{c['label']}` — [guide]({pc.docs_url(c['name'])}) · "
+        f"[how and why]({pc.blog_url(c['name'])}) · "
+        f"[source]({c.get('repo_url') or pc.GITHUB_ORG + '/' + c['repo']})"
+        for c in extra_ports
+    )
+    site_pages = n["pages"] + 2 * len(extra_ports)
 
     def table(items):
         rows = ["| Crate | Repository | Guide | How and why |", "|---|---|---|---|"]
@@ -179,9 +249,15 @@ def publication_doc(crates: list[dict]) -> str:
 
     return f"""# Publication map
 
-All 65 crates in this workspace are uploaded as standalone MIT GitHub
-repositories, with README, CI workflow, source archive, full guide,
-how-and-why post and a row in the Bindles map.
+The publication set covers all {n['new']} crates across the two workspaces, each
+with README, LICENSE, CI workflow, source archive, full guide, how-and-why post
+and a row in the Bindles map. As of 16 December 2026, {live_total} of the
+{n['new']} standalone repositories are live on GitHub: all {len(rails)} Rails
+crates plus Python {live_names}. The other {pending} Python repositories are
+pending GitHub's limit of 10 new repositories per UTC hour; the target URLs are
+listed below. The Python crates in the first publication batch were selected
+for broad utility and strong test coverage; `markupsafe` followed because the
+published `markdown` crate installs it from Git.
 
 - Live site: <{pc.SITE_URL}>
 - Port map: <{pc.SITE_URL}/map>
@@ -204,28 +280,42 @@ original names:
 
 `Bindles/wisper`, `Bindles/interactor` and `Bindles/dotenv` were not modified.
 
-## Rails ports (30)
+## Rails ports ({len(rails)})
 
 {table(rails)}
 
-## Python ports (35)
+## Python ports ({len(python)})
+
+Live: {live_names}. Pending (rate-limited; target URL): the other {pending}
+crates; they are listed under [Pending Python repositories](#pending-python-repositories-{pending}).
 
 {table(python)}
+
+## Pending Python repositories ({pending})
+
+These crates have a README, LICENSE, CI workflow, source archive, guide,
+how-and-why post and map entry ready. Their standalone GitHub repository has
+not been created yet because GitHub limits new repository creation per hour.
+They are queued for a later window.
+
+{pending_list}
 
 ## Site and map sync
 
 - `Bindles/rust-ports` is synced from <{pc.SITE_URL}/packages/site-repo.tar.gz.base64.txt>.
-  It holds the 148-page static site, tests, link checker, deploy manifest and
+  It holds the {site_pages}-page static site, tests, link checker, deploy manifest and
   the base64 source archives under `public/packages/`.
 - `Bindles/bindles` is synced from <{pc.SITE_URL}/packages/bindles-repo.tar.gz.base64.txt>.
   It holds the updated README map, `RELEASE.md` and `QUALITY.md`.
 - Each crate repository syncs from
-  `{pc.SITE_URL}/packages/<repo>.tar.gz.base64.txt` on its Bootstrap commit.
-  The archive is a deterministic tar of the standalone repository tree, base64
-  encoded because the Sites asset host accepts text files only.
+  `{pc.SITE_URL}/packages/<repo>.tar.gz.base64.txt` on push to `main` or a
+  manual workflow dispatch. The archive is a deterministic tar of the
+  standalone repository tree, base64 encoded because the Sites asset host
+  accepts text files only.
 - Every crate repository contains `.github/workflows/ci.yml` (fmt, clippy,
-  test, docs) and `.github/workflows/sync.yml` (the bootstrap sync workflow,
-  guarded by commit message).
+  test, docs) and `.github/workflows/sync.yml` (the sync workflow, which keeps
+  non-workflow files in step with the archive and then runs the same fmt,
+  clippy, test and docs checks on the synced tree).
 - Workspace crate READMEs keep their workspace path install line and add
   Online reference links to the GitHub repo, docs page, how-and-why post and
   map. Standalone READMEs use a git dependency install line.
@@ -242,15 +332,25 @@ The earlier four crates and the Go auth port remain on the site and map:
 - `fictory` — <{pc.SITE_URL}/docs/fictory> — <https://github.com/Bindles/fictory>
 - `ironauth` (Go auth port) — <{pc.SITE_URL}/blog/go-auth-port> — <https://github.com/Bindles/ironauth>
 
+## Additional Rails ports on the same site ({len(extra_ports)})
+
+These Rails ports share the same site, map and format. They are separate
+repositories (or workspace crates in `rails-ports`) outside the workspace counts
+above:
+
+{extra_ports_lines}
+
 ## Local checks
 
-- `python3 tools/build_release.py` rebuilds the 65 standalone repositories,
-  archives, updated site repository, map repository and deploy folder in
-  `/tmp/railspy-export`.
+- `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
+  `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
+  the {n['new']} workspace crates, their standalone repositories and archives,
+  the merged {site_pages}-page site repository, map repository and deploy folder
+  in `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
-  all 148 pages and internal links.
+  all {site_pages} pages and internal links.
 - `cd /tmp/railspy-export/verify && cargo test --workspace --all-features --offline`
-  compiles and tests all 65 standalone crates together (path deps substituted
+  compiles and tests all {n['new']} standalone crates together (path deps substituted
   for the two git deps).
 """
 
@@ -259,9 +359,9 @@ def main():
     crates = pc.load_crates()
     for c in crates:
         update_crate_readme(c)
-    update_root_readme()
-    update_python_readme()
-    update_tasks()
+    update_root_readme(crates)
+    update_python_readme(crates)
+    update_tasks(crates)
     path = ROOT / "docs" / "PUBLICATION.md"
     path.write_text(publication_doc(crates))
     print("workspace READMEs and docs/PUBLICATION.md updated")

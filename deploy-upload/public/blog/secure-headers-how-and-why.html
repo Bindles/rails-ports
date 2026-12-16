@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>secure-headers: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Security response headers shaped like the secure_headers gem: CSP, HSTS, frame options, referrer policy, permissions policy and an optional axum middleware.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/secure-headers">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Rails gem port</p>
+    <h1>secure-headers: how it works, and why</h1>
+    <p class="sub">Security response headers shaped like the secure_headers gem: CSP, HSTS, frame options, referrer policy, permissions policy and an optional axum middleware.</p>
+<p>Security response headers shaped like the Ruby <code>secure_headers</code> gem: CSP, HSTS, frame options, content-type sniffing, referrer policy, permissions policy and cross-origin policies, with an optional axum middleware.</p>
+<p><strong>Ports:</strong> <a href="https://github.com/github/secure_headers"><code>secure_headers</code></a>.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Security response headers shaped like the secure_headers gem: CSP, HSTS, frame options, referrer policy, permissions policy and an optional axum middleware. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use secure_headers::{Csp, Hsts, SecureHeaders};
+
+let policy = SecureHeaders::new()
+    .csp(Csp::new().default_src(&amp;["'self'"]).script_src(&amp;["'self'", "https://cdn.example.com"]))
+    .hsts(Hsts::one_year().include_subdomains());
+
+let headers = policy.headers();
+assert_eq!(
+    headers["content-security-policy"],
+    "default-src 'self'; script-src 'self' https://cdn.example.com"
+);
+assert_eq!(headers["x-content-type-options"], "nosniff");
+assert_eq!(headers["x-frame-options"], "SAMEORIGIN");
+assert_eq!(headers["referrer-policy"], "strict-origin-when-cross-origin");
+// HSTS is only sent for secure requests.
+assert!(!headers.contains_key("strict-transport-security"));
+assert_eq!(
+    policy.headers_for(true)["strict-transport-security"],
+    "max-age=31536000; includeSubDomains"
+);</code></pre>
+<h2 id="axum-middleware">Axum middleware</h2>
+<pre><code>use axum::{middleware, routing::get, Router};
+use secure_headers::{Hsts, SecureHeaders};
+
+let policy = SecureHeaders::new().hsts(Hsts::one_year());
+let app: Router = Router::new()
+    .route("/", get(|| async { "ok" }))
+    .layer(middleware::from_fn_with_state(policy, secure_headers::middleware));</code></pre>
+<p>The middleware calls the inner service, then inserts every policy header on the response (replacing an existing value with the same name). A request is treated as secure when its URI scheme is <code>https</code> or the first value of <code>x-forwarded-proto</code> is <code>https</code> (case-insensitive); HSTS is added only then.</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li><strong>Defaults are stricter than the gem.</strong> <code>SecureHeaders::new()</code> sets <code>default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'</code> instead of the gem's legacy CSP. HSTS, Permissions-Policy, COOP and CORP are opt-in (the gem has its own legacy defaults for some of them).</li><li><strong>Sanitising.</strong> Control characters (including CR/LF) are stripped from every value, and <code>;</code> is stripped from CSP sources and report values so a source cannot start a new directive. Non-ASCII values fall back to visible ASCII if <code>http::HeaderValue</code> rejects them. Nothing panics on unusual input.</li><li><strong>Repeated directives.</strong> Adding the same directive/feature again replaces it in place, keeping its original position. Directive/feature names are lowercased and reduced to ASCII letters, digits and <code>-</code>.</li><li><strong>Empty CSP.</strong> <code>Csp::new()</code> is empty and renders <code>""</code>; setting it as the policy CSP emits an empty header value. Use <code>.without_csp()</code> to remove the header instead.</li><li><strong><code>headers()</code> never includes HSTS.</strong> HSTS depends on the request being secure; use <code>headers_for(true)</code> or the axum middleware.</li><li><strong>Middleware overwrites policy headers.</strong> If a handler sets e.g. <code>x-frame-options</code>, the policy value replaces it. Headers the policy does not set (or disabled ones, like <code>x_content_type_options(false)</code>) are touched only if the policy sets them.</li><li><strong>Secure detection</strong> uses the URI scheme or the first comma-separated value of <code>x-forwarded-proto</code>. <code>Forwarded: proto=https</code> is not parsed.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No per-request overrides hash and no route-specific callbacks; build a separate <code>SecureHeaders</code> value per route if needed.</li><li>No <code>Secure-Headers</code> report collector, no CSP nonce/hash generation, and no Referrer-Policy fallback chains beyond the single configured value.</li><li>CSP <code>report-uri</code>/<code>report-to</code> are single values (calling again replaces).</li><li>HSTS is not computed from the request scheme for <code>headers()</code>; the caller decides via <code>headers_for(secure)</code>.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/secure-headers">secure-headers guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/secure-headers">source on GitHub</a>, or the <a href="https://github.com/Bindles/secure-headers/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/secure-headers">Read the secure-headers guide</a> · <a href="https://github.com/Bindles/secure-headers">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

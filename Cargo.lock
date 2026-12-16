@@ -725,6 +725,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "jwt-auth"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64",
+ "hmac",
+ "http-body-util",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "tower",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -854,6 +870,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "paper-trail"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -922,6 +948,14 @@ name = "public-suffix"
 version = "0.1.0"
 dependencies = [
  "idna",
+ "thiserror",
+]
+
+[[package]]
+name = "pundit"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
  "thiserror",
 ]
 
@@ -1075,6 +1109,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "settings"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1148,6 +1191,13 @@ name = "strong-migrations"
 version = "0.1.0"
 
 [[package]]
+name = "strong-password"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1210,6 +1260,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "timecop"
+version = "0.1.0"
+dependencies = [
+ "chrono",
 ]
 
 [[package]]
@@ -1343,6 +1400,14 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "validation"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "thiserror",
+]
 
 [[package]]
 name = "vcard"

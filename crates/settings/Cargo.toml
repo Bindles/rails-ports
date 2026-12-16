@@ -1,0 +1,13 @@
+[package]
+name = "settings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Layered settings with deep merge, typed dot-path access and environment overrides, shaped like the config gem."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

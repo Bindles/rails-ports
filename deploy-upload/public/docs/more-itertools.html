@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>more-itertools guide — python package port — Bindles Rust</title>
+  <meta name="description" content="Iterator recipe helpers (chunked, windowed, pairwise, unique_everseen, roundrobin, grouper and more) shaped like more-itertools.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/more-itertools">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · more-itertools 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>more-itertools</h1>
+    <p class="sub">Iterator recipe helpers (chunked, windowed, pairwise, unique_everseen, roundrobin, grouper and more) shaped like more-itertools.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/more-itertools">GitHub</a> ·
+      <a href="https://github.com/Bindles/more-itertools#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/more-itertools-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/more-itertools/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes-and-divergences">Behaviour notes and divergences</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Slice-based iteration helpers shaped like Python's <code>more-itertools</code>.</p>
+<p><strong>Ports:</strong> more-itertools (PyPI: <code>more-itertools</code>)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+more-itertools = { git = "https://github.com/Bindles/more-itertools" }</code></pre>
+<p>Dependencies: none.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use more_itertools::{
+    chunked, drop_n, first_true, flatten, grouper, pairwise, partition, roundrobin, sliding_sum,
+    take, unique_everseen, unique_justseen, windowed,
+};
+
+fn main() {
+    assert_eq!(chunked(&amp;[1, 2, 3, 4, 5], 2), vec![vec![1, 2], vec![3, 4], vec![5]]);
+    assert_eq!(windowed(&amp;[1, 2, 3, 4], 3), vec![vec![1, 2, 3], vec![2, 3, 4]]);
+    assert_eq!(pairwise(&amp;["a", "b", "c"]), vec![("a", "b"), ("b", "c")]);
+    assert_eq!(first_true(&amp;[1, 3, 4, 6], |n| n % 2 == 0, None), Some(4));
+    assert_eq!(unique_everseen(&amp;[1, 2, 1, 3, 2]), vec![1, 2, 3]);
+    assert_eq!(unique_justseen(&amp;[1, 1, 2, 2, 1]), vec![1, 2, 1]);
+    let (evens, odds) = partition(&amp;[1, 2, 3, 4, 5], |n| n % 2 == 0);
+    assert_eq!((evens, odds), (vec![2, 4], vec![1, 3, 5]));
+    let lists = vec![vec![1, 2, 3], vec![4, 5], vec![6]];
+    assert_eq!(roundrobin(&amp;lists), vec![1, 4, 6, 2, 5, 3]);
+    assert_eq!(flatten(&amp;lists), vec![1, 2, 3, 4, 5, 6]);
+    assert_eq!(grouper(&amp;[1, 2, 3], 2, 0), vec![vec![1, 2], vec![3, 0]]);
+    assert_eq!(sliding_sum(&amp;[1, 2, 3, 4], 2), vec![3, 5, 7]);
+    assert_eq!(take(&amp;[1, 2, 3], 2), vec![1, 2]);
+    assert_eq!(drop_n(&amp;[1, 2, 3], 1), vec![2, 3]);
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>chunked(&amp;[T], size)</code></td><td>Consecutive chunks of <code>size</code>; the last chunk may be shorter. <code>size == 0</code> gives <code>[]</code>.</td></tr><tr><td><code>windowed(&amp;[T], n)</code></td><td>Overlapping windows of length <code>n</code>. <code>n == 0</code> or too few items gives <code>[]</code>.</td></tr><tr><td><code>pairwise(&amp;[T])</code></td><td>Consecutive pairs <code>(items[i], items[i + 1])</code>. Fewer than two items gives <code>[]</code>.</td></tr><tr><td><code>first_true(&amp;[T], predicate, default)</code></td><td>First matching item, or <code>default</code> when none matches.</td></tr><tr><td><code>unique_everseen(&amp;[T])</code></td><td>Removes duplicates, keeping the first occurrence in order.</td></tr><tr><td><code>unique_justseen(&amp;[T])</code></td><td>Removes consecutive duplicates only.</td></tr><tr><td><code>partition(&amp;[T], predicate)</code></td><td><code>(matching, non_matching)</code>, order preserved in both halves.</td></tr><tr><td><code>roundrobin(&amp;[Vec&lt;T&gt;])</code></td><td>One item from each list in turn, skipping exhausted lists.</td></tr><tr><td><code>flatten(&amp;[Vec&lt;T&gt;])</code></td><td>Concatenation of all lists.</td></tr><tr><td><code>grouper(&amp;[T], n, fill)</code></td><td>Groups of exactly <code>n</code>; the last group is padded with <code>fill</code>. <code>n == 0</code> or empty input gives <code>[]</code>.</td></tr><tr><td><code>sliding_sum(&amp;[T], n)</code></td><td>Sum of every overlapping window of length <code>n</code>.</td></tr><tr><td><code>take(&amp;[T], n)</code></td><td>Copy of the first <code>n</code> items (clamped to the length).</td></tr><tr><td><code>drop_n(&amp;[T], n)</code></td><td>Copy of the items after skipping the first <code>n</code> (clamped).</td></tr></tbody></table></div>
+<p>All functions take a slice and clone the items they return; inputs are never modified. <code>T</code> only needs <code>Clone</code> (plus <code>Eq + Hash</code> for <code>unique_everseen</code>, and <code>Clone + Add + Default</code> for <code>sliding_sum</code>).</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li><strong>Eager results.</strong> Each helper returns an owned <code>Vec</code>, not a lazy iterator. This is a deliberate slice-oriented API; compose with <code>Iterator</code> adapters on the result if you need laziness.</li><li><strong>Zero sizes.</strong> <code>chunked(_, 0)</code>, <code>windowed(_, 0)</code>, <code>grouper(_, 0, _)</code> and <code>sliding_sum(_, 0)</code> return an empty <code>Vec</code> instead of raising a <code>ValueError</code>.</li><li><strong>Order.</strong> <code>unique_everseen</code> keeps first occurrences; <code>unique_justseen</code> only compares with the previous kept item. <code>partition</code> preserves the input order in both returned vectors.</li><li><strong><code>roundrobin</code>.</strong> Takes one item from each list per round in list order. Lists of different lengths are fine; empty lists and empty outer slices are skipped. The capacity is precomputed from the total lengths.</li><li><strong><code>grouper</code>.</strong> Every returned group has exactly <code>n</code> items; the final group is padded with clones of <code>fill</code>. An empty input returns <code>[]</code> (not one all-fill group).</li><li><strong><code>sliding_sum</code> (extra helper).</strong> Not part of the pinned core API; it sums overlapping windows and starts each sum from <code>T::default()</code>, so that value must be the additive identity for the type (it is for standard integers).</li><li><strong><code>take</code> / <code>drop_n</code>.</strong> Named like the itertools recipes; <code>n</code> larger than the input is clamped rather than an error.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Only the listed thirteen helpers are ported. The full <code>more-itertools</code> catalogue (combinatorics, lookahead/lookbehind, peekable wrappers, numeric recipes and so on) is not included.</li><li>No lazy or streaming variants, no iterator-returning functions, and no support for unbounded sequences.</li><li>No window size <code>n</code> larger than 0 checks other than returning an empty <code>Vec</code>.</li><li><code>sliding_sum</code> is defined only for element types with an additive <code>Default</code>.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite covers every helper with empty, single, short, multi-item and zero-size inputs, duplicates, unequal list lengths, and <code>&amp;str</code>, <code>String</code> and integer element types, plus crate doctests.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/more-itertools/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/more-itertools">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

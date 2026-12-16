@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jwt-auth guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="JSON Web Token authentication shaped like the jwt and knock gems: HS256/384/512, claim validation, revocation and an optional axum extractor.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/jwt-auth">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · jwt-auth 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>jwt-auth</h1>
+    <p class="sub">JSON Web Token authentication shaped like the jwt and knock gems: HS256/384/512, claim validation, revocation and an optional axum extractor.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/jwt-auth">GitHub</a> ·
+      <a href="https://github.com/Bindles/jwt-auth#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/jwt-auth-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/jwt-auth/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour">Behaviour</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>JSON Web Token authentication for Rust, shaped like the Ruby <a href="https://github.com/jwt/ruby-jwt"><code>jwt</code></a> and <a href="https://github.com/nsarno/knock"><code>knock</code></a> gems.</p>
+<p><strong>Ports:</strong> <code>jwt</code> / <code>knock</code> (HS256, HS384 and HS512 compact tokens, claim validation, revocation list and an optional axum bearer extractor).</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+jwt-auth = { git = "https://github.com/Bindles/jwt-auth" }</code></pre>
+<p>Path dependency inside this workspace:</p>
+<p>Enable the optional axum bearer extractor:</p>
+<p>Not on crates.io yet.</p>
+<p>Default dependencies: <code>hmac</code>, <code>sha2</code>, <code>base64</code>, <code>serde</code>, <code>serde_json</code>, <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use jwt_auth::{Algorithm, JwtConfig};
+use serde_json::json;
+
+fn main() -&gt; Result&lt;(), jwt_auth::JwtError&gt; {
+    let config = JwtConfig::new(b"super-secret-key")
+        .with_algorithm(Algorithm::HS256)
+        .with_issuer("auth.example")
+        .with_audience("api")
+        .require("sub");
+
+    let token = config.encode(&amp;json!({
+        "sub": "user-1",
+        "role": "admin",
+        "iss": "auth.example",
+        "aud": ["api", "mobile"],
+        "exp": 1_900_000_000_i64,
+    }))?;
+
+    let decoded = config.decode_at(&amp;token, 1_800_000_000)?;
+    assert_eq!(decoded.claim("sub"), Some(&amp;json!("user-1")));
+    assert_eq!(decoded.header().alg, Algorithm::HS256);
+    assert_eq!(decoded.header().typ.as_deref(), Some("JWT"));
+    Ok(())
+}</code></pre>
+<p>Revocation and the axum extractor:</p>
+<pre><code>use axum::{Extension, Router, routing::get};
+use jwt_auth::{AuthenticatedToken, JwtAuth, JwtConfig};
+
+let config = JwtConfig::new(b"super-secret-key");
+let auth = JwtAuth::new(config);
+auth.revoke("token-1", None);
+
+let app: Router = Router::new()
+    .route("/me", get(|token: AuthenticatedToken| async move {
+        format!("{:?}", token.claims())
+    }))
+    .layer(Extension(auth));</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Purpose</th></tr></thead><tbody><tr><td><code>Algorithm</code></td><td><code>HS256</code>, <code>HS384</code>, <code>HS512</code>; <code>name()</code> and <code>from_name(&amp;str)</code>.</td></tr><tr><td><code>Header</code></td><td><code>alg</code>, optional <code>typ</code> and <code>kid</code>; <code>Header::new(alg)</code> sets <code>typ = "JWT"</code>.</td></tr><tr><td><code>JwtConfig::new(secret)</code></td><td>HS256, zero leeway, no expected issuer/audience/required claims.</td></tr><tr><td><code>.with_algorithm(alg)</code> / <code>.with_leeway(secs)</code></td><td>Configure signing algorithm; negative leeway clamps to 0.</td></tr><tr><td><code>.with_issuer(iss)</code> / <code>.with_audience(aud)</code> / <code>.require(claim)</code></td><td>Add claim validation rules; <code>require</code> preserves order.</td></tr><tr><td><code>.encode(&amp;claims)</code> / <code>.encode_with_header(&amp;claims, &amp;header)</code></td><td>Sign an object payload; header algorithm must match the config.</td></tr><tr><td><code>.decode(&amp;token)</code> / <code>.decode_at(&amp;token, now)</code></td><td>Verify and parse using current time or an explicit Unix time in seconds.</td></tr><tr><td><code>.decode_at_with_revocations(&amp;token, &amp;list, now)</code></td><td>Same, plus <code>jti</code> revocation check.</td></tr><tr><td><code>DecodedToken</code></td><td><code>header()</code>, <code>claims()</code>, <code>claim(name)</code>, <code>into_claims()</code>.</td></tr><tr><td><code>RevocationList</code></td><td><code>revoke(jti, Option&lt;exp&gt;)</code>, <code>is_revoked</code>, <code>is_revoked_at</code>, <code>prune(now)</code>, <code>len</code>, <code>is_empty</code>, <code>clear</code>.</td></tr><tr><td><code>JwtError</code></td><td><code>InvalidKey</code>, <code>InvalidToken</code>, <code>InvalidAlgorithm</code>, <code>InvalidSignature</code>, <code>InvalidClaims</code>, <code>Json</code>, <code>MissingRequiredClaim</code>, <code>Expired</code>, <code>Immature</code>, <code>InvalidIssuer</code>, <code>InvalidAudience</code>, <code>Revoked</code>.</td></tr><tr><td><code>JwtAuth</code> (feature <code>axum</code>)</td><td>Cloneable config + revocation state; <code>verify</code>, <code>decode_token</code>, <code>revoke</code>, <code>is_revoked</code>, <code>prune_revocations</code>.</td></tr><tr><td><code>AuthenticatedToken</code> (feature <code>axum</code>)</td><td><code>FromRequestParts</code> bearer extractor; <code>header()</code>, <code>claims()</code>, <code>claim()</code>, <code>into_claims()</code>.</td></tr></tbody></table></div>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li>Tokens are JWS compact serialization: <code>base64url(header).base64url(claims).base64url(signature)</code>. Base64url is unpadded, URL-safe and canonical; padding, <code>+</code>/<code>/</code> and non-canonical trailing bits are rejected with <code>InvalidToken</code>.</li><li>The signature is HMAC-SHA256, HMAC-SHA384 or HMAC-SHA512 over <code>"&lt;header&gt;.&lt;claims&gt;"</code>, compared in constant time over the full MAC.</li><li><code>encode</code> writes the header <code>{"alg":"HS256","typ":"JWT"}</code> (or <code>HS384</code> / <code>HS512</code>) and requires a non-empty secret (<code>InvalidKey</code>) and an object payload (<code>InvalidClaims</code>). No <code>iat</code> is added automatically. <code>encode_with_header</code> checks that the supplied header's <code>alg</code> matches the configured algorithm.</li><li>Decode order: three non-empty segments and strict base64url; header JSON object; algorithm name and match against the config; claims segment and claims JSON object; signature verification; claim validation. A malformed header or header <code>typ</code>/<code>kid</code> that is not a string gives <code>InvalidToken</code>; missing, unknown or mismatched <code>alg</code> gives <code>InvalidAlgorithm</code>; invalid claims JSON or non-object claims gives <code>Json</code>.</li><li>Claim checks run in this order and stop at the first failure: required claims in registration order, <code>exp</code>, <code>nbf</code>, <code>iat</code>, <code>iss</code>, <code>aud</code>, then <code>jti</code> when a revocation list is supplied. <code>exp</code> and <code>nbf</code> must be JSON integers, leeway is applied in seconds, and a token exactly at <code>exp + leeway</code> or <code>now + leeway == nbf</code> is accepted. <code>iat</code> is type-checked only.</li><li><code>iss</code> must be a string when present; with an expected issuer it must match, otherwise <code>InvalidIssuer</code>. <code>aud</code> must be a string or an array of strings; when an expected audience is configured, the claim must contain it or <code>InvalidAudience</code> is returned. Without an expected audience any string or array of strings passes (an empty array is allowed).</li><li><code>jti</code> is checked only by <code>decode_at_with_revocations</code> and the axum extractor; it must be a string when present. Tokens without <code>jti</code> cannot be revoked. Revocation entries may be permanent (<code>None</code>) or expire at <code>Some(exp)</code>: <code>is_revoked_at</code> is true while <code>now &lt; exp</code>; <code>prune(now)</code> removes entries with <code>Some(exp) &lt;= now</code> and returns the count removed.</li><li>Axum extractor: reads <code>JwtAuth</code> from request extensions and an <code>Authorization: Bearer &lt;token&gt;</code> header (scheme case-insensitive, surrounding whitespace trimmed). Missing/malformed header, missing extension or invalid token returns <code>401 Unauthorized</code> with <code>WWW-Authenticate: Bearer</code> and body <code>unauthorized</code>.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li><strong>HS algorithms only.</strong> There is no RSA, ECDSA or EdDSA signing, no JWK/JWKS key lookup by <code>kid</code>, no <code>none</code> algorithm and no JWE encryption. The backlog note for <code>jwt / knock</code> mentions HS/RS; this crate deliberately ships the HS family first using the workspace HMAC dependencies.</li><li><strong>No <code>typ</code> enforcement.</strong> <code>typ</code> is parsed and preserved as an optional string but is not required to equal <code>JWT</code>.</li><li><strong>Caller-managed revocation.</strong> There is no shared database or automatic cleanup loop; callers own the <code>RevocationList</code> and decide when to call <code>prune</code>. The axum <code>JwtAuth</code> keeps its list in memory behind a lock.</li><li><strong>No login or token issuance policy.</strong> Refresh tokens, password checks, scopes and key rotation are outside this crate.</li><li><strong>Unknown header fields are ignored on decode.</strong> Only <code>alg</code>, <code>typ</code> and <code>kid</code> are exposed on <code>Header</code>.</li><li><code>JwtConfig</code> has a custom <code>Debug</code> that redacts the secret.</li><li>The secret is any non-empty byte string; an empty key is <code>InvalidKey</code> for both encoding and decoding.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/jwt-auth/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/jwt-auth">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

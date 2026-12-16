@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fugit: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Cron, duration and natural-language schedule parsing shaped like the fugit gem: parse cron expressions, compute next and previous times.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/fugit">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 4 min read · Rails gem port</p>
+    <h1>fugit: how it works, and why</h1>
+    <p class="sub">Cron, duration and natural-language schedule parsing shaped like the fugit gem: parse cron expressions, compute next and previous times.</p>
+<p>Cron, duration and natural-language schedule parsing for Rust, shaped like Ruby's <a href="https://github.com/floraison/fugit">fugit</a> gem.</p>
+<p><strong>Ports:</strong> <code>fugit</code> (cron parsing and time queries, <code>Fugit::Duration</code>, and a subset of <code>EtOrbi</code> natural-language phrases).</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Cron, duration and natural-language schedule parsing shaped like the fugit gem: parse cron expressions, compute next and previous times. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use chrono::{TimeZone, Utc};
+use fugit::{Cron, Duration, EtOrbi};
+
+let cron = Cron::parse("*/15 9-17 * * 1-5").unwrap();
+let after = Utc.with_ymd_and_hms(2026, 12, 18, 16, 50, 0).unwrap();
+assert_eq!(
+    cron.next_time(after).unwrap(),
+    Utc.with_ymd_and_hms(2026, 12, 18, 17, 0, 0).unwrap()
+);
+
+assert_eq!(Duration::parse("1h30m").unwrap().seconds(), 5400.0);
+assert_eq!(Duration::parse("90m").unwrap().to_string(), "1h30m");
+
+let daily = EtOrbi::parse("every weekday at 9:00").unwrap();
+assert!(daily.matches(Utc.with_ymd_and_hms(2026, 12, 21, 9, 0, 0).unwrap()));</code></pre>
+<h2 id="cron-syntax">Cron syntax</h2>
+<ul><li><strong>5 fields:</strong> <code>minute hour day-of-month month day-of-week</code> (seconds are 0).</li><li><strong>6 fields:</strong> <code>second minute hour day-of-month month day-of-week</code>.</li><li>Fields accept <code>*</code>, <code>?</code> (day-of-month and day-of-week only, same as <code>*</code>), lists (<code>1,15</code>), ranges (<code>9-17</code>), steps (<code>*/15</code>, <code>1-10/2</code>, <code>5/20</code>), month names (<code>JAN</code>-<code>DEC</code>) and weekday names (<code>SUN</code>-<code>SAT</code>), case-insensitive.</li><li>Weekdays are <code>0..=7</code>, where 0 and 7 are Sunday.</li><li><code>L</code> in day-of-month means the last day of the month (<code>L</code>, <code>1,L</code>).</li><li><code>nL</code> in day-of-week means the last weekday <code>n</code> of the month (<code>5L</code> = last Friday, <code>FRIL</code> works too).</li><li><code>n#k</code> in day-of-week means the <code>k</code>-th weekday <code>n</code> of the month (<code>5#2</code> = second Friday, <code>0#1</code> = first Sunday; k is 1..=5).</li><li>When <strong>both</strong> day-of-month and day-of-week are restricted (neither is <code>*</code> or <code>?</code>), a date matches when <strong>either</strong> matches, following Vixie cron (<code>0 0 13 * 5</code> = every Friday or the 13th). If one side is <code>*</code>/<code>?</code>, only the other constrains.</li></ul>
+<p><code>next_time</code>/<code>previous_time</code> jump by date and then binary-search the allowed times within a day. Impossible schedules such as <code>0 0 30 2 *</code> return <code>None</code> after scanning at most one 400-year Gregorian cycle (146,097 days).</p>
+<p>Two expressions compare equal when they parse to the same field sets, so <code>@daily == 0 0 * * *</code> and <code>0 0 * * 7 == 0 0 * * 0</code>.</p>
+<h2 id="duration">Duration</h2>
+<p>Units (case-insensitive, singular/plural/short forms):</p>
+<div class="table-wrap"><table><thead><tr><th>Unit</th><th>Seconds</th></tr></thead><tbody><tr><td><code>s</code>, <code>sec</code>, <code>second</code>, <code>seconds</code></td><td>1</td></tr><tr><td><code>m</code>, <code>min</code>, <code>minute</code>, <code>minutes</code></td><td>60</td></tr><tr><td><code>h</code>, <code>hr</code>, <code>hour</code>, <code>hours</code></td><td>3,600</td></tr><tr><td><code>d</code>, <code>day</code>, <code>days</code></td><td>86,400</td></tr><tr><td><code>w</code>, <code>wk</code>, <code>week</code>, <code>weeks</code></td><td>604,800</td></tr><tr><td><code>mo</code>, <code>month</code>, <code>months</code></td><td>2,592,000 (30 days)</td></tr><tr><td><code>y</code>, <code>yr</code>, <code>year</code>, <code>years</code></td><td>31,536,000 (365 days)</td></tr></tbody></table></div>
+<p>Decimal values and combined segments are accepted (<code>1.5h</code>, <code>1d12h30m</code>, <code>1h 30m</code>). Negative and signed durations are rejected. Display decomposes into years, months, weeks, days, hours, minutes and seconds, largest first, drops zero units and rounds to one microsecond of precision.</p>
+<h2 id="etorbi-subset">EtOrbi subset</h2>
+<p>Case-insensitive; whitespace is collapsed. <code>HH:MM</code> accepts one- or two-digit hours and minutes.</p>
+<div class="table-wrap"><table><thead><tr><th>Phrase</th><th>Cron</th></tr></thead><tbody><tr><td><code>every second</code>, <code>every N seconds</code>, <code>every Ns</code> (N 1..=59)</td><td>6-field seconds step</td></tr><tr><td><code>every minute</code>, <code>every N minutes</code>, <code>every Nm</code> (N 1..=59)</td><td>minutes step at second 0</td></tr><tr><td><code>every hour</code>, <code>every N hours</code>, <code>every Nh</code> (N 1..=23)</td><td>hours step at minute 0</td></tr><tr><td><code>every day at noon</code> / <code>midnight</code></td><td><code>0 12 * * *</code> / <code>0 0 * * *</code></td></tr><tr><td><code>every day at HH:MM</code>, <code>daily at HH:MM</code>, <code>at HH:MM</code></td><td>daily at the time</td></tr><tr><td><code>every weekday at HH:MM</code></td><td>Monday-Friday at the time</td></tr><tr><td><code>every &lt;weekday&gt; at HH:MM</code></td><td><code>monday</code>..<code>sunday</code>, <code>mon</code>..<code>sun</code></td></tr><tr><td><code>every month on the Nth at HH:MM</code></td><td>ordinal day <code>1st</code>..<code>31st</code></td></tr></tbody></table></div>
+<p>Anything else is rejected with <code>InvalidNaturalLanguage</code>, whose message names the input.</p>
+<h2 id="limits-and-divergences">Limits and divergences</h2>
+<ul><li><strong>UTC only.</strong> Timezone- and DST-aware scheduling is not implemented; <code>next_time</code>, <code>previous_time</code> and <code>matches</code> use <code>DateTime&lt;Utc&gt;</code>.</li><li>Month and year durations use fixed 30-day and 365-day lengths, as in the gem; they are not calendar arithmetic.</li><li>Duration Display uses a single canonical decomposition (<code>y</code>, <code>mo</code>, <code>w</code>, <code>d</code>, <code>h</code>, <code>m</code>, <code>s</code>) with microsecond precision; the gem's <code>to_s</code> options are not ported.</li><li>EtOrbi supports only the phrase table above; natural-language dates, times such as <code>5pm</code>, and arbitrary phrases are out of scope.</li><li><code>Cron::parse</code> rejects wrap-around ranges (<code>FRI-MON</code>); ranges must be ascending. <code>?</code> is accepted only as the whole day-of-month or day-of-week field.</li><li><code>Cron</code> does not expose field inspection or <code>Display</code>; equality is defined by the parsed field sets.</li><li>No seconds-level subsecond schedules: cron ticks happen on whole seconds; subsecond components of <code>after</code>/<code>before</code> are handled for strict ordering and ignored by <code>matches</code>.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fugit">fugit guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/fugit">source on GitHub</a>, or the <a href="https://github.com/Bindles/fugit/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/fugit">Read the fugit guide</a> · <a href="https://github.com/Bindles/fugit">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

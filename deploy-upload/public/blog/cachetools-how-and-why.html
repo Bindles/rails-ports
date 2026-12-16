@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cachetools: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Bounded caches (FIFO, LRU, LFU, MRU, RR, TTL) shaped like cachetools.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/cachetools">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 6 min read · Python package port</p>
+    <h1>cachetools: how it works, and why</h1>
+    <p class="sub">Bounded caches (FIFO, LRU, LFU, MRU, RR, TTL) shaped like cachetools.</p>
+<p>Bounded in-memory caches with pluggable eviction policies, shaped like the Python <code>cachetools</code> package.</p>
+<p><strong>Ports:</strong> cachetools (PyPI: <code>cachetools</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Bounded caches (FIFO, LRU, LFU, MRU, RR, TTL) shaped like cachetools. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use cachetools::{FifoCache, LfuCache, LruCache, MruCache, RrCache, TtlCache};
+use std::time::{Duration, Instant};
+
+fn main() {
+    let mut fifo = FifoCache::new(2);
+    assert_eq!(fifo.insert("a", 1), None);
+    assert_eq!(fifo.insert("b", 2), None);
+    assert_eq!(fifo.insert("c", 3), None); // evicts "a"
+    assert_eq!(fifo.keys(), vec!["b", "c"]);
+
+    let mut lru = LruCache::new(2);
+    assert_eq!(lru.insert("a", 1), None);
+    assert_eq!(lru.insert("b", 2), None);
+    assert_eq!(lru.get(&amp;"a"), Some(&amp;1)); // "a" is now most recently used
+    assert_eq!(lru.insert("c", 3), None); // evicts "b"
+    assert_eq!(lru.keys(), vec!["a", "c"]);
+
+    let mut lfu = LfuCache::new(2);
+    assert_eq!(lfu.insert("a", 1), None);
+    assert_eq!(lfu.insert("b", 2), None);
+    assert_eq!(lfu.get(&amp;"a"), Some(&amp;1)); // "a" has 2 uses, "b" has 1
+    assert_eq!(lfu.insert("c", 3), None); // evicts "b"
+
+    let mut mru = MruCache::new(2);
+    assert_eq!(mru.insert("a", 1), None);
+    assert_eq!(mru.insert("b", 2), None);
+    assert_eq!(mru.get(&amp;"a"), Some(&amp;1)); // "a" is now most recently used
+    assert_eq!(mru.insert("c", 3), None); // evicts "a", not "b"
+    assert_eq!(mru.keys(), vec!["b", "c"]);
+
+    let mut rr = RrCache::with_seed(3, 42);
+    assert_eq!(rr.insert("a", 1), None);
+    assert_eq!(rr.insert("b", 2), None);
+    assert_eq!(rr.insert("c", 3), None);
+    assert_eq!(rr.insert("d", 4), None); // seed 42 evicts "b"
+    assert_eq!(rr.keys(), vec!["a", "c", "d"]);
+
+    let mut ttl = TtlCache::new(2, Duration::from_secs(30));
+    let now = Instant::now();
+    assert_eq!(ttl.insert_at("session", 42, now), None);
+    assert_eq!(
+        ttl.get_at(&amp;"session", now + Duration::from_secs(29)),
+        Some(&amp;42)
+    );
+    assert_eq!(ttl.get_at(&amp;"session", now + Duration::from_secs(30)), None);
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<h3 id="common-rules">Common rules</h3>
+<ul><li><code>maxsize == 0</code> means unbounded: nothing is evicted. Otherwise, inserting a <strong>new</strong> key into a full cache evicts entries according to the policy before the new entry is stored; the result is still <code>None</code> (no old value for that key).</li><li>Inserting an <strong>existing</strong> key replaces the value in place and returns the old value. For <code>LruCache</code>, <code>LfuCache</code> and <code>MruCache</code> the update counts as a use. For <code>FifoCache</code> and <code>RrCache</code> the key keeps its position. For <code>TtlCache</code> the entry keeps its queue position and its TTL restarts from the new insertion time.</li><li><code>peek</code> and <code>contains</code> never count as a use and never draw a random number.</li></ul>
+<h3 id="policies-and-keys-order">Policies and <code>keys()</code> order</h3>
+<div class="table-wrap"><table><thead><tr><th>Cache</th><th>Evicted key</th><th><code>keys()</code> order</th></tr></thead><tbody><tr><td><code>FifoCache</code></td><td>Oldest inserted</td><td>Oldest → newest insertion</td></tr><tr><td><code>LruCache</code></td><td>Least recently used</td><td>Least → most recently used (next victim first)</td></tr><tr><td><code>LfuCache</code></td><td>Lowest use count; ties: least recently used</td><td>Lowest use count first, ties least recently used first (next victim first)</td></tr><tr><td><code>MruCache</code></td><td>Most recently used</td><td>Least → most recently used (next victim is <strong>last</strong>)</td></tr><tr><td><code>RrCache</code></td><td>Pseudo-random existing key</td><td>Ring/insertion order, oldest first</td></tr><tr><td><code>TtlCache</code></td><td>Expired entries first, then oldest inserted</td><td>Oldest → newest insertion</td></tr></tbody></table></div>
+<ul><li><strong>Use counts (<code>LfuCache</code>).</strong> A new key starts with 1 use. <code>get</code> and <code>insert</code> of an existing key add 1 use (saturating at <code>u64::MAX</code>). Recency is tracked with a monotonically increasing tick; <code>peek</code>/<code>contains</code> do not change it.</li><li><strong>Random replacement (<code>RrCache</code>).</strong> The generator is SplitMix64 owned by the cache (no OS entropy): from <code>state = seed</code>, each draw computes <code>state = state.wrapping_add(0x9E3779B97F4A7C15)</code>, then <code>z = (z ^ (z &gt;&gt; 30)) * 0xBF58476D1CE4E5B9</code>, <code>z = (z ^ (z &gt;&gt; 27)) * 0x94D049BB133111EB</code>, <code>z = z ^ (z &gt;&gt; 31)</code> (wrapping multiplies), and evicts <code>order[draw % len]</code>. <code>RrCache::new(maxsize)</code> uses <code>DEFAULT_SEED = 0x9E3779B97F4A7C15</code>; <code>with_seed(maxsize, seed)</code> accepts any seed including <code>0</code>. <code>clear()</code> keeps the generator state. The tests pin exact victim sequences for seeds 42, 0 and the default seed.</li><li><strong>TTL (<code>TtlCache</code>).</strong> An entry expires when <code>now.saturating_duration_since(inserted_at) &gt;= ttl</code>: exactly <code>ttl</code> is expired, and a <code>ttl</code> of <code>Duration::ZERO</code> expires entries immediately.<ul><li>Expired entries are removed lazily by <code>get</code>, <code>get_at</code>, <code>peek</code>, <code>peek_at</code>, <code>contains</code> and <code>contains_at</code> (the lookup returns <code>None</code>/<code>false</code>); <code>peek*</code> and <code>contains*</code> only report, <code>get*</code> also purges the entry.</li><li><code>insert_at</code> on a full cache for a new key first drops <strong>all</strong> expired entries at <code>now</code>; only if the cache is still full does it evict the oldest inserted live entry.</li><li><code>len()</code>, <code>is_empty()</code> and <code>keys()</code> report stored entries, including expired entries that no lookup or <code>remove_expired</code> has purged yet.</li><li>Re-inserting a key that is stored but already expired replaces the stored entry, restarts its TTL, keeps its queue position and returns the old (expired) value.</li><li><code>remove</code> returns the stored value even when the entry has expired.</li><li><code>duration</code> arithmetic uses <code>Instant::saturating_duration_since</code>, so a <code>now</code> earlier than the insertion time counts as zero elapsed.</li></ul></li></ul>
+<h2 id="divergences-from-the-python-package">Divergences from the Python package</h2>
+<ul><li>No function decorators (<code>@cached</code>, <code>@cachedmethod</code>), no <code>LRUCache</code>-style <code>Cache</code> base class or trait objects, and no <code>count</code>/<code>timer</code> statistics hooks. The six cache types are independent generic structs with inherent methods.</li><li>Python's mapping API (<code>cache[key]</code>, <code>key in cache</code>, <code>.pop</code>, <code>.popitem</code>, <code>.update</code>, <code>.get(key, default)</code>) is replaced by the explicit methods above. <code>get</code> returns <code>Option&lt;&amp;V&gt;</code> and needs <code>&amp;mut self</code> on LRU, LFU and MRU because it records a use.</li><li>Python's <code>RRCache</code> uses <code>random.choice</code> over a set/dict; this port uses a deterministic SplitMix64 generator so eviction is reproducible and testable.</li><li>Python's <code>TTLCache</code> stores timestamps with <code>time.monotonic</code> and has a <code>timer</code> hook; this port uses <code>std::time::Instant</code> and explicit <code>*_at</code> methods instead of a configurable timer. Python's <code>expire()</code> is <code>remove_expired(now)</code> here.</li><li>Python's LFU tie-breaking depends on <code>Counter</code>/heap ordering details; this port defines ties deterministically as least recently used.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Keys must be <code>Eq + Hash + Clone</code>; values need no trait bounds.</li><li><code>keys()</code> allocates a new <code>Vec&lt;K&gt;</code> on every call.</li><li>Eviction scans all entries for LRU, MRU and LFU (<code>O(n)</code> per eviction) and removes keys from a <code>VecDeque</code> for FIFO/TTL (<code>O(n)</code> per removal).</li><li>Recency ticks and LFU counters are 64-bit; ticks wrap after <code>2^64</code> operations and use counts saturate at <code>u64::MAX</code> (not reachable in practice).</li><li><code>contains</code> on <code>TtlCache</code> uses <code>Instant::now()</code>, so it can report <code>false</code> for an entry that has just expired without removing it.</li><li>Caches are not internally synchronized. Share them behind a <code>Mutex</code>/<code>RwLock</code> when several threads need access.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/cachetools">cachetools guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/cachetools">source on GitHub</a>, or the <a href="https://github.com/Bindles/cachetools/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/cachetools">Read the cachetools guide</a> · <a href="https://github.com/Bindles/cachetools">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

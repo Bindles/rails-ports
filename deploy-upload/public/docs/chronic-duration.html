@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>chronic-duration guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Human duration parsing and formatting shaped like the chronic_duration gem.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/chronic-duration">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · chronic-duration 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>chronic-duration</h1>
+    <p class="sub">Human duration parsing and formatting shaped like the chronic_duration gem.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/chronic-duration">GitHub</a> ·
+      <a href="https://github.com/Bindles/chronic-duration#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/chronic-duration-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/chronic-duration/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Human duration parsing and formatting in Rust.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/henrypoydar/chronic_duration"><code>chronic_duration</code> gem</a>.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+chronic-duration = { git = "https://github.com/Bindles/chronic-duration" }</code></pre>
+<p>Default dependencies: <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use chronic_duration::{format_clock, format_long, format_short, parse};
+
+assert_eq!(parse("1 hour and 30 minutes").unwrap(), 5400.0);
+assert_eq!(parse("1h30m").unwrap(), 5400.0);
+assert_eq!(parse("1:30:00").unwrap(), 5400.0);
+assert_eq!(format_short(5400.0), "1h 30m");
+assert_eq!(format_long(5400.0), "1 hour, 30 minutes");
+assert_eq!(format_clock(5400), "1:30:00");</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Purpose</th></tr></thead><tbody><tr><td><code>parse(input) -&gt; Result&lt;f64, DurationError&gt;</code></td><td>Parse a human duration into seconds</td></tr><tr><td><code>format_short(seconds) -&gt; String</code></td><td>Compact units: <code>"1h 30m"</code>, <code>"1d 1h 1m 1s"</code>, <code>"0s"</code></td></tr><tr><td><code>format_long(seconds) -&gt; String</code></td><td>Pluralized words: <code>"1 hour, 30 minutes"</code>, <code>"0 seconds"</code></td></tr><tr><td><code>format_clock(seconds: i64) -&gt; String</code></td><td>Clock form: <code>"1:30:00"</code>, <code>"25:01:01"</code>, <code>"-1:30:00"</code></td></tr><tr><td><code>DurationError</code></td><td><code>Empty</code>, <code>InvalidNumber</code>, <code>UnknownUnit</code>, <code>InvalidFormat</code></td></tr></tbody></table></div>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul><li>Units are case-insensitive: <code>s/sec/secs/second/seconds</code>, <code>m/min/mins/minute/minutes</code>, <code>h/hr/hrs/hour/hours</code>, <code>d/day/days</code>, <code>w/wk/wks/week/weeks</code>, <code>mo/month/months</code> (30 days), <code>y/yr/yrs/year/years</code> (365 days).</li><li>Terms can be compact (<code>1d2h3m4s</code>), space-separated (<code>1 hour 30 minutes</code>), or separated by commas and <code>and</code>. Decimals are allowed (<code>1.5h</code> = 5400). Repeated units sum. A leading <code>-</code> negates the whole value; <code>+</code> is accepted.</li><li>Clock forms: <code>H:MM:SS</code> (minutes and seconds 0..=59) and <code>MM:SS</code> (<code>1:30</code> is 90 seconds). Clock components must be ASCII digits.</li><li><code>format_short</code> and <code>format_long</code> round to the nearest millisecond, print days/hours/minutes/seconds only (weeks and years are absorbed into days), and omit zero components. Fractional seconds drop trailing zeros (<code>0.5s</code>, <code>1.25 seconds</code>). Zero is <code>"0s"</code> / <code>"0 seconds"</code>.</li><li><code>format_clock</code> takes whole seconds; hours are unbounded and minutes/seconds are zero-padded to two digits.</li><li>Non-finite inputs to the formatters return the float's string form (<code>"NaN"</code>, <code>"inf"</code>) instead of panicking.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No months/years/weeks in formatted output.</li><li>Bare numbers without a unit are rejected (<code>"5"</code> is an error); use <code>"5s"</code>.</li><li><code>format_short</code>/<code>format_long</code> treat a month as 30 days and a year as 365 days when parsing, and as 30/365 days when converting back through days.</li><li>Colon forms do not accept decimals.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/chronic-duration/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/chronic-duration">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

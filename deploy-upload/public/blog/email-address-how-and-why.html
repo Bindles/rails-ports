@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>email-address: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Strict email address parsing and normalization shaped like the email_address gem: mailbox, tag, domain, canonical form, redaction and provider detection.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/email-address">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>email-address: how it works, and why</h1>
+    <p class="sub">Strict email address parsing and normalization shaped like the email_address gem: mailbox, tag, domain, canonical form, redaction and provider detection.</p>
+<p>Strict email address parsing and normalization for Rust.</p>
+<p><strong>Ports:</strong> <a href="https://github.com/Shopify/email_address"><code>email_address</code></a> (the Shopify gem).</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Strict email address parsing and normalization shaped like the email_address gem: mailbox, tag, domain, canonical form, redaction and provider detection. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use email_address::{EmailAddress, Provider};
+
+let email = EmailAddress::parse("Jane.Doe+news@Gmail.com").unwrap();
+assert_eq!(email.mailbox(), "Jane.Doe");
+assert_eq!(email.tag(), Some("news"));
+assert_eq!(email.domain(), "gmail.com");
+assert_eq!(email.provider(), Provider::Gmail);
+assert_eq!(email.canonical(), "janedoe@gmail.com");
+assert_eq!(email.redact(), "J***@gmail.com");</code></pre>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>Validation is strict like the gem: no display names, angle-bracket wrappers, comments or inner whitespace (<code>InvalidFormat</code>).</li><li>Local part: 1..=64 bytes; ASCII letters, digits, <code>.</code> and <code>!#$%&amp;'*+-/=?^_`{|}~</code>; non-ASCII UTF-8 characters are allowed when they are not whitespace or control characters. Dots may not lead, trail or repeat.</li><li>Domain: ASCII only, lowercased, 1..=253 bytes, at least two labels, each 1..=63 chars <code>[a-z0-9-]</code> with no edge hyphen; TLD is 2..=63 ASCII letters. Total address is at most 254 bytes.</li><li>An empty tag (<code>user+@example.com</code>) is accepted; <code>tag()</code> returns <code>Some("")</code> and canonical drops it. A leading <code>+</code> (<code>+tag@example.com</code>) is rejected because the mailbox is empty.</li><li>Yahoo matching is by domain prefix <code>yahoo.</code> (so <code>yahoo.com</code> and <code>yahoo.co.uk</code> are Yahoo). Gmail is matched exactly on <code>gmail.com</code> and <code>googlemail.com</code>.</li><li>Error variants are typed (not a single generic error); the gem's validation errors map to the specific variants listed above (<code>LocalTooLong</code>, <code>DomainTooLong</code>, <code>AddressTooLong</code>, <code>InvalidTld</code> are additions for clearer messages).</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Quoted local parts (<code>"john"@example.com</code>) are not supported.</li><li>Non-ASCII (internationalized) domains are rejected with <code>NonAsciiDomain</code>.</li><li>No display names, comments, RFC 5322 groups or folding whitespace.</li><li>This is the gem's practical strict shape, not a full RFC 5322 parser.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/email-address">email-address guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/email-address">source on GitHub</a>, or the <a href="https://github.com/Bindles/email-address/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/email-address">Read the email-address guide</a> · <a href="https://github.com/Bindles/email-address">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

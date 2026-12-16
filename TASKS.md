@@ -7,13 +7,13 @@ adapters the same way the existing `toggles-axum` / `toggles-iron` ports work.
 
 This file is the workload. It has two layers:
 
-1. **The board** — 25 cards: 24 cards across 4 delivery waves (125h) plus one
-   4h integration card, estimated at **~129 hours** of normal engineering work,
-   all executed here with the `parallel-delivery` skill (disjoint file
-   ownership, flat waves, integration pass between waves, claims verified on
-   the combined tree).
-2. **The backlog** — 70+ more Rails gems with target crate names and size
-   estimates (roughly 200+ more hours) for the next boards.
+1. **The board** — 31 cards: 24 cards across 4 delivery waves (125h), one 4h
+   integration card and 6 Wave 6 backlog cards (34h), estimated at **~163
+   hours** of normal engineering work, all executed here with the
+   `parallel-delivery` skill (disjoint file ownership, flat waves, integration
+   pass between waves, claims verified on the combined tree).
+2. **The backlog** — 60+ more Rails gems with target crate names and size
+   estimates (roughly 185+ more hours) for the next boards.
 
 ## Delivery log
 
@@ -54,10 +54,11 @@ This file is the workload. It has two layers:
   Rust snippets in the crate READMEs were compiled and run in a clean temporary
   crate, and every TOML install block and relative link was checked.
 
-- **Publication pass** — all 30 crates uploaded as standalone GitHub
-  repositories with READMEs, CI, source archives, guides and how-and-why
-  posts; static site updated to 148 pages with `/map`; map README, release
-  checklist and scorecard synced. See `docs/PUBLICATION.md`.
+- **Publication pass** — all 37 crates (30 original + 7 Wave 6)
+  uploaded as standalone GitHub repositories with READMEs, MIT licenses,
+  CI, source archives, guides and how-and-why posts; static site updated
+  to 214 pages with `/map`; map README, release checklist and
+  scorecard synced. See `docs/PUBLICATION.md`.
 
 The API contract for every crate on the board is in
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md). Card rules are in
@@ -67,7 +68,7 @@ The API contract for every crate on the board is in
 
 - **W0 (integrator)**: workspace, frozen manifests, lockfile, contracts, stubs,
   board. One actor for all hot files (`Cargo.toml`, `Cargo.lock`, root docs).
-- **W1..W4**: up to 6 cards per wave, each card owns disjoint directories,
+- **W1..W4, W6**: up to 6 cards per wave, each card owns disjoint directories,
   works in its own target dir, runs its own narrow checks with
   `--all-features --locked --offline`.
 - **After each wave (integrator)**: file-delta check against card reports,
@@ -125,9 +126,15 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 | W4 | W4-E · request-store | request_store | `request-store` | 3h | DONE |
 | W4 | W4-F · http-text | http_accept_language + data_uri | `accept-language`, `data-uri` | 4h | DONE |
 | W5 | W5-A · gemstack | integration example | `examples/axum-gemstack` | 4h | DONE |
+| W6 | W6-A · pundit | pundit | `pundit` | 5h | DONE |
+| W6 | W6-B · jwt-auth | jwt / knock | `jwt-auth` | 6h | DONE |
+| W6 | W6-C · validation | dry-validation | `validation` | 6h | DONE |
+| W6 | W6-D · settings | config | `settings` | 5h | DONE |
+| W6 | W6-E · paper-trail | paper_trail | `paper-trail` | 6h | DONE |
+| W6 | W6-F · security+clock | strong_password + timecop | `strong-password`, `timecop` | 6h | DONE |
 
-Total board: **25 cards (24 wave cards + W5 integration), 30 crates, ~129
-estimated hours (125h + 4h)**. Backlog below adds 70+ gems.
+Total board: **31 cards (24 wave cards + W5 integration + 6 Wave 6 cards), 37
+crates, ~163 estimated hours (129h + 34h)**. Backlog below adds 60+ gems.
 
 ## Cards
 
@@ -241,6 +248,29 @@ doctest) plus clippy `-D warnings` and `cargo fmt -p <crates>`.
   axum-gemstack` and `cargo run -p axum-gemstack` starts and answers a request.
   Est. 4h.
 
+### Wave 6 — backlog start: auth, validation, config, auditing, security, clock
+
+- **W6-A · pundit** — owns `crates/pundit/**`; policy trait, `can`, `authorize`,
+  default and custom scope filtering, and Pundit-style verification flags.
+  Contract § W6-A. Est. 5h. Deps: serde_json, thiserror.
+- **W6-B · jwt-auth** — owns `crates/jwt-auth/**`; HS256/HS384/HS512 JWT
+  encode/decode, claim validation, revocation list, and optional axum bearer
+  extractor. Contract § W6-B. Est. 6h. Deps: hmac, sha2, base64, serde,
+  serde_json, thiserror, optional axum.
+- **W6-C · validation** — owns `crates/validation/**`; declarative object/array
+  schema builder with typed fields, constraints, nested paths and error messages.
+  Contract § W6-C. Est. 6h. Deps: serde_json, thiserror.
+- **W6-D · settings** — owns `crates/settings/**`; layered JSON config, deep
+  merge, dot-path typed access, and prefixed environment overrides. Contract
+  § W6-D. Est. 5h. Deps: serde, serde_json, thiserror.
+- **W6-E · paper-trail** — owns `crates/paper-trail/**`; version snapshots,
+  diffs, restore, in-memory store and store trait for create/update/destroy
+  history. Contract § W6-E. Est. 6h. Deps: serde, serde_json, chrono, thiserror.
+- **W6-F · security+clock** — owns `crates/strong-password/**` and
+  `crates/timecop/**`; password policy with common-password, repeat and
+  sequence checks; injectable clock plus thread-local freeze/travel for tests.
+  Contract § W6-F. Est. 6h. Deps: thiserror; chrono.
+
 ## Backlog — next boards (not on this board yet)
 
 Sizes: S ≈ 1–3h, M ≈ 4–8h, L ≈ 9–20h. Target names are crate-name proposals.
@@ -252,7 +282,6 @@ crates) are not repeated here.
 
 | Gem | Target crate | Size | Notes |
 |---|---|---|---|
-| paper_trail | `paper-trail` | M | Version snapshots, diffs, restore, in-memory + trait store |
 | paranoia / discard | `soft-delete` | S | Soft-delete scope + restore helpers over records |
 | acts-as-taggable-on | `tagging` | M | Tag list parse/normalize (quoted tags), tag counts, related tags |
 | acts_as_list | `position` | S | Position move/higher/lower/insert at, gap handling |
@@ -278,14 +307,11 @@ crates) are not repeated here.
 
 | Gem | Target crate | Size | Notes |
 |---|---|---|---|
-| pundit | `pundit` | M | Policy trait + scope filtering (complements `cancan`) |
 | rolify | `rolify` | S | Role add/remove/has_role over resource + global scopes |
 | doorkeeper | `doorkeeper` | L | OAuth2 provider core: grants, tokens, scopes, PKCE |
 | omniauth | `omniauth` | M | Provider registry, state/nonce, callback parsing |
-| jwt / knock | `jwt-auth` | M | HS/RS JWT encode/decode, revocation, axum extractor |
 | attr_encrypted | `attr-encrypted` | S | Attribute-level encryption on top of `lockbox` primitives |
 | blind_index | `blind-index` | S | Standalone blind index (already partly in `lockbox`) |
-| strong_password | `strong-password` | M | Password strength policy + common-password checks |
 | rack-cors | `cors` | S | Declarative CORS policy builder + axum middleware (tower-http exists) |
 | rack-mini-profiler | `mini-profiler` | M | Request timing breakdowns, server+HTML snippets |
 | recaptcha | `recaptcha` | S | Verify reCAPTCHA/hCaptcha tokens via HTTP transport trait |
@@ -331,7 +357,6 @@ crates) are not repeated here.
 | Gem | Target crate | Size | Notes |
 |---|---|---|---|
 | chronic | `chronic` | L | Natural-language date/time parsing |
-| timecop | `timecop` | S | Clock trait + freeze/travel for tests |
 | business_time | `business-time` | M | Business day arithmetic |
 | holidays | `holidays` | M | Holiday definitions by country/region |
 | timezone | `timezone` | M | Lat/lng/address -> timezone lookup |
@@ -356,11 +381,8 @@ crates) are not repeated here.
 | public_activity | `public-activity` | M | Activity feed records + target tracking |
 | ahoy | `ahoy` | M | Visit/event analytics tracking |
 | impressionist | `impressionist` | S | Impression counters + unique views |
-| paper_trail | (see above) | — | |
 | lograge | `lograge` | S | Single-line structured request logs + axum middleware |
 | request_store | (done on board) | — | `request-store` crate |
-| config | `settings` | M | Layered config files + env overrides |
-| dry-validation | `validation` | M | Declarative schema validation with messages |
 | reform | `reform` | M | Form objects: validation + population + sync |
 | wicked | `wizard` | S | Multi-step wizard step tracking |
 | scientist | (done on board) | — | `scientist` crate |
@@ -371,9 +393,9 @@ crates) are not repeated here.
 
 ### Board totals
 
-- Board: 25 cards (24 wave cards + W5 integration), 30 crates, ~129h
-  estimated (125h + 4h); waves W1–W5.
-- Backlog: 70+ gems, ~220h+ estimated.
-- Combined workload: 100+ gems, 350h+ of work; the board is executed in this
-  delivery, the backlog is ready for the next board.
+- Board: 31 cards (24 wave cards + W5 integration + 6 Wave 6 cards), 37
+  crates, ~163h estimated (129h + 34h); waves W1–W6.
+- Backlog: 60+ gems, ~185h+ estimated.
+- Combined workload: 100+ gems, 350h+ of work; Wave 6 starts the backlog and
+  the remaining backlog is ready for the next board.
 

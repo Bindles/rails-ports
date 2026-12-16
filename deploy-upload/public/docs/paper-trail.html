@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>paper-trail guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Version snapshots, diffs and restore shaped like the paper_trail gem, with an in-memory store and a store trait.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/paper-trail">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · paper-trail 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>paper-trail</h1>
+    <p class="sub">Version snapshots, diffs and restore shaped like the paper_trail gem, with an in-memory store and a store trait.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/paper-trail">GitHub</a> ·
+      <a href="https://github.com/Bindles/paper-trail#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/paper-trail-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/paper-trail/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Version snapshots, diffs and restore for JSON records.</p>
+<p><strong>Ports:</strong> the Ruby <a href="https://github.com/paper-trail-gem/paper_trail"><code>paper_trail</code></a> gem: record create, update and destroy versions, see what changed, and restore an earlier snapshot.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+paper-trail = { git = "https://github.com/Bindles/paper-trail" }</code></pre>
+<p>Default dependencies: <code>serde</code>, <code>serde_json</code>, <code>chrono</code>, <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use paper_trail::{Event, MemoryStore, Tracker};
+use serde_json::json;
+
+let mut trail = Tracker::new(MemoryStore::new(), "Post");
+
+let created = trail
+    .create("1", json!({"title": "Draft", "published": false}))
+    .expect("create version");
+let updated = trail
+    .update(
+        "1",
+        &amp;json!({"title": "Draft", "published": false}),
+        json!({"title": "Live", "published": true}),
+    )
+    .expect("update version");
+
+assert_eq!(created.id, 1);
+assert_eq!(updated.event, Event::Update);
+assert_eq!(updated.changes.len(), 2);
+assert_eq!(
+    trail.restore(created.id).expect("restore exists"),
+    json!({"title": "Draft", "published": false})
+);
+assert_eq!(trail.versions("1").expect("history exists").len(), 2);</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Purpose</th></tr></thead><tbody><tr><td><code>Event</code></td><td><code>Create</code>, <code>Update</code>, <code>Destroy</code>; <code>as_str()</code> returns the lowercase name</td></tr><tr><td><code>Change</code></td><td><code>before: Option&lt;Value&gt;</code> and <code>after: Option&lt;Value&gt;</code> for one field</td></tr><tr><td><code>Changes</code></td><td><code>BTreeMap&lt;String, Change&gt;</code> in sorted field order</td></tr><tr><td><code>Version</code></td><td>Saved version: <code>id</code>, <code>item_type</code>, <code>item_id</code>, <code>event</code>, <code>object</code>, <code>changes</code>, <code>created_at</code>; <code>change(field)</code></td></tr><tr><td><code>NewVersion</code></td><td>A version before the store assigns an id</td></tr><tr><td><code>Store</code></td><td>Trait: <code>insert</code>, <code>get</code>, <code>list</code>, <code>delete</code></td></tr><tr><td><code>MemoryStore</code></td><td>In-memory store with increasing ids, <code>all</code>, <code>len</code>, <code>is_empty</code>, <code>Default</code></td></tr><tr><td><code>diff(before, after)</code></td><td>Top-level JSON diff</td></tr><tr><td><code>Tracker</code></td><td>Record create/update/destroy versions, list history, restore a snapshot</td></tr><tr><td><code>TrailError</code></td><td><code>NotFound(id)</code> or <code>Store(message)</code></td></tr></tbody></table></div>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul><li><code>diff</code> compares two JSON objects key by key in sorted order. Added fields have <code>before: None</code>; removed fields have <code>after: None</code>; changed fields keep both values; unchanged fields are omitted. Nested objects and arrays are compared as whole top-level values. If either side is not an object, equal values produce no changes and different values produce one entry under <code>"$"</code>.</li><li><code>create</code> snapshots the after value and records every top-level field as added. <code>update</code> snapshots the after value and records <code>diff(before, after)</code>; a no-op update still saves a version with empty changes. <code>destroy</code> snapshots the before value and records every top-level field as removed. Scalar records use the <code>"$"</code> key.</li><li><code>restore(id)</code> returns the version's <code>object</code> snapshot. For create and update versions that is the after state; for destroy versions it is the before state. A missing id returns <code>TrailError::NotFound(id)</code>.</li><li><code>versions(item_id)</code> returns only versions with the tracker's <code>item_type</code> and that exact <code>item_id</code>, ordered by ascending id. <code>version(id)</code> looks up one version by id. Item ids and item types are stored verbatim, including empty ids and surrounding spaces.</li><li><code>MemoryStore</code> assigns ids starting at 1 and keeps increasing after deletes. <code>all()</code> returns insertion order; <code>list()</code> filters and sorts by id; <code>delete()</code> returns <code>true</code> only when a version existed. A custom store can return <code>TrailError::Store</code>.</li><li><code>create</code>, <code>update</code> and <code>destroy</code> use <code>Utc::now()</code>; <code>create_at</code>, <code>update_at</code> and <code>destroy_at</code> take an explicit UTC timestamp. <code>Version</code>, <code>Event</code> and <code>Change</code> serialize to JSON.</li><li>Empty item ids and empty item types are accepted without validation. The crate has no panics on user input and no <code>unsafe</code> code.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Records are JSON values only. There are no model macros, ORM callbacks or dirty-tracking hooks; call the tracker when you write the record.</li><li>Diffs are top-level only. A nested object change is stored as one old/new value, not as <code>meta.title</code>-style nested paths.</li><li>No <code>whodunnit</code>, request metadata, custom version columns, callbacks or automatic restore writes. <code>restore</code> returns the snapshot value; the caller applies it to the record.</li><li><code>MemoryStore</code> is a simple in-process vector and is not a database. Implement <code>Store</code> for persistent storage and transactions.</li><li>Timestamps are UTC only; there is no local-time or timezone conversion.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/paper-trail/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/paper-trail">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

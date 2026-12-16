@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>icalendar guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="iCalendar (RFC 5545) parsing and generation shaped like the icalendar gem: calendars, events, todos, alarms, line folding and escaping.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/icalendar">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · icalendar 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>icalendar</h1>
+    <p class="sub">iCalendar (RFC 5545) parsing and generation shaped like the icalendar gem: calendars, events, todos, alarms, line folding and escaping.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/icalendar">GitHub</a> ·
+      <a href="https://github.com/Bindles/icalendar#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/icalendar-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/icalendar/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes-and-divergences">Behaviour notes and divergences</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>iCalendar (RFC 5545) parsing and generation for Rust, shaped like the Ruby <a href="https://github.com/icalendar/icalendar"><code>icalendar</code></a> gem.</p>
+<p><strong>Ports:</strong> <code>icalendar</code> gem.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+icalendar = { git = "https://github.com/Bindles/icalendar" }</code></pre>
+<p>Default dependencies: <code>chrono</code>, <code>chrono-tz</code>, <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use chrono::{TimeZone, Utc};
+use icalendar::{Calendar, DateTimeSpec, Event};
+
+let mut calendar = Calendar::new();
+let mut event = Event::new(
+    "Sprint planning",
+    DateTimeSpec::Utc(Utc.with_ymd_and_hms(2026, 12, 15, 9, 0, 0).single().unwrap()),
+);
+event.uid = Some("standup-1@example.com".into());
+event.rrule = Some("FREQ=WEEKLY;BYDAY=MO,TU".into());
+calendar.add_event(event);
+
+let ics = calendar.to_ical(); // CRLF, folded at 75 octets
+let parsed = Calendar::parse(&amp;ics).unwrap();
+assert_eq!(parsed.events[0].summary.as_deref(), Some("Sprint planning"));</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Purpose</th></tr></thead><tbody><tr><td><code>Calendar</code></td><td><code>new</code>, <code>parse</code>, <code>to_ical</code>, <code>add_event</code>, <code>add_todo</code>; public <code>prodid</code>, <code>version</code>, <code>calscale</code>, <code>method</code>, <code>events</code>, <code>todos</code>, <code>custom</code>. Implements <code>Display</code>, <code>FromStr</code>, <code>Default</code>.</td></tr><tr><td><code>Event</code></td><td><code>Event::new(summary, start)</code> plus public fields for UID, summary, description, location, start/end, duration, dtstamp, created, last-modified, sequence, status, categories, url, rrule, exdates, alarms and custom properties.</td></tr><tr><td><code>Todo</code></td><td>Public fields for UID, summary, description, due, start, status, percent-complete, completed, priority, rrule, custom properties.</td></tr><tr><td><code>Alarm</code> / <code>Trigger</code></td><td><code>VALARM</code> with <code>Relative(String)</code> (for example <code>-PT15M</code>) or <code>Absolute(DateTimeSpec)</code> trigger.</td></tr><tr><td><code>DateTimeSpec</code></td><td><code>Utc</code>, <code>Floating</code>, <code>Date</code>, <code>Zoned { local, tzid }</code>; <code>to_utc()</code> resolves values to UTC with <code>chrono-tz</code>.</td></tr><tr><td><code>Property</code></td><td>Unknown property preserved verbatim (<code>name</code>, <code>params</code>, raw <code>value</code>).</td></tr><tr><td><code>IcalError</code></td><td><code>MissingCalendar</code>, <code>MalformedLine</code>, <code>InvalidDateTime</code>, <code>MissingStart</code>, <code>MismatchedEnd</code>, <code>Unterminated</code>, <code>InvalidValue</code>.</td></tr></tbody></table></div>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>Parsing accepts CRLF or LF, folded lines (leading space or tab), quoted parameters (<code>TZID="Europe/Paris"</code>, <code>CN="Doe, John: Jr."</code>), and skips <code>VTIMEZONE</code>, <code>VJOURNAL</code> and any unknown component including nested lines.</li><li><code>DTSTART</code> and <code>DTEND</code> serialize <code>Date</code> values with <code>VALUE=DATE</code>; zoned values carry <code>TZID=...</code>; UTC values end in <code>Z</code>; floating values have no suffix.</li><li><code>EXDATE</code> accepts comma-separated values and multiple lines. On output, consecutive values with the same kind (and same <code>TZID</code>) are grouped onto one <code>EXDATE</code> line.</li><li>Text values (<code>SUMMARY</code>, <code>DESCRIPTION</code>, <code>LOCATION</code>, <code>CATEGORIES</code>, <code>UID</code>, alarm text, <code>PRODID</code>) are escaped/unescaped per RFC 5545 (<code>\\</code>, <code>\;</code>, <code>\,</code>, <code>\n</code>). Unknown properties keep their raw value, escapes included.</li><li>Output folds every content line at 75 octets (continuation lines start with a space and are at most 75 octets) and never splits a UTF-8 character. Every line ends with CRLF.</li><li><code>Calendar::new()</code> uses <code>PRODID:-//rails-ports//icalendar 0.1//EN</code> and <code>VERSION:2.0</code>; a missing <code>VERSION</code>/<code>PRODID</code> in input keeps those defaults.</li><li><code>DateTimeSpec::to_utc()</code> treats <code>Floating</code> as UTC wall-clock time, <code>Date</code> as midnight UTC, and <code>Zoned</code> through <code>chrono-tz</code> (earliest instant for ambiguous DST times; <code>None</code> for unknown zones or nonexistent DST times).</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li><code>VTODO</code> has no alarm list in 0.1; a <code>VALARM</code> nested in a <code>VTODO</code> is ignored on parse and not produced on write.</li><li><code>RRULE</code>, <code>DURATION</code>, <code>URL</code>, <code>UID</code>, <code>BDAY</code> and <code>REV</code>-style values are kept as text; recurrence expansion and duration arithmetic are left to other crates.</li><li><code>TZID</code> values are not validated on parse; <code>VTIMEZONE</code> definitions are skipped rather than interpreted.</li><li>Single-valued properties keep the first occurrence; duplicate lines are ignored. Multiple <code>VCALENDAR</code> roots keep the first calendar.</li><li>Control characters in user-supplied raw property values/names/params are replaced with spaces on output so one value cannot inject another line.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/icalendar/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/icalendar">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

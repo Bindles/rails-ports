@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>enumerize guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Enum attributes shaped like the enumerize gem: named values, labels, validation, predicates and value filters.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · enumerize 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>enumerize</h1>
+    <p class="sub">Enum attributes shaped like the enumerize gem: named values, labels, validation, predicates and value filters.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/enumerize">GitHub</a> ·
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/enumerize/README.md">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/enumerize-how-and-why">How and why</a> ·
+      <a href="/packages/enumerize.tar.gz.base64.txt">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Enum attributes for Rust, shaped like the <code>enumerize</code> gem: named values, labels, validation, predicates and value filters.</p>
+<p><strong>Ports:</strong> the <code>enumerize</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a path dependency:</p>
+<pre><code class="language-toml">[dependencies]
+enumerize = { path = &quot;crates/enumerize&quot; }
+</code></pre>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use enumerize::Enumerize;
+
+let status = Enumerize::new()
+    .value(&quot;active&quot;, &quot;active&quot;, Some(&quot;Active&quot;))
+    .value(&quot;archived&quot;, &quot;archived&quot;, None);
+assert!(status.valid_value(&quot;active&quot;));
+assert_eq!(status.label(&quot;active&quot;), Some(&quot;Active&quot;));
+assert_eq!(status.label(&quot;archived&quot;), Some(&quot;archived&quot;));
+assert!(status.predicate(&quot;archived&quot;, &quot;archived&quot;));
+</code></pre>
+<h2 id="api">API</h2>
+<ul>
+<li><code>Enumerize::new</code> and <code>value(name, value, label)</code> to define entries.</li>
+<li><code>values</code>, <code>from_name</code>, <code>from_value</code>, <code>valid_value</code> and <code>label</code> for lookup.</li>
+<li><code>predicate(value, candidate)</code> checks the stored value's enum name.</li>
+<li><code>matching(records, value)</code> returns ids from <code>(id, value)</code> pairs in input order.</li>
+</ul>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li>Labels fall back to the enum name when <code>label</code> is <code>None</code>.</li>
+<li>Values are strings; numeric-looking values such as <code>"2"</code> are stored exactly as given.</li>
+<li>Lookups and filters compare exact strings, with no trimming or case folding.</li>
+<li>Duplicate names or values are kept in insertion order; <code>from_name</code> and <code>from_value</code> return the first match.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>No Rails model integration, scopes, I18n backend, forms or dirty tracking.</li>
+<li>No derive macro; build the definition once and share it. Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">cargo test -p enumerize --all-features
+</code></pre>
+<h2 id="license">License</h2>
+<p>MIT.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/enumerize">Source on GitHub</a> · <a href="/packages/enumerize.tar.gz.base64.txt">Source archive</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>turbo-rails guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Server-side Turbo helpers shaped like the turbo-rails gem: turbo-stream tags, turbo-frame tags, request detection and optional axum responses.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/turbo-rails">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · turbo-rails 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>turbo-rails</h1>
+    <p class="sub">Server-side Turbo helpers shaped like the turbo-rails gem: turbo-stream tags, turbo-frame tags, request detection and optional axum responses.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/turbo-rails">GitHub</a> ·
+      <a href="https://github.com/Bindles/turbo-rails#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/turbo-rails-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/turbo-rails/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes-and-divergences">Behaviour notes and divergences</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Server-side <a href="https://turbo.hotwired.dev">Turbo</a> helpers for Rust, shaped like the server-side parts of the <code>turbo-rails</code> gem.</p>
+<p><strong>Ports:</strong> <code>turbo-rails</code> (<code>Turbo::Streams::TagBuilder</code> and <code>turbo_frame_tag</code>).</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+turbo-rails = { git = "https://github.com/Bindles/turbo-rails" }</code></pre>
+<p>Core crate (no web framework dependency):</p>
+<p>Add <code>features = ["axum"]</code> for the response helpers (<code>stream_response</code>, <code>frame_response</code>, <code>redirect_to</code>).</p>
+<p>Default dependencies: <code>http</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use turbo_rails::{detect, turbo_frame, turbo_stream, TurboStream};
+
+// One Turbo Stream element.
+let html = turbo_stream::append("posts", "&lt;article&gt;New post&lt;/article&gt;");
+assert_eq!(
+    html,
+    "&lt;turbo-stream action=\"append\" target=\"posts\"&gt;&lt;template&gt;&lt;article&gt;New post&lt;/article&gt;&lt;/template&gt;&lt;/turbo-stream&gt;"
+);
+
+// Several elements in one response.
+let body = TurboStream::new()
+    .append("posts", "&lt;article&gt;One&lt;/article&gt;")
+    .replace("post_2", "&lt;article&gt;Two&lt;/article&gt;")
+    .remove("post_9")
+    .render();
+
+// A Turbo Frame.
+let frame = turbo_frame::frame("post_1", "&lt;p&gt;Hello&lt;/p&gt;");
+
+// What did the client ask for?
+let mut headers = http::HeaderMap::new();
+headers.insert("accept", "text/vnd.turbo-stream.html".parse().unwrap());
+headers.insert("turbo-frame", "post_1".parse().unwrap());
+let request = detect(&amp;headers);
+assert!(request.stream);
+assert_eq!(request.frame.as_deref(), Some("post_1"));
+if request.stream {
+    // answer with stream_response(body) when the `axum` feature is on
+} else if let Some(id) = request.frame {
+    // narrow render to that frame
+}</code></pre>
+<p>With the <code>axum</code> feature:</p>
+<pre><code>use axum::response::{IntoResponse, Response};
+use axum::{routing::get, Router};
+use turbo_rails::{detect, stream_response, TurboStream};
+
+async fn posts(headers: http::HeaderMap) -&gt; Response {
+    let request = detect(&amp;headers);
+    let body = TurboStream::new().append("posts", "&lt;p&gt;New&lt;/p&gt;").render();
+    if request.stream {
+        stream_response(body)
+    } else {
+        "&lt;p&gt;Full page&lt;/p&gt;".into_response()
+    }
+}
+
+let app: Router = Router::new().route("/posts", get(posts));</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>What it does</th></tr></thead><tbody><tr><td><code>turbo_stream::append/prepend/replace/update/before/after/morph(target, content)</code></td><td>One stream with <code>target="..."</code></td></tr><tr><td><code>turbo_stream::append_targets/.../morph_targets(selector, content)</code></td><td>One stream with <code>targets="..."</code> (CSS selector)</td></tr><tr><td><code>turbo_stream::remove(target)</code></td><td>Stream with an empty template</td></tr><tr><td><code>turbo_stream::refresh()</code></td><td><code>&lt;turbo-stream action="refresh"&gt;&lt;/turbo-stream&gt;</code></td></tr><tr><td><code>TurboStream::new()</code> + same methods + <code>render()</code></td><td>Builder; elements joined with <code>\n</code></td></tr><tr><td><code>turbo_frame::frame(id, content)</code></td><td><code>&lt;turbo-frame id="..."&gt;content&lt;/turbo-frame&gt;</code></td></tr><tr><td><code>turbo_frame::frame_with_src(id, src)</code></td><td><code>&lt;turbo-frame id="..." src="..."&gt;&lt;/turbo-frame&gt;</code></td></tr><tr><td><code>detect(&amp;HeaderMap)</code></td><td><code>TurboRequest { frame, stream }</code></td></tr><tr><td><code>STREAM_CONTENT_TYPE</code></td><td><code>text/vnd.turbo-stream.html; charset=utf-8</code></td></tr><tr><td><code>stream_response(body)</code> (<code>axum</code> feature)</td><td>200 + stream content type</td></tr><tr><td><code>frame_response(body)</code> (<code>axum</code> feature)</td><td>200 + <code>text/html; charset=utf-8</code></td></tr><tr><td><code>redirect_to(location)</code> (<code>axum</code> feature)</td><td>303 See Other + <code>Location</code></td></tr></tbody></table></div>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>Stream output is a single line per element: <code>&lt;turbo-stream action="append" target="posts"&gt;&lt;template&gt;...&lt;/template&gt;&lt;/turbo-stream&gt;</code>. <code>remove</code> renders an empty <code>&lt;template&gt;&lt;/template&gt;</code>; <code>refresh</code> has no target and no template.</li><li><code>content</code> is raw HTML and is never escaped. Attribute values (<code>target</code>, <code>targets</code>, <code>id</code>, <code>src</code>) are escaped for <code>&amp;</code>, <code>"</code>, <code>&lt;</code> and <code>&gt;</code>.</li><li><code>detect</code> treats <code>Turbo-Frame</code> as present only when non-empty after trimming. Stream detection scans every <code>Accept</code> header value for <code>text/vnd.turbo-stream.html</code> case-insensitively; parameters such as <code>q=...</code> do not prevent a match.</li><li><code>redirect_to</code> sanitizes the location into a valid header value: spaces and non-ASCII bytes are percent-encoded, so CR/LF header injection is impossible.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No template rendering; pass rendered HTML strings.</li><li>No <code>turbo_stream_from</code> / Action Cable signed stream names.</li><li>Turbo Frame helper covers <code>id</code> and <code>src</code> only; no extra attributes builder.</li><li>No <code>Vary: Accept</code> management or cookie handling.</li><li>Refresh streams carry no <code>request-id</code>/<code>scroll</code> attributes.</li><li>Minimum Rust 1.85, edition 2021, MIT.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/turbo-rails/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/turbo-rails">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

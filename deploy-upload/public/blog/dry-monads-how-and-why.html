@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dry-monads: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Result and Maybe monads shaped like dry-monads: map, and_then, or_else, unwrap and collection helpers.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>dry-monads: how it works, and why</h1>
+    <p class="sub">Result and Maybe monads shaped like dry-monads: map, and_then, or_else, unwrap and collection helpers.</p>
+<p>Result and Maybe monads for Rust, shaped like <code>dry-monads</code>: <code>DryResult</code> and <code>Maybe</code> with <code>map</code>, <code>and_then</code>, <code>or_else</code>, <code>unwrap_or</code>, plus <code>collect_results</code> and <code>try_fn</code>.</p>
+<p><strong>Ports:</strong> the <code>dry-monads</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Result and Maybe monads shaped like dry-monads: map, and_then, or_else, unwrap and collection helpers. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use dry_monads::{DryResult, Maybe};
+
+let doubled = DryResult::&lt;i32, &amp;str&gt;::ok(21).map(|value| value * 2);
+assert_eq!(doubled, DryResult::ok(42));
+let found = Maybe::some(3).and_then(|value| {
+    if value &gt; 2 {
+        Maybe::some(value + 1)
+    } else {
+        Maybe::none()
+    }
+});
+assert_eq!(found.unwrap_or(0), 4);
+</code></pre>
+<h2 id="why">Why</h2>
+<p>dry-monads keeps the original workflow in one small crate with no runtime dependencies. Errors are values, not exceptions, and every public item has a test.</p>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li><code>map</code> and <code>and_then</code> on <code>None</code> or <code>Err</code> skip the closure and keep the empty or error value; <code>or_else</code> runs only for <code>None</code> or <code>Err</code>.</li>
+<li>No method panics on <code>None</code> or <code>Err</code>; use <code>unwrap_or</code> or <code>unwrap_or_else</code> for defaults.</li>
+<li><code>collect_results</code> stops at the first error and does not inspect later items.</li>
+<li>Both enums implement <code>Copy</code> when their contents do.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>No <code>do</code> notation macros, <code>Try</code> trait, <code>Either</code>, <code>List</code>, <code>Task</code> or <code>Validated</code> types.</li>
+<li>Kept as two small enums instead of Ruby mixins. Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dry-monads">dry-monads guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/rails-ports/tree/main/crates/dry-monads">source on GitHub</a>, or the <a href="/packages/dry-monads.tar.gz.base64.txt">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/dry-monads">Read the dry-monads guide</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/dry-monads">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

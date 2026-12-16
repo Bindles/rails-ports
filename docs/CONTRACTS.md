@@ -1676,4 +1676,683 @@ impl DataUri {
   base64/percent escape, from_bytes/from_text, len/is_empty/data/text, to_uri
   canonical roundtrip for base64 and percent forms.
 
+## Wave 6 — backlog board (highest-value packages)
+
+Wave 6 starts the backlog. Each card owns disjoint paths and uses only
+workspace dependencies already in the lockfile. The gate is the same as earlier
+waves: per-crate fmt, clippy and tests, then the combined tree gate.
+
+### W6-A · `pundit` (ports pundit)
+
+```rust
+type Record = ...;
+
+pub trait Policy {
+    type Record;
+    fn can(&self, action: &str, record: &Self::Record) -> bool;
+    fn scope<'a>(&self, records: &'a [Self::Record]) -> Vec<&'a Self::Record> {
+        records.iter().collect()
+    }
+}
+
+pub struct Pundit<P: Policy>; // private fields
+
+impl<P: Policy> Pundit<P> {
+    pub fn new(policy: P) -> Self;
+    pub fn policy(&self) -> &P;
+    pub fn policy_mut(&mut self) -> &mut P;
+    pub fn into_policy(self) -> P;
+    pub fn can(&self, action: &str, record: &P::Record) -> bool;
+    pub fn authorize(&mut self, action: &str, record: &P::Record) -> Result<(), PolicyError>;
+    pub fn scope<'a>(&mut self, records: &'a [P::Record]) -> Vec<&'a P::Record>;
+    pub fn is_authorized(&self) -> bool;
+    pub fn is_policy_scoped(&self) -> bool;
+    pub fn verify_authorized(&self) -> Result<(), PolicyError>;
+    pub fn verify_policy_scoped(&self) -> Result<(), PolicyError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PolicyError {
+    #[error("not authorized for `{action}` on {record}")]
+    NotAuthorized { action: String, record: String },
+    #[error("authorization was not verified")]
+    NotVerified,
+    #[error("policy scope was not verified")]
+    NotScoped,
+}
+```
+
+- `Pundit` is the Rust shape of a Pundit policy wrapper. `can` delegates to
+  `Policy::can` without changing verification state. `authorize` delegates and
+  sets `authorized = true` only on success; on failure it returns
+  `PolicyError::NotAuthorized { action, record }` where `record` is
+  `std::any::type_name::<P::Record>()` and leaves all state unchanged.
+  `scope` returns `Policy::scope(records)` and sets `policy_scoped = true` on
+  every call, including an empty slice. The default `Policy::scope` returns all
+  records in input order; policies override it to filter.
+- `verify_authorized` returns `Err(PolicyError::NotVerified)` until a successful
+  `authorize`; `verify_policy_scoped` returns `Err(PolicyError::NotScoped)` until
+  a `scope` call. State is per `Pundit` value and is not global. `Pundit` is
+  `Debug` when `P` is `Debug` (derive where possible; implement manually if
+  needed). No panics on any input; empty action strings are legal and passed to
+  the policy.
+- Tests (20+ assertions): allow and deny actions; exact action matching;
+  authorize success sets flag; failed authorize leaves flag false and unchanged
+  state; NotAuthorized carries action and record type name; verify before/after
+  success; scope default returns all in order; custom scope filters and preserves
+  order; scope sets flag even for empty slice; verify_policy_scoped before/after;
+  independent verification flags (authorize does not set scope flag and vice
+  versa); policy()/policy_mut()/into_policy(); multiple Pundit values have
+  independent state; empty action and empty record slice; Display for each
+  PolicyError.
+
+### W6-B · `jwt-auth` (ports the jwt / knock gems; optional axum feature)
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Algorithm {
+    #[serde(rename = "HS256")] HS256,
+    #[serde(rename = "HS384")] HS384,
+    #[serde(rename = "HS512")] HS512,
+}
+impl Algorithm {
+    pub fn name(self) -> &'static str;
+    pub fn from_name(name: &str) -> Option<Self>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Header {
+    pub alg: Algorithm,
+    pub typ: Option<String>,
+    pub kid: Option<String>,
+}
+impl Header {
+    pub fn new(alg: Algorithm) -> Self; // typ = Some("JWT")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedToken; // private header + claims
+impl DecodedToken {
+    pub fn header(&self) -> &Header;
+    pub fn claims(&self) -> &serde_json::Value; // always a JSON object
+    pub fn claim(&self, name: &str) -> Option<&serde_json::Value>;
+    pub fn into_claims(self) -> serde_json::Value;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum JwtError {
+    #[error("invalid key")]
+    InvalidKey,
+    #[error("invalid token")]
+    InvalidToken,
+    #[error("invalid algorithm")]
+    InvalidAlgorithm,
+    #[error("invalid signature")]
+    InvalidSignature,
+    #[error("invalid claims: {0}")]
+    InvalidClaims(String),
+    #[error("invalid JSON: {0}")]
+    Json(String),
+    #[error("missing required claim `{0}`")]
+    MissingRequiredClaim(String),
+    #[error("token has expired")]
+    Expired,
+    #[error("token is not valid yet")]
+    Immature,
+    #[error("invalid issuer")]
+    InvalidIssuer,
+    #[error("invalid audience")]
+    InvalidAudience,
+    #[error("token has been revoked")]
+    Revoked,
+}
+
+#[derive(Debug, Clone)]
+pub struct JwtConfig; // private fields
+impl JwtConfig {
+    pub fn new(secret: impl Into<Vec<u8>>) -> Self; // default HS256, leeway 0
+    pub fn with_algorithm(self, algorithm: Algorithm) -> Self;
+    pub fn with_leeway(self, seconds: i64) -> Self; // clamp negative to 0
+    pub fn with_issuer(self, issuer: impl Into<String>) -> Self;
+    pub fn with_audience(self, audience: impl Into<String>) -> Self;
+    pub fn require(self, claim: impl Into<String>) -> Self; // append, preserving order
+    pub fn secret(&self) -> &[u8];
+    pub fn algorithm(&self) -> Algorithm;
+    pub fn encode(&self, claims: &serde_json::Value) -> Result<String, JwtError>;
+    pub fn encode_with_header(&self, claims: &serde_json::Value, header: &Header) -> Result<String, JwtError>;
+    pub fn decode(&self, token: &str) -> Result<DecodedToken, JwtError>; // uses current system time
+    pub fn decode_at(&self, token: &str, now: i64) -> Result<DecodedToken, JwtError>;
+    pub fn decode_at_with_revocations(&self, token: &str, revocations: &RevocationList, now: i64) -> Result<DecodedToken, JwtError>;
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RevocationList; // private BTreeMap<String, Option<i64>>
+impl RevocationList {
+    pub fn new() -> Self;
+    pub fn revoke(&mut self, jti: impl Into<String>, expires_at: Option<i64>);
+    pub fn is_revoked(&self, jti: &str) -> bool;
+    pub fn is_revoked_at(&self, jti: &str, now: i64) -> bool;
+    pub fn prune(&mut self, now: i64) -> usize;
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn clear(&mut self);
+}
+```
+
+- Compact JWS format: `base64url_unpadded(header) . base64url_unpadded(claims) .
+  base64url_unpadded(signature)`. Use URL-safe base64 without padding; reject
+  padding, standard alphabet and non-canonical trailing bits (`InvalidToken`).
+  Signature is HMAC-SHA256/384/512 over `"<header>.<claims>"` using the
+  configured key and algorithm; compare in constant time over the whole MAC.
+- `encode`: requires non-empty secret (`InvalidKey`) and an object claims value
+  (`InvalidClaims`); uses `Header::new(algorithm)` and compact deterministic JSON
+  (claims keys in `serde_json` map order, sorted without `preserve_order`; header
+  fields alg, typ when set, kid when set). `encode_with_header`: requires
+  `header.alg == self.algorithm` (`InvalidAlgorithm`), secret non-empty and
+  object claims. `typ`/`kid` are optional strings; empty strings are allowed and
+  preserved. No automatic `iat` is added.
+- Decode order: 3 non-empty segments and strict base64url (`InvalidToken`);
+  header JSON object with valid `alg`, optional string `typ`/`kid`
+  (`InvalidToken` for malformed header/JSON); header alg must equal the
+  configured algorithm (`InvalidAlgorithm`); claims segment base64url + JSON
+  object (`InvalidToken` / `Json`); signature verify (`InvalidSignature`);
+  claim checks in this order: required claims in registration order
+  (`MissingRequiredClaim`), `exp`, `nbf`, `iat` must be JSON integers when
+  present (`InvalidClaims("exp"|"nbf"|"iat")`), `exp` valid if
+  `now <= exp + leeway` else `Expired`, `nbf` valid if `now + leeway >= nbf`
+  else `Immature`, `iss` must be a string when present and must equal expected
+  issuer when configured (`InvalidClaims("iss")` for wrong type, `InvalidIssuer`
+  for mismatch or missing expected issuer), `aud` must be a string or array of
+  strings when present; with expected audience, a string equal to it or array
+  containing it passes, otherwise `InvalidAudience` (wrong type is
+  `InvalidClaims("aud")`); without expected audience any string/array of
+  strings passes (empty array allowed). `iat` is type-checked only.
+  `decode_at_with_revocations` then checks `jti`: if present it must be a string
+  (`InvalidClaims("jti")`), and if revoked at `now` returns `Revoked`; absent
+  `jti` is never revoked. A token whose `exp` is invalid/expired fails before
+  revocation.
+- `RevocationList`: map jti -> optional expiry (Unix seconds). Re-revoking
+  replaces the expiry. `is_revoked` is true for any stored entry regardless of
+  expiry; `is_revoked_at` is true when stored and (`expires_at` is None or
+  `now < expires_at`). `prune(now)` removes entries with `Some(exp) <= now` and
+  returns the number removed; `None` entries never prune. `len` counts all
+  stored entries; `clear` empties. `Default` equals `new`.
+- Axum feature (`#[cfg(feature = "axum")]`):
+  `JwtAuth` is `Clone` and holds config + `Arc<RwLock<RevocationList>>` with
+  `new(config)`, `config()`, `verify(token, now)`, `decode_token(token)` (current
+  time), `revoke(jti, expires_at)`, `is_revoked(jti, now)`,
+  `prune_revocations(now)`. `AuthenticatedToken` is `Clone`, wraps
+  `DecodedToken`, exposes `header()`, `claims()`, `claim()`, `into_claims()`.
+  Implement `axum::extract::FromRequestParts<S>` for `AuthenticatedToken` with
+  `Rejection = axum::response::Response`: read `JwtAuth` from request extensions
+  and `Authorization: Bearer <token>` (scheme match is ASCII case-insensitive,
+  surrounding whitespace trimmed; missing/malformed header or missing extension
+  -> 401 with `WWW-Authenticate: Bearer` and body `unauthorized`; invalid token
+  -> 401 with same header and body `unauthorized`). On success, insert/return the
+  decoded token. Tests use `Router` + `Extension(auth)` + `oneshot` (tower +
+  http-body-util dev-deps) with a handler taking `AuthenticatedToken`; check
+  200 + claims, missing header 401, malformed header 401, wrong signature 401,
+  revoked token 401, case-insensitive `bearer`, and extension missing 401.
+- Tests (25+ assertions): HS256/384/512 roundtrip; algorithm names/from_name;
+  header encode/decode; kid/typ roundtrip; wrong algorithm error; tampered
+  header/claims/signature errors; malformed segments/base64/padding; empty key;
+  non-object claims; required claims order; exp/nbf boundary with leeway; wrong
+  claim types; issuer/audience passes/fails/wrong types; jti revocation active,
+  expiry, prune, re-revoke, clear, permanent None; decode_at deterministic;
+  Header default typ; Display for errors.
+
+### W6-C · `validation` (ports dry-validation)
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldError {
+    pub path: String,
+    pub code: &'static str,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ValidationErrors; // private Vec<FieldError>
+impl ValidationErrors {
+    pub fn errors(&self) -> &[FieldError];
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn for_path(&self, path: &str) -> Vec<&FieldError>;
+    pub fn messages(&self) -> Vec<String>; // "path: message" or "message" for empty path
+}
+// implements std::error::Error + Display (join messages with "; ")
+
+#[derive(Debug, Clone, Default)]
+pub struct Schema; // private fields
+impl Schema {
+    pub fn object() -> Self;
+    pub fn field(mut self, name: impl Into<String>, field: Field) -> Self;
+    pub fn deny_unknown_fields(mut self) -> Self;
+    pub fn validate(&self, value: &serde_json::Value) -> Result<(), ValidationErrors>;
+    pub fn is_valid(&self, value: &serde_json::Value) -> bool;
+}
+
+#[derive(Debug, Clone)]
+pub struct Field; // private fields
+impl Field {
+    pub fn string() -> Self;
+    pub fn integer() -> Self;
+    pub fn number() -> Self;
+    pub fn boolean() -> Self;
+    pub fn array(item: Field) -> Self;
+    pub fn object(schema: Schema) -> Self;
+    pub fn any() -> Self;
+    pub fn required(mut self) -> Self;   // default is optional
+    pub fn optional(mut self) -> Self;
+    pub fn nullable(mut self) -> Self;
+    pub fn min_len(mut self, min: usize) -> Self; // string chars / array length
+    pub fn max_len(mut self, max: usize) -> Self;
+    pub fn min(mut self, min: f64) -> Self; // integer / number
+    pub fn max(mut self, max: f64) -> Self;
+    pub fn one_of(mut self, values: Vec<serde_json::Value>) -> Self;
+    pub fn non_blank(mut self) -> Self; // string: at least one non-whitespace char
+}
+```
+
+- `Schema::object()` is an empty object schema (unknown fields allowed by
+  default, fields validated in schema declaration order). `deny_unknown_fields`
+  adds one `unknown_field` error per extra key in sorted key order (after known
+  fields). Root
+  input must be a JSON object; otherwise one error at path `""`, code `"type"`,
+  message `"must be an object"`, and validation stops.
+- Field order per field: (1) missing -> if `required` add `required` error
+  `"is required"`, else skip; (2) present null -> if `nullable` skip all checks,
+  else add `type` error; (3) type check -> codes/messages: string
+  `"must be a string"`, integer `"must be an integer"` (JSON i64/u64 with
+  `as_i64()`; floats rejected), number `"must be a number"`, boolean
+  `"must be a boolean"`, array `"must be an array"`, object `"must be an
+  object"`, any always passes; stop type-specific checks on mismatch; (4)
+  constraints in order: string `min_len` (`"min_length"`, `"must be at least {n}
+  characters"`), `max_len` (`"max_length"`, `"must be at most {n} characters"`),
+  `non_blank` (`"blank"`, `"must not be blank"`); array `min_len` (`"min_length"`,
+  `"must contain at least {n} items"`), `max_len` (`"max_length"`, `"must
+  contain at most {n} items"`), then each item with path `"{path}[{index}]"`;
+  integer/number `min` (`"min"`, `"must be >= {min}"`), `max` (`"max"`, `"must
+  be <= {max}"`); object validates nested schema with path `"{path}.{field}"`
+  (or field name at root); `one_of` (`"one_of"`, `"must be one of the allowed
+  values"`) runs after the type-specific checks; (5) multiple constraint errors
+  may be reported for one value in the order above (e.g. min_len and non_blank).
+- String length counts Unicode scalar values (`chars().count()`), not bytes.
+  `integer` accepts negative/zero/positive JSON integers; `number` accepts
+  integers and floats, rejects NaN/Infinity (JSON cannot encode them). `min`/
+  `max` compare as `f64`; messages format the configured number without trailing
+  `.0` (`30`, `1.5`), with exact messages covered by tests. `one_of` compares
+  JSON values with `==`. For `array(item)`, item fields are validated only for
+  elements present; missing required fields inside an element use the nested
+  paths above. A nested object missing required field yields path `user.name`.
+- `ValidationErrors::messages` prefixes each with `"path: "` when path is
+  non-empty; Display joins messages with `"; "`. Collect all errors (do not
+  stop after the first field) and preserve detection order. No panics.
+- Tests (25+ assertions): required/optional; null nullable/non-nullable; each
+  type pass/fail; integer float rejection; string min/max/Unicode/non_blank;
+  number/integer min/max boundaries; one_of pass/fail; nested object errors and
+  paths; array min/max/items/nested paths; deny unknown fields with multiple
+  extras; root non-object; multiple errors order; `messages`, `for_path`,
+  Display, `is_valid`; nested object optional missing is skipped; `any()`
+  accepts every JSON type, but the null check runs before the type check, so a
+  present null still requires `nullable`.
+
+### W6-D · `settings` (ports the config gem)
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Settings; // private root serde_json::Value (object)
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    #[error("settings I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("invalid settings JSON: {0}")]
+    Json(String),
+    #[error("missing required setting `{0}`")]
+    NotFound(String),
+    #[error("invalid setting `{key}`: {message}")]
+    Type { key: String, message: String },
+    #[error("invalid setting key `{0}`")]
+    InvalidKey(String),
+}
+
+impl Settings {
+    pub fn new() -> Self;
+    pub fn from_json_str(input: &str) -> Result<Self, SettingsError>;
+    pub fn from_json_file(path: impl AsRef<std::path::Path>) -> Result<Self, SettingsError>;
+    pub fn from_value(value: serde_json::Value) -> Result<Self, SettingsError>;
+    pub fn merge(&mut self, other: &Settings);
+    pub fn with_layer(self, other: &Settings) -> Self;
+    pub fn apply_env<I, K, V>(&mut self, prefix: &str, vars: I) -> &mut Self
+    where I: IntoIterator<Item = (K, V)>, K: AsRef<str>, V: AsRef<str>;
+    pub fn apply_process_env(&mut self, prefix: &str) -> &mut Self;
+    pub fn get(&self, key: &str) -> Option<&serde_json::Value>;
+    pub fn get_typed<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>, SettingsError>;
+    pub fn require<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<T, SettingsError>;
+    pub fn set(&mut self, key: &str, value: serde_json::Value) -> Result<(), SettingsError>;
+    pub fn as_value(&self) -> &serde_json::Value;
+    pub fn into_value(self) -> serde_json::Value;
+}
+```
+
+- Root is always a JSON object. `new`/`Default` = `{}`. `from_json_str`
+  parses with `serde_json`; syntax error -> `Json(error.to_string())`; non-object
+  root -> `InvalidKey("root must be an object".into())`. `from_json_file` reads
+  with `std::fs::read_to_string` (I/O error -> `Io`) then parses as above.
+  `from_value` enforces object root with the same `InvalidKey`. No panics.
+- Dot paths: `get`, `get_typed`, `require` and `set` use `"."` separators;
+  an empty key or any empty segment (e.g. `""`, `"a..b"`, `".a"`, `"a."`) is
+  invalid for `set` (`InvalidKey(key)`); for `get`/`get_typed`/`require` an
+  invalid path behaves as missing (`get` None, `get_typed` Ok(None), `require`
+  NotFound(key)). `set` creates missing intermediate objects; if an intermediate
+  exists and is not an object it is replaced by an object. `get` returns None if
+  an intermediate is not an object.
+- `merge` deep-merges `other` into `self`: objects recurse key-by-key; arrays and
+  scalars replace the value in `self`; keys in `self` but not `other` stay.
+  `with_layer` returns `self.merge(&other)`. `as_value`/`into_value` expose the
+  root.
+- `apply_env`: iterate vars; keep only names starting with `prefix` (case-
+  sensitive); strip `prefix`; split the remainder on `"__"`; lowercase each
+  segment; skip the variable if any segment is empty (this also skips the bare
+  prefix). Parse the value as JSON (`true`, `false`, `null`, numbers, quoted
+  strings, arrays, objects); if JSON parsing fails use the raw value as a JSON
+  string (so empty value becomes `""` and `hello` becomes `"hello"`). Set the
+  nested path (same replacement rules as `set`). Later variables in the
+  iterator win, and env values override existing values. `apply_process_env` is
+  the same over `std::env::vars()` (do not mutate process env in tests; test
+  `apply_env` with explicit iterators). Returns `&mut Self` for chaining.
+- `get_typed`: missing -> `Ok(None)`; present -> `serde_json::from_value::<T>`;
+  conversion errors -> `Type { key: key.to_owned(), message: e.to_string() }`.
+  `require`: missing -> `NotFound(key.to_owned())`, invalid -> same `Type`.
+  Deserialization supports primitives, Vec, maps, and derived structs via serde.
+- Tests (25+ assertions): JSON object parse, root non-object, syntax error, file
+  read + missing file, default empty; get nested/missing/non-object intermediate;
+  set creates/replaces intermediates and rejects invalid keys; deep merge nested
+  objects/arrays/scalars; with_layer; typed getters for bool/int/string/Vec and
+  derived struct, missing Ok(None), type error, require missing/type; env prefix
+  stripping, lowercase, single underscore kept, double underscore nesting, JSON
+  values, raw string fallback, empty string, skip non-prefix/bare prefix/empty
+  segment, later wins, override existing; Display for SettingsError variants.
+
+### W6-E · `paper-trail` (ports paper_trail)
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Event { Create, Update, Destroy }
+impl Event {
+    pub fn as_str(self) -> &'static str; // "create" | "update" | "destroy"
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Change {
+    pub before: Option<serde_json::Value>,
+    pub after: Option<serde_json::Value>,
+}
+
+pub type Changes = std::collections::BTreeMap<String, Change>;
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Version {
+    pub id: i64,
+    pub item_type: String,
+    pub item_id: String,
+    pub event: Event,
+    pub object: serde_json::Value,
+    pub changes: Changes,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+impl Version {
+    pub fn change(&self, field: &str) -> Option<&Change>;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewVersion {
+    pub item_type: String,
+    pub item_id: String,
+    pub event: Event,
+    pub object: serde_json::Value,
+    pub changes: Changes,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TrailError {
+    #[error("version {0} was not found")]
+    NotFound(i64),
+    #[error("store error: {0}")]
+    Store(String),
+}
+
+pub trait Store {
+    fn insert(&mut self, version: NewVersion) -> Result<Version, TrailError>;
+    fn get(&self, id: i64) -> Result<Option<Version>, TrailError>;
+    fn list(&self, item_type: &str, item_id: &str) -> Result<Vec<Version>, TrailError>; // ascending id
+    fn delete(&mut self, id: i64) -> Result<bool, TrailError>;
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MemoryStore; // private Vec<Version>, next_id i64
+impl MemoryStore {
+    pub fn new() -> Self;
+    pub fn all(&self) -> &[Version];
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+}
+
+pub fn diff(before: &serde_json::Value, after: &serde_json::Value) -> Changes;
+
+#[derive(Debug, Clone)]
+pub struct Tracker<S: Store>; // private store + item_type
+impl<S: Store> Tracker<S> {
+    pub fn new(store: S, item_type: impl Into<String>) -> Self;
+    pub fn store(&self) -> &S;
+    pub fn store_mut(&mut self) -> &mut S;
+    pub fn into_store(self) -> S;
+    pub fn create(&mut self, item_id: &str, after: serde_json::Value) -> Result<Version, TrailError>;
+    pub fn create_at(&mut self, item_id: &str, after: serde_json::Value, at: chrono::DateTime<chrono::Utc>) -> Result<Version, TrailError>;
+    pub fn update(&mut self, item_id: &str, before: &serde_json::Value, after: serde_json::Value) -> Result<Version, TrailError>;
+    pub fn update_at(&mut self, item_id: &str, before: &serde_json::Value, after: serde_json::Value, at: chrono::DateTime<chrono::Utc>) -> Result<Version, TrailError>;
+    pub fn destroy(&mut self, item_id: &str, before: serde_json::Value) -> Result<Version, TrailError>;
+    pub fn destroy_at(&mut self, item_id: &str, before: serde_json::Value, at: chrono::DateTime<chrono::Utc>) -> Result<Version, TrailError>;
+    pub fn versions(&self, item_id: &str) -> Result<Vec<Version>, TrailError>;
+    pub fn version(&self, id: i64) -> Result<Option<Version>, TrailError>;
+    pub fn restore(&self, id: i64) -> Result<serde_json::Value, TrailError>;
+}
+```
+
+- `diff(before, after)`: if both are objects, compare top-level keys in sorted
+  `BTreeMap` order; a key only in `after` is `Change { before: None, after:
+  Some(v) }`; only in `before` is `Change { before: Some(v), after: None }`;
+  present in both and different is `Change { before: Some(old), after:
+  Some(new) }`; equal keys are omitted. If either value is not an object: equal
+  values -> empty; otherwise a single entry under key `"$"` with `before:
+  Some(before.clone()), after: Some(after.clone())`. This gives deterministic
+  diffs for scalar records too.
+- `create_at`: event Create, object = `after`; for an object `after`, changes
+  has each top-level key as `Change { before: None, after: Some(value) }` in
+  sorted key order; for a non-object `after`, one `"$"` entry `{before: None,
+  after: Some(after)}`.
+  `update_at`: object = `after`, changes = `diff(before, after)` (may be empty
+  for equal values; still saves a version). `destroy_at`: object = `before`,
+  changes = each top-level object key has `before: Some(value), after: None` in
+  sorted order; non-object -> `"$"` `{before: Some(before), after: None}`.
+  `create`/`update`/`destroy` use `chrono::Utc::now()` and call the `_at`
+  variants. Empty `item_id` and `item_type` values are accepted (no validation in
+  the gem) and stored verbatim; no trimming.
+- `restore(id)`: returns `version.object.clone()`; missing id ->
+  `TrailError::NotFound(id)`. `versions(item_id)` delegates to store.list with
+  the tracker's `item_type`, filtered by exact `item_id`; `version(id)` delegates
+  to store.get. `Tracker` is `Debug` when `S: Debug`.
+- `MemoryStore`: `insert` assigns ids starting at 1, increments even after
+  deletes, stores versions in insertion order, `get` returns clone, `list`
+  returns matching versions in ascending id order, `delete` removes and returns
+  true only when it existed. `Default`/`new` empty; `all` returns insertion
+  order; `len`/`is_empty` count all items. Custom stores can return
+  `TrailError::Store`. No panics.
+- Tests (25+ assertions): diff add/remove/change/equal/nested top-level/non-object
+  both ways; create object and scalar; update with changes and no-op; destroy
+  object and scalar; restore create/update/destroy and missing id; version
+  history order and item isolation; version.change; timestamps via `_at`;
+  MemoryStore ids after delete, get/list/delete/len/all/default; custom store
+  error propagation; serde JSON roundtrip of Version/Event; Event::as_str;
+  Display for TrailError; empty item_id allowed.
+
+### W6-F · `strong-password` + `timecop` (ports strong_password and timecop)
+
+`strong-password`:
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PasswordPolicy {
+    pub min_length: usize,                // default 12
+    pub max_length: usize,                // default 128
+    pub require_lowercase: bool,          // default true
+    pub require_uppercase: bool,          // default true
+    pub require_number: bool,             // default true
+    pub require_symbol: bool,             // default false
+    pub reject_common: bool,              // default true
+    pub max_consecutive_repeats: usize,   // default 3; 0 disables the check
+    pub reject_sequences: bool,           // default true
+    pub min_unique_chars: usize,          // default 6
+}
+impl Default for PasswordPolicy { ... }
+impl PasswordPolicy {
+    pub fn new() -> Self;
+    pub fn min_length(mut self, n: usize) -> Self;
+    pub fn max_length(mut self, n: usize) -> Self;
+    pub fn require_lowercase(mut self, yes: bool) -> Self;
+    pub fn require_uppercase(mut self, yes: bool) -> Self;
+    pub fn require_number(mut self, yes: bool) -> Self;
+    pub fn require_symbol(mut self, yes: bool) -> Self;
+    pub fn reject_common(mut self, yes: bool) -> Self;
+    pub fn max_consecutive_repeats(mut self, n: usize) -> Self;
+    pub fn reject_sequences(mut self, yes: bool) -> Self;
+    pub fn min_unique_chars(mut self, n: usize) -> Self;
+    pub fn validate(&self, password: &str) -> Result<PasswordScore, PasswordErrors>;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PasswordScore(u8); // 0..=4
+impl PasswordScore {
+    pub fn value(self) -> u8;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PasswordError {
+    TooShort { min: usize, actual: usize },
+    TooLong { max: usize, actual: usize },
+    MissingLowercase,
+    MissingUppercase,
+    MissingNumber,
+    MissingSymbol,
+    CommonPassword,
+    TooFewUniqueChars { min: usize, actual: usize },
+    ConsecutiveRepeat { max: usize },
+    SequentialRun,
+}
+// implements Display and std::error::Error
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PasswordErrors; // private Vec<PasswordError>
+impl PasswordErrors {
+    pub fn errors(&self) -> &[PasswordError];
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn contains(&self, error: &PasswordError) -> bool;
+}
+// implements Display (join error messages with "; ") and std::error::Error
+```
+
+- `validate` collects every failed check in this order: length (`TooShort`
+  then `TooLong`), missing classes in order lowercase/uppercase/number/symbol,
+  common password, unique chars, consecutive repeat, sequential run. Length and
+  unique chars count Unicode scalar values (`chars()`); character classes:
+  lowercase `a-z`, uppercase `A-Z`, ASCII digits `0-9`, symbol = any character
+  that is not ASCII alphanumeric, so non-ASCII letters count as symbols. If any
+  error exists return `Err(PasswordErrors)`;
+  otherwise `Ok(PasswordScore)`.
+- Common check: lowercase the password (Unicode-aware `to_lowercase`) and compare
+  exactly against a built-in list of at least 40 common passwords in
+  `src/common.rs` (include `password`, `password123`, `123456`, `123456789`,
+  `qwerty`, `letmein`, `admin`, `welcome`, `iloveyou`, `monkey`, `dragon`,
+  `master`, `sunshine`, `princess`, `football`, `baseball`, `abc123`,
+  `trustno1`, `passw0rd`, `p@ssw0rd`, `qwerty123`, `1q2w3e4r`, `111111`,
+  `123123`, `654321`, `superman`, `batman`, `whatever`, `freedom`, `hello`,
+  `charlie`, `donald`, `loveme`, `flower`, `login`, `starwars`, `zaq1zaq1`,
+  `mustang`, `shadow`). No substring matching; exact normalized match only.
+- Unique chars: if `chars().count()` distinct < `min_unique_chars` -> error.
+  Consecutive repeat: if `max_consecutive_repeats > 0`, a run of the same char
+  (case-sensitive) longer than the max -> error. Sequential run: detect a run of
+  at least 4 consecutive ASCII lowercase letters, uppercase letters or ASCII
+  digits in ascending or descending order (letters compared case-insensitively;
+  e.g. `abcd`, `DCBA`, `1234`, `9876`; step exactly +1 or -1 within the same
+  class); if any exists -> error. A run of 3 is allowed. Disabling checks via
+  policy flags/builder skips them (max_consecutive_repeats(0) disables repeat
+  check; min_unique_chars(0) disables unique check; empty common list cannot be
+  disabled except reject_common(false)).
+- Score (only on success): compute class count `c` (lower, upper, digit, symbol)
+  and length `n`: `4` if `n >= 16 && c >= 3`; else `3` if `n >= 12 && c >= 3`;
+  else `2` if `n >= 10`; else `1` if `n >= 8`; else `0`. `PasswordScore`
+  implements `Display` as the digit (e.g. `"3"`).
+- Tests (30+ assertions): default policy; valid strong password; each missing
+  class; require_symbol on/off; unicode length; min/max boundaries; common
+  password exact + case-insensitive + substring accepted; unique chars boundary;
+  repeat boundary 3 allowed/4 rejected, 0 disables; sequences ascending/
+  descending/letters/digits, 3 allowed, mixed class not flagged, reject_sequences
+  off; multiple errors exact order; builder setters; score boundaries and class
+  counts; errors()/len/is_empty/contains; Display for errors and PasswordErrors;
+  PasswordErrors implements Error.
+
+`timecop`:
+
+```rust
+pub trait Clock: Send + Sync {
+    fn now(&self) -> chrono::DateTime<chrono::Utc>;
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemClock;
+impl Clock for SystemClock { ... }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FixedClock; // private DateTime<Utc>
+impl FixedClock {
+    pub fn new(now: chrono::DateTime<chrono::Utc>) -> Self;
+    pub fn set(&mut self, now: chrono::DateTime<chrono::Utc>);
+    pub fn advance(&mut self, by: chrono::Duration);
+    pub fn now(&self) -> chrono::DateTime<chrono::Utc>;
+}
+impl Clock for FixedClock { ... }
+
+pub fn now() -> chrono::DateTime<chrono::Utc>;
+pub fn freeze<T>(at: chrono::DateTime<chrono::Utc>, f: impl FnOnce() -> T) -> T;
+pub fn travel<T>(by: chrono::Duration, f: impl FnOnce() -> T) -> T;
+pub fn is_frozen() -> bool;
+```
+
+- Global override is thread-local only: `freeze` pushes a frozen instant on a
+  thread-local stack and restores it on return, including when `f` panics (use a
+  guard whose `Drop` pops; no `unsafe`). `travel` pushes an offset mode whose
+  `now()` is `Utc::now() + by`, saturating at the chrono range with no panic (the
+  system clock, not the previous mode). Nested
+  calls: the innermost mode wins; after the inner closure returns, the outer
+  mode is active again. `is_frozen` is true when any override (frozen or travel)
+  is active on the current thread. Other threads are unaffected. `freeze` and
+  `travel` return the closure result. No panics from crate code; `now()` outside
+  overrides equals `SystemClock.now()` (within real-time tolerance).
+- `FixedClock` is an injectable clock: `new` stores the instant, `set` replaces
+  it, `advance` adds the duration (negative durations allowed), `now` returns a
+  copy, `Clock::now` delegates. `SystemClock` is `Default` and reads `Utc::now()`.
+- Tests (20+ assertions): freeze inside closure equals fixed; after closure real
+  time resumes; return value preserved; travel moves forward/back within
+  tolerance; nested freeze/freeze, freeze/travel, travel/freeze restore outer;
+  panic inside freeze still restores (catch_unwind); is_frozen inside/outside;
+  FixedClock set/advance/negative/Clock trait; SystemClock sanity; threads
+  isolated (spawn thread sees real time while main is frozen); now() outside
+  freeze is near Utc::now(); Clone/Default; zero duration travel. Use fixed UTC
+  timestamps such as `2024-01-02T03:04:05Z` and ranges of a few seconds for
+  real-time assertions.
+
 <!-- APPEND-END -->

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>humanize guide — python package port — Bindles Rust</title>
+  <meta name="description" content="Human-readable numbers, sizes and time deltas shaped like python-humanize.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/humanize">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · humanize 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>humanize</h1>
+    <p class="sub">Human-readable numbers, sizes and time deltas shaped like python-humanize.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/humanize">GitHub</a> ·
+      <a href="https://github.com/Bindles/humanize#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/humanize-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/humanize/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-from-python-humanize">Divergences from python-humanize</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Human-readable numbers, byte sizes and time deltas, shaped like python-humanize.</p>
+<p><strong>Ports:</strong> python-humanize (PyPI: <code>humanize</code>)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+humanize = { git = "https://github.com/Bindles/humanize" }</code></pre>
+<p>Dependencies: none (<code>chrono</code> is frozen in the workspace manifest and unused at present).</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>fn main() {
+    assert_eq!(humanize::intcomma(1_234_567), "1,234,567");
+    assert_eq!(humanize::intword(1_250_000), "1.3 million");
+    assert_eq!(humanize::ordinal(21), "21st");
+    assert_eq!(humanize::apnumber(7), "seven");
+    assert_eq!(humanize::naturalsize(1_500.0, false), "1.5 kB");
+    assert_eq!(humanize::naturalsize(1_500.0, true), "1.5 KiB");
+    assert_eq!(humanize::naturaldelta(7_200.0), "2 hours");
+    assert_eq!(humanize::naturaltime(-120.0), "2 minutes ago");
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Returns</th><th>Example</th></tr></thead><tbody><tr><td><code>intcomma(value: i64) -&gt; String</code></td><td>Integer with <code>,</code> thousands separators</td><td><code>1234567</code> -&gt; <code>"1,234,567"</code></td></tr><tr><td><code>intword(value: i64) -&gt; String</code></td><td>Number with a short scale word and one decimal</td><td><code>1_234_567</code> -&gt; <code>"1.2 million"</code></td></tr><tr><td><code>ordinal(value: i64) -&gt; String</code></td><td>Integer plus English ordinal suffix</td><td><code>21</code> -&gt; <code>"21st"</code>, <code>-1</code> -&gt; <code>"-1st"</code></td></tr><tr><td><code>apnumber(value: i64) -&gt; String</code></td><td>Words for 0 to 9, digits otherwise</td><td><code>7</code> -&gt; <code>"seven"</code>, <code>10</code> -&gt; <code>"10"</code></td></tr><tr><td><code>naturalsize(value: f64, binary: bool) -&gt; String</code></td><td>Byte count with decimal or binary units</td><td><code>1500.0, false</code> -&gt; <code>"1.5 kB"</code></td></tr><tr><td><code>naturaldelta(seconds: f64) -&gt; String</code></td><td>Human-readable duration; sign ignored</td><td><code>7200.0</code> -&gt; <code>"2 hours"</code></td></tr><tr><td><code>naturaltime(seconds: f64) -&gt; String</code></td><td>Relative time phrase with <code>in </code> / <code> ago</code></td><td><code>-120.0</code> -&gt; <code>"2 minutes ago"</code></td></tr></tbody></table></div>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul><li>Everything is English and locale-independent: <code>,</code> is always the thousands separator and <code>.</code> is always the decimal point.</li><li><code>intcomma</code> handles <code>i64::MIN</code> without overflow.</li><li><code>intword</code> uses <code>thousand</code>, <code>million</code>, <code>billion</code>, <code>trillion</code>, <code>quadrillion</code> and <code>quintillion</code> (10^3 to 10^18). Values below 1000 use <code>intcomma</code>. Values are rounded to one decimal, half away from zero, with exact integer arithmetic (<code>1_250_000</code> -&gt; <code>"1.3 million"</code>). If rounding reaches <code>1000.0</code> of a scale, the next scale is used (<code>999_999</code> -&gt; <code>"1.0 million"</code>).</li><li><code>ordinal</code> chooses the suffix from the last two digits of the absolute value: <code>11</code>, <code>12</code> and <code>13</code> take <code>th</code>, otherwise the last digit decides (<code>st</code>, <code>nd</code>, <code>rd</code>, <code>th</code>). It does not insert thousands separators, so <code>1234</code> becomes <code>"1234th"</code>. Combine with <code>intcomma</code> if you need grouping.</li><li><code>apnumber</code> returns <code>zero</code> through <code>nine</code> for 0 to 9 and the plain decimal value for everything else (including negative numbers).</li><li><code>naturalsize(value, false)</code> uses base 1000 and units <code>B</code>, <code>kB</code>, <code>MB</code>, <code>GB</code>, <code>TB</code>, <code>PB</code>, <code>EB</code>, <code>ZB</code>, <code>YB</code>. <code>naturalsize(value, true)</code> uses base 1024 and units <code>B</code>, <code>KiB</code>, <code>MiB</code>, <code>GiB</code>, <code>TiB</code>, <code>PiB</code>, <code>EiB</code>, <code>ZiB</code>, <code>YiB</code>.<ul><li>Absolute values below the base are whole bytes: <code>"0 Bytes"</code>, <code>"1 Byte"</code>, <code>"2 Bytes"</code> (rounded half away from zero, no decimals).</li><li>Values at or above the base use one decimal place with standard float formatting (ties-to-even, like Python's format). The unit is the largest one not greater than the value, so <code>1000.0</code> (decimal) is <code>"1.0 kB"</code>, <code>1024.0</code> (decimal) is <code>"1.0 kB"</code> and <code>1024.0</code> (binary) is <code>"1.0 KiB"</code>.</li><li>Negative values keep a leading <code>-</code>; <code>-1</code> is <code>"-1 Byte"</code>. A value that rounds to zero bytes is printed unsigned (<code>-0.4</code> -&gt; <code>"0 Bytes"</code>, and <code>-0.0</code> -&gt; <code>"0 Bytes"</code>).</li></ul></li><li><code>naturaldelta(seconds)</code> ignores the sign. It rounds the absolute value to whole seconds first (half away from zero), then applies this table:</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Rounded seconds</th><th>Result</th></tr></thead><tbody><tr><td><code>&lt; 1</code></td><td><code>"0 seconds"</code></td></tr><tr><td><code>1</code></td><td><code>"a second"</code></td></tr><tr><td><code>2..=59</code></td><td><code>"N seconds"</code></td></tr><tr><td><code>&lt; 120</code></td><td><code>"a minute"</code></td></tr><tr><td><code>&lt; 3600</code></td><td>rounded minutes (<code>"a minute"</code> if the count is 1)</td></tr><tr><td><code>&lt; 7200</code></td><td><code>"an hour"</code></td></tr><tr><td><code>&lt; 86_400</code></td><td>rounded hours (<code>"an hour"</code> if the count is 1)</td></tr><tr><td><code>&lt; 172_800</code></td><td><code>"a day"</code></td></tr><tr><td><code>&lt; 2_592_000</code> (30 days)</td><td>rounded days (<code>"a day"</code> if the count is 1)</td></tr><tr><td><code>&lt; 5_184_000</code> (60 days)</td><td><code>"a month"</code></td></tr><tr><td><code>&lt; 31_536_000</code> (365 days)</td><td>rounded months of 30 days (<code>"a month"</code> if the count is 1)</td></tr><tr><td><code>&lt; 63_072_000</code> (730 days)</td><td><code>"a year"</code></td></tr><tr><td>otherwise</td><td>rounded years of 365 days (<code>"a year"</code> if the count is 1)</td></tr></tbody></table></div>
+<p>Divisions round half away from zero. Because thresholds are fixed, <code>3599</code> seconds gives <code>"60 minutes"</code> and <code>86_399</code> seconds gives <code>"24 hours"</code>. The day bands are literal: 1.5 days (129,600 s) is still <code>"a day"</code>, and 45 days (3,888,000 s) is still <code>"a month"</code>; counting starts at 172,800 s (<code>"2 days"</code>) and 5,184,000 s (<code>"2 months"</code>).</p>
+<ul><li><code>naturaltime(seconds)</code> returns <code>"now"</code> when <code>|seconds| &lt; 1</code>. Positive values become <code>"in " + naturaldelta(seconds)</code>, negative values become <code>naturaldelta(seconds) + " ago"</code>.</li></ul>
+<h2 id="divergences-from-python-humanize">Divergences from python-humanize</h2>
+<ul><li>There are no locale files, no custom separators, no custom scales and no pluralization rules beyond the fixed English forms above.</li><li><code>naturaldelta</code> / <code>naturaltime</code> take a plain number of seconds, not <code>timedelta</code> objects, and have no reference date. Months are always 30 days and years are always 365 days.</li><li><code>ordinal</code> does not add thousands separators.</li><li><code>naturalsize</code> uses <code>"N Bytes"</code> for byte counts; python-humanize's exact spacing and binary-suffix options are not reproduced.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Integers are <code>i64</code>; floats are <code>f64</code>.</li><li><code>naturalsize</code> does not promote a value to the next unit after decimal rounding, so values just below a boundary can read <code>"1000.0 kB"</code> or <code>"1024.0 KiB"</code>.</li><li>Non-finite inputs never panic: <code>naturalsize</code> returns <code>"NaN Bytes"</code>, <code>"inf Bytes"</code> or <code>"-inf Bytes"</code>; <code>naturaldelta</code> returns <code>"0 seconds"</code>; <code>naturaltime</code> returns <code>"now"</code>.</li><li><code>naturalsize</code> counts characters/bytes of the value only; it has no localization of unit names.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite (21 integration tests plus 8 doctests) covers <code>intcomma</code> grouping, <code>intword</code> scales and rounding, ordinal suffixes, <code>apnumber</code>, decimal and binary byte sizes, <code>naturaldelta</code> ranges, <code>naturaltime</code> phrases and non-finite inputs.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/humanize/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/humanize">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

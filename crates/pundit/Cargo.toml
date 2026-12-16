@@ -1,0 +1,12 @@
+[package]
+name = "pundit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Authorization policies and scopes shaped like the pundit gem."
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true

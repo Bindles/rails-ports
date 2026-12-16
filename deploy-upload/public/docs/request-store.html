@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>request-store guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Request-scoped key-value storage shaped like the request_store gem, built on tokio task-locals, with an optional axum middleware.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/request-store">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · request-store 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>request-store</h1>
+    <p class="sub">Request-scoped key-value storage shaped like the request_store gem, built on tokio task-locals, with an optional axum middleware.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/request-store">GitHub</a> ·
+      <a href="https://github.com/Bindles/request-store#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/request-store-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/request-store/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#axum-middleware">axum middleware</a> · <a href="#behaviour-notes-and-divergences">Behaviour notes and divergences</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Request-scoped key-value storage for Rust, built on Tokio task-locals.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/steveklabnik/request_store"><code>request_store</code></a> gem.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+request-store = { git = "https://github.com/Bindles/request-store" }</code></pre>
+<p>Core crate (runs inside a Tokio runtime):</p>
+<p>Enable <code>features = ["axum"]</code> to add the middleware below.</p>
+<p>Default dependencies: <code>tokio</code>, <code>serde_json</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>#[tokio::main]
+async fn main() {
+    let user = request_store::scope(async {
+        request_store::set("user_id", 42);
+        request_store::get("user_id")
+    })
+    .await;
+
+    assert_eq!(user, Some(serde_json::json!(42)));
+    assert_eq!(request_store::get("user_id"), None); // scope ended
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>What it does</th></tr></thead><tbody><tr><td><code>scope(future).await</code></td><td>Runs <code>future</code> with a fresh, empty store; drops it afterwards</td></tr><tr><td><code>set(key, value) -&gt; bool</code></td><td>Stores any JSON value; <code>false</code> when no scope is active</td></tr><tr><td><code>get(key) -&gt; Option&lt;Value&gt;</code></td><td>Clone of the stored value</td></tr><tr><td><code>get_str(key) -&gt; Option&lt;String&gt;</code></td><td>Stored value only when it is a JSON string</td></tr><tr><td><code>remove(key) -&gt; Option&lt;Value&gt;</code></td><td>Removes and returns the previous value</td></tr><tr><td><code>contains(key) -&gt; bool</code></td><td>True when the key exists</td></tr><tr><td><code>clear() -&gt; bool</code></td><td>Empties the active store; <code>false</code> when no scope is active</td></tr><tr><td><code>is_active() -&gt; bool</code></td><td>True inside a <code>scope</code></td></tr><tr><td><code>snapshot() -&gt; Option&lt;BTreeMap&lt;String, Value&gt;&gt;</code></td><td>Sorted copy of all entries</td></tr></tbody></table></div>
+<p>Values are <code>serde_json::Value</code> in a <code>BTreeMap</code>, so keys are ordered and any JSON value fits (strings, numbers, booleans, arrays, objects, null). <code>get_str</code> returns <code>None</code> for non-string values; use <code>get</code> and convert for those.</p>
+<p>Outside a <code>scope</code>, every function is a safe no-op: <code>set</code>/<code>clear</code>/<code>contains</code>/ <code>is_active</code> return <code>false</code>, and <code>get</code>/<code>get_str</code>/<code>remove</code>/<code>snapshot</code> return <code>None</code>.</p>
+<h2 id="axum-middleware">axum middleware</h2>
+<p>Enable the <code>axum</code> feature:</p>
+<pre><code>[dependencies]
+request-store = { git = "https://github.com/Bindles/request-store", features = ["axum"] }
+axum = "0.8"</code></pre>
+<pre><code>use axum::{middleware, routing::get, Router};
+
+async fn handler() -&gt; String {
+    let id = request_store::get_str("request_id").unwrap_or_else(|| "none".to_owned());
+    format!("request {id} on {} {}", request_store::get_str("method").unwrap(), request_store::get_str("path").unwrap())
+}
+
+let app: Router = Router::new()
+    .route("/hello", get(handler))
+    .layer(middleware::from_fn(request_store::middleware));</code></pre>
+<p>For each request the middleware starts a fresh scope, stores:</p>
+<ul><li><code>method</code> — the request method (<code>GET</code>, <code>POST</code>, ...);</li><li><code>path</code> — the request path without the query string;</li><li><code>request_id</code> — the trimmed <code>x-request-id</code> request header, when that header is present and valid UTF-8.</li></ul>
+<p>It then runs the handler inside the scope. If <code>request_id</code> is in the store after the handler returns, it is written to the <code>x-request-id</code> response header. Handlers can read and change the same store with <code>get</code>, <code>set</code>, <code>remove</code>, <code>clear</code>, and <code>snapshot</code>.</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li><strong>Not a thread-local.</strong> The gem uses <code>Thread.current</code>; this crate uses Tokio task-locals, so concurrent requests on one thread each see their own store.</li><li><strong>JSON values.</strong> The gem allows any Ruby object; here values are JSON so they stay simple and sendable. There is no typed getter beyond <code>get_str</code>.</li><li><strong>Empty header is trimmed to <code>""</code>.</strong> An <code>x-request-id</code> of only whitespace is valid UTF-8, so it is stored as <code>""</code> and echoed as an empty header, following the "store the trimmed header" rule literally.</li><li><strong>Response header overwrite.</strong> When <code>request_id</code> is stored, the middleware inserts <code>x-request-id</code> on the response, replacing any value the handler set.</li><li><strong>Invalid header bytes are ignored.</strong> A non-UTF-8 <code>x-request-id</code> does not set <code>request_id</code>; the request still runs normally.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Spawned tasks (<code>tokio::spawn</code>) do not inherit the store. Pass values to spawned work explicitly.</li><li>Spawning a task from inside a scope and waiting for it inside that scope is fine: the spawned task sees no store, and the parent keeps its own.</li><li>Task-locals are per future <code>scope</code>, not per OS thread; do not expect values to leak into other futures.</li><li>No persistence, no cross-process sharing, no time-to-live. Use a cache or database for that.</li><li><code>tokio</code> task-locals require running inside a Tokio runtime.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>Covers scope lifecycle, outside-scope no-ops, replacement and JSON value types, snapshots, nested scopes (shadow and restore), isolation of concurrent scopes, spawned-task non-inheritance, and the axum middleware (with and without <code>x-request-id</code>, trimming, header echo, invalid UTF-8, concurrency, fresh store per request).</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/request-store/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/request-store">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

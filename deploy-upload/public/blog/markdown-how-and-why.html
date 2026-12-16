@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>markdown: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Markdown to HTML conversion (core syntax plus pipe tables) shaped like Python-Markdown.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/markdown">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 5 min read · Python package port</p>
+    <h1>markdown: how it works, and why</h1>
+    <p class="sub">Markdown to HTML conversion (core syntax plus pipe tables) shaped like Python-Markdown.</p>
+<p>Markdown to HTML conversion shaped like Python-Markdown's core syntax, with opt-in GFM pipe tables. Built on the workspace <code>markupsafe</code> crate.</p>
+<p><strong>Ports:</strong> Python-Markdown (PyPI: <code>Markdown</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Markdown to HTML conversion (core syntax plus pipe tables) shaped like Python-Markdown. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use markdown::{to_html, Markdown};
+
+fn main() {
+    assert_eq!(to_html("# Hello"), "&lt;h1&gt;Hello&lt;/h1&gt;");
+    assert_eq!(
+        to_html("Hello **world** and *you*"),
+        "&lt;p&gt;Hello &lt;strong&gt;world&lt;/strong&gt; and &lt;em&gt;you&lt;/em&gt;&lt;/p&gt;"
+    );
+    assert_eq!(
+        to_html("```rust\nfn main() {}\n```"),
+        "&lt;pre&gt;&lt;code class=\"language-rust\"&gt;fn main() {}\n&lt;/code&gt;&lt;/pre&gt;"
+    );
+    assert_eq!(to_html("- a\n- b"), "&lt;ul&gt;\n&lt;li&gt;a&lt;/li&gt;\n&lt;li&gt;b&lt;/li&gt;\n&lt;/ul&gt;");
+
+    let html = Markdown::new().tables(true).render(
+        "| Name | Age |\n| --- | ---: |\n| Alice | 30 |",
+    );
+    assert!(html.contains("&lt;th align=\"right\"&gt;Age&lt;/th&gt;"));
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<p>Blocks are parsed in this order: fenced code, ATX headings, thematic breaks, blockquotes, lists, pipe tables (when enabled), indented code, raw HTML blocks, paragraphs. Blocks are joined with one <code>\n</code>; there is no trailing newline, and empty input gives <code>""</code>. <code>\r\n</code> and <code>\r</code> are normalized to <code>\n</code>.</p>
+<div class="table-wrap"><table><thead><tr><th>Construct</th><th>Syntax</th><th>Output</th></tr></thead><tbody><tr><td>Heading</td><td><code>#</code>..<code>######</code> plus space</td><td><code>&lt;h1&gt;..&lt;/h1&gt;</code>..<code>&lt;h6&gt;..&lt;/h6&gt;</code>; closing <code>#</code>s stripped; inline parsed</td></tr><tr><td>Paragraph</td><td>consecutive text lines</td><td><code>&lt;p&gt;...&lt;/p&gt;</code>; single newlines kept as <code>\n</code>; two or more trailing spaces before a newline give <code>&lt;br&gt;\n</code></td></tr><tr><td>Thematic break</td><td><code>---</code>, <code>***</code>, <code>___</code> (3+ markers, spaces allowed)</td><td><code>&lt;hr&gt;</code></td></tr><tr><td>Fenced code</td><td><code>```lang</code> or <code>~~~lang</code>, closed by the same marker (3+ chars)</td><td><code>&lt;pre&gt;&lt;code class="language-lang"&gt;...\n&lt;/code&gt;&lt;/pre&gt;</code>; no class without an info string; unclosed fences run to the end</td></tr><tr><td>Indented code</td><td>4 spaces or a tab</td><td><code>&lt;pre&gt;&lt;code&gt;...\n&lt;/code&gt;&lt;/pre&gt;</code></td></tr><tr><td>Blockquote</td><td>lines starting with <code>&gt;</code></td><td><code>&lt;blockquote&gt;\n...\n&lt;/blockquote&gt;</code>; inner content rendered recursively</td></tr><tr><td>Unordered list</td><td><code>- </code>, <code>* </code>, <code>+ </code></td><td><code>&lt;ul&gt;\n&lt;li&gt;...&lt;/li&gt;\n&lt;/ul&gt;</code></td></tr><tr><td>Ordered list</td><td><code>1. </code> or <code>1) </code></td><td><code>&lt;ol&gt;\n&lt;li&gt;...&lt;/li&gt;\n&lt;/ol&gt;</code></td></tr><tr><td>Table (opt-in)</td><td>header row, delimiter row (<code>---</code>, <code>:---</code>, <code>---:</code>, <code>:---:</code>), body rows</td><td><code>&lt;table&gt;</code>, <code>&lt;thead&gt;</code>, <code>&lt;tbody&gt;</code>; <code>align="left\|center\|right"</code> only when the delimiter specifies it</td></tr><tr><td>Raw HTML block</td><td>line starting with <code>&lt;tag</code>, <code>&lt;/tag</code>, <code>&lt;!</code> or <code>&lt;?</code> (not an autolink)</td><td>passed through unchanged until the next blank line</td></tr></tbody></table></div>
+<p>Inline markup, handled in one left-to-right pass:</p>
+<ul><li>Backslash escapes for ASCII punctuation: <code>\*</code>, <code>\_</code>, <code>\`</code>, <code>\[</code>, <code>\|</code>, <code>\\</code>, <code>\#</code> and so on; a backslash before other characters stays literal.</li><li>Code spans: backtick runs; content is escaped (<code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> only) and not parsed; one matching space at both ends is stripped.</li><li>Images: <code>![alt](url "title")</code> -&gt; <code>&lt;img src="..." alt="..." title="..."&gt;</code> (title optional, single or double quotes).</li><li>Links: <code>[text](url "title")</code> -&gt; <code>&lt;a href="..." title="..."&gt;rendered text&lt;/a&gt;</code> (title optional; nested brackets and balanced parentheses in the URL work; use <code>&lt;url with spaces&gt;</code> for destinations containing spaces).</li><li>Autolinks: <code>&lt;https://...&gt;</code>, <code>&lt;http://...&gt;</code>, <code>&lt;mailto:...&gt;</code>.</li><li>Strong and emphasis: <code>**text**</code>, <code>__text__</code>, <code>*text*</code>, <code>_text_</code>. <code>_</code> does not emphasize inside words (<code>snake_case_name</code> stays unchanged); <code>*</code> does.</li><li>Raw inline HTML tags (<code>&lt;b&gt;</code>, <code>&lt;br/&gt;</code>, <code>&lt;span class="x"&gt;</code>, comments) pass through unchanged.</li><li>Existing entities in normal text (<code>&amp;amp;</code>, <code>&amp;copy;</code>, <code>&amp;#169;</code>, <code>&amp;#xA9;</code>) are preserved; a bare <code>&amp;</code> becomes <code>&amp;amp;</code>.</li></ul>
+<p>Escaping: text and code escape <code>&amp;</code>, <code>&lt;</code> and <code>&gt;</code> only (quotes stay literal). Attributes (URLs, titles, alt text, fence language) use <code>markupsafe::escape</code>, which also escapes quotes.</p>
+<p>Pinned examples:</p>
+<div class="table-wrap"><table><thead><tr><th>Input</th><th>Output</th></tr></thead><tbody><tr><td><code># Hello</code></td><td><code>&lt;h1&gt;Hello&lt;/h1&gt;</code></td></tr><tr><td><code>Hello **world** and *you*</code></td><td><code>&lt;p&gt;Hello &lt;strong&gt;world&lt;/strong&gt; and &lt;em&gt;you&lt;/em&gt;&lt;/p&gt;</code></td></tr><tr><td><code>```rust\nfn main() {}\n```</code></td><td><code>&lt;pre&gt;&lt;code class="language-rust"&gt;fn main() {}\n&lt;/code&gt;&lt;/pre&gt;</code></td></tr><tr><td><code>- a\n- b</code></td><td><code>&lt;ul&gt;\n&lt;li&gt;a&lt;/li&gt;\n&lt;li&gt;b&lt;/li&gt;\n&lt;/ul&gt;</code></td></tr><tr><td><code>line one  \nline two</code></td><td><code>&lt;p&gt;line one&lt;br&gt;\nline two&lt;/p&gt;</code></td></tr><tr><td><code>[Rust](https://www.rust-lang.org "Rust site")</code></td><td><code>&lt;p&gt;&lt;a href="https://www.rust-lang.org" title="Rust site"&gt;Rust&lt;/a&gt;&lt;/p&gt;</code></td></tr><tr><td><code>a &lt; b &amp; c &gt; d</code></td><td><code>&lt;p&gt;a &amp;lt; b &amp;amp; c &amp;gt; d&lt;/p&gt;</code></td></tr><tr><td><code>&gt; quoted **bold**</code></td><td><code>&lt;blockquote&gt;\n&lt;p&gt;quoted &lt;strong&gt;bold&lt;/strong&gt;&lt;/p&gt;\n&lt;/blockquote&gt;</code></td></tr><tr><td><code>---</code></td><td><code>&lt;hr&gt;</code></td></tr></tbody></table></div>
+<p>Pipe tables (with <code>Markdown::new().tables(true)</code>) for:</p>
+<pre><code>| Name | Age |
+| --- | ---: |
+| Alice | 30 |</code></pre>
+<p>render as:</p>
+<pre><code>&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Name&lt;/th&gt;
+&lt;th align="right"&gt;Age&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Alice&lt;/td&gt;
+&lt;td align="right"&gt;30&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;</code></pre>
+<p>Table cells are split on unescaped <code>|</code>; <code>\|</code> puts a literal pipe in a cell. Extra cells in a body row are dropped; missing cells are padded with empty cells. A table needs a header row containing a pipe and a matching delimiter row; it ends at a blank line, a line without a pipe, or the start of another block.</p>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>No reference-style links or images, footnotes, definition lists, setext headings, strikethrough, highlighted code blocks or tables of contents.</li><li>Lists are flat: nested lists are not built, indented markers become sibling items, and continuation lines are rendered as inline text joined by newlines. <code>&lt;ol&gt;</code> has no <code>start</code> attribute.</li><li>Blockquotes require <code>&gt;</code> on every line (no lazy continuation).</li><li>Indented code blocks are recognized only at the top level.</li><li>Emphasis handles simple nesting (<code>**a *b* c**</code>); runs of three or more markers are not special-cased.</li><li>Link titles must be quoted; destinations with spaces must use <code>&lt;...&gt;</code>.</li><li>Raw HTML is <strong>not sanitized</strong> in any way. Pass untrusted output through a sanitizer such as the workspace <code>bleach</code> crate before serving it.</li><li>Python-Markdown's extension framework (<code>extra</code>, <code>codehilite</code>, <code>toc</code>, <code>attr_list</code>, ...) is not ported; only core syntax and pipe tables are here.</li><li><code>Display</code> is not implemented for <code>Markdown</code>; call <code>render</code>.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/markdown">markdown guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/markdown">source on GitHub</a>, or the <a href="https://github.com/Bindles/markdown/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/markdown">Read the markdown guide</a> · <a href="https://github.com/Bindles/markdown">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>
