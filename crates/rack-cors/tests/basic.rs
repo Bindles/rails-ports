@@ -24,8 +24,14 @@ fn simple_request_gets_origin_credentials_and_expose() {
         Some("https://app.test")
     );
     assert_eq!(response.header("Vary"), Some("Origin"));
-    assert_eq!(response.header("Access-Control-Allow-Credentials"), Some("true"));
-    assert_eq!(response.header("Access-Control-Expose-Headers"), Some("X-Request-Id"));
+    assert_eq!(
+        response.header("Access-Control-Allow-Credentials"),
+        Some("true")
+    );
+    assert_eq!(
+        response.header("Access-Control-Expose-Headers"),
+        Some("X-Request-Id")
+    );
     assert_eq!(response.header("Access-Control-Allow-Methods"), None);
 }
 
@@ -59,11 +65,16 @@ fn refuses_bad_origin_path_method_and_header() {
         Err(CorsError::NoResource)
     );
     assert_eq!(
-        policy.evaluate(&CorsRequest::new("GET", "/api/posts", "https://app.test").without_origin()),
+        policy
+            .evaluate(&CorsRequest::new("GET", "/api/posts", "https://app.test").without_origin()),
         Err(CorsError::DisallowedOrigin)
     );
     assert_eq!(
-        policy.evaluate(&CorsRequest::preflight("https://app.test", "/api/posts", "PATCH")),
+        policy.evaluate(&CorsRequest::preflight(
+            "https://app.test",
+            "/api/posts",
+            "PATCH"
+        )),
         Err(CorsError::DisallowedMethod)
     );
     let bad_header = CorsRequest::preflight("https://app.test", "/api/posts", "POST")
@@ -81,7 +92,8 @@ fn wildcard_origin_depends_on_credentials() {
         .evaluate(&CorsRequest::new("GET", "/public", "https://any.test"))
         .unwrap();
     assert_eq!(response.header("Access-Control-Allow-Origin"), Some("*"));
-    let private = CorsPolicy::new().resource(Resource::new("/public").origin_any().credentials(true));
+    let private =
+        CorsPolicy::new().resource(Resource::new("/public").origin_any().credentials(true));
     let response = private
         .evaluate(&CorsRequest::new("GET", "/public", "https://any.test"))
         .unwrap();

@@ -113,10 +113,14 @@ fn allowlist_marks_operations_safe() {
     assert_eq!(findings.len(), 2);
     assert!(findings[0].allowlisted);
     assert!(!findings[1].allowlisted);
-    assert_eq!(Operation::AddColumn {
-        table: String::new(),
-        column: String::new(),
-        default: None,
-        nullable: true,
-    }.name(), "add_column");
+    assert_eq!(
+        Operation::AddColumn {
+            table: String::new(),
+            column: String::new(),
+            default: None,
+            nullable: true,
+        }
+        .name(),
+        "add_column"
+    );
 }

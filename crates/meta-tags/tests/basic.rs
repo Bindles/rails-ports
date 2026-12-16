@@ -22,16 +22,30 @@ fn renders_every_tag_group() {
 #[test]
 fn full_title_handles_missing_parts() {
     assert_eq!(MetaTags::new().full_title(), None);
-    assert_eq!(MetaTags::new().title("Hello").full_title().as_deref(), Some("Hello"));
     assert_eq!(
-        MetaTags::new().title("Hello").site_name("Bindles").full_title().as_deref(),
+        MetaTags::new().title("Hello").full_title().as_deref(),
+        Some("Hello")
+    );
+    assert_eq!(
+        MetaTags::new()
+            .title("Hello")
+            .site_name("Bindles")
+            .full_title()
+            .as_deref(),
         Some("Hello | Bindles")
     );
     assert_eq!(
-        MetaTags::new().title("Hello").site_name("").full_title().as_deref(),
+        MetaTags::new()
+            .title("Hello")
+            .site_name("")
+            .full_title()
+            .as_deref(),
         Some("Hello")
     );
-    assert_eq!(MetaTags::new().site_name("Bindles").full_title().as_deref(), Some("Bindles"));
+    assert_eq!(
+        MetaTags::new().site_name("Bindles").full_title().as_deref(),
+        Some("Bindles")
+    );
     assert_eq!(MetaTags::new().render(), "");
 }
 

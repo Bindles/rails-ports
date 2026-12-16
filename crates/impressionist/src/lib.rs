@@ -84,7 +84,9 @@ impl Tracker {
     pub fn count_by_user(&self, impressionable: &str, user: &str) -> usize {
         self.impressions
             .iter()
-            .filter(|item| item.impressionable == impressionable && item.user.as_deref() == Some(user))
+            .filter(|item| {
+                item.impressionable == impressionable && item.user.as_deref() == Some(user)
+            })
             .count()
     }
 
@@ -114,7 +116,8 @@ impl Tracker {
     /// Remove all impressions for one record. Returns the number removed.
     pub fn reset(&mut self, impressionable: &str) -> usize {
         let before = self.impressions.len();
-        self.impressions.retain(|item| item.impressionable != impressionable);
+        self.impressions
+            .retain(|item| item.impressionable != impressionable);
         before.saturating_sub(self.impressions.len())
     }
 }

@@ -32,7 +32,8 @@ fn parses_edge_safari_and_iphone() {
 
 #[test]
 fn parses_firefox_and_android() {
-    let firefox = Parser::new().parse("Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0");
+    let firefox = Parser::new()
+        .parse("Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0");
     assert_eq!(firefox.browser, "Firefox");
     assert_eq!(firefox.browser_version.as_deref(), Some("121.0"));
     assert_eq!(firefox.os, "Linux");
@@ -48,7 +49,8 @@ fn parses_firefox_and_android() {
 
 #[test]
 fn detects_bots_unknowns_and_custom_rules() {
-    let bot = Parser::new().parse("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
+    let bot = Parser::new()
+        .parse("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
     assert!(bot.bot);
     assert_eq!(bot.browser, "Bot");
     assert_eq!(bot.browser_version, None);

@@ -11,7 +11,10 @@ fn stores_and_reads_per_locale() {
     assert_eq!(mobility.read(1, "fr", "title").as_deref(), Some("Bonjour"));
     assert_eq!(mobility.read(1, "de", "title"), None);
     assert_eq!(mobility.read(9, "en", "title"), None);
-    assert_eq!(mobility.locales(1), vec!["en".to_string(), "fr".to_string()]);
+    assert_eq!(
+        mobility.locales(1),
+        vec!["en".to_string(), "fr".to_string()]
+    );
     assert_eq!(mobility.locales(2), vec!["de".to_string()]);
     assert!(mobility.locales(9).is_empty());
     mobility.write(1, "fr", "title", "Salut").unwrap();
@@ -21,18 +24,36 @@ fn stores_and_reads_per_locale() {
 
 #[test]
 fn falls_back_in_configured_order_then_default() {
-    let mut mobility = Mobility::new("en").add_fallback("fr").add_fallback("es").add_fallback("fr");
+    let mut mobility = Mobility::new("en")
+        .add_fallback("fr")
+        .add_fallback("es")
+        .add_fallback("fr");
     assert_eq!(mobility.fallbacks, vec!["fr".to_string(), "es".to_string()]);
     mobility.write(1, "en", "title", "Hello").unwrap();
     mobility.write(1, "es", "title", "Hola").unwrap();
     mobility.write(1, "fr", "title", "Bonjour").unwrap();
-    assert_eq!(mobility.read_with_fallback(1, "fr", "title").as_deref(), Some("Bonjour"));
-    assert_eq!(mobility.read_with_fallback(1, "de", "title").as_deref(), Some("Bonjour"));
+    assert_eq!(
+        mobility.read_with_fallback(1, "fr", "title").as_deref(),
+        Some("Bonjour")
+    );
+    assert_eq!(
+        mobility.read_with_fallback(1, "de", "title").as_deref(),
+        Some("Bonjour")
+    );
     mobility.delete(1, "fr", "title");
-    assert_eq!(mobility.read_with_fallback(1, "de", "title").as_deref(), Some("Hola"));
+    assert_eq!(
+        mobility.read_with_fallback(1, "de", "title").as_deref(),
+        Some("Hola")
+    );
     mobility.delete(1, "es", "title");
-    assert_eq!(mobility.read_with_fallback(1, "de", "title").as_deref(), Some("Hello"));
-    assert_eq!(mobility.read_with_fallback(1, "en", "title").as_deref(), Some("Hello"));
+    assert_eq!(
+        mobility.read_with_fallback(1, "de", "title").as_deref(),
+        Some("Hello")
+    );
+    assert_eq!(
+        mobility.read_with_fallback(1, "en", "title").as_deref(),
+        Some("Hello")
+    );
     assert_eq!(mobility.read_with_fallback(1, "de", "body"), None);
 }
 
@@ -55,6 +76,9 @@ fn validates_keys_and_deletes_and_backend_locales() {
     let mut backend = MemoryBackend::default();
     backend.write(7, "ja", "title", "\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}");
     let mobility = Mobility::with_backend(backend, "en");
-    assert_eq!(mobility.read(7, "ja", "title").as_deref(), Some("\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}"));
+    assert_eq!(
+        mobility.read(7, "ja", "title").as_deref(),
+        Some("\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}")
+    );
     assert_eq!(mobility.locales(7), vec!["ja".to_string()]);
 }

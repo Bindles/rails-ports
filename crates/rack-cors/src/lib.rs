@@ -185,7 +185,10 @@ impl CorsPolicy {
     }
 
     pub fn evaluate(&self, request: &CorsRequest) -> Result<CorsResponse, CorsError> {
-        let origin = request.origin.as_deref().ok_or(CorsError::DisallowedOrigin)?;
+        let origin = request
+            .origin
+            .as_deref()
+            .ok_or(CorsError::DisallowedOrigin)?;
         let resource = self
             .resources
             .iter()

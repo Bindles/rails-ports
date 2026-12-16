@@ -19,11 +19,11 @@ fn filters_params_and_applies_levels() {
     let request = RequestLog::new("POST", "/login", 422, 5)
         .param("email", "ada@example.test")
         .param("password", "secret");
-    let output = Lograge::new()
-        .filter_param("password")
-        .format(&request);
+    let output = Lograge::new().filter_param("password").format(&request);
     assert_eq!(output.level, LogLevel::Warn);
-    assert!(output.line.contains("params=\"email=ada@example.test password=[FILTERED]\""));
+    assert!(output
+        .line
+        .contains("params=\"email=ada@example.test password=[FILTERED]\""));
     assert!(!output.line.contains("secret"));
     assert_eq!(Lograge::level_for(200), LogLevel::Info);
     assert_eq!(Lograge::level_for(302), LogLevel::Info);
@@ -42,9 +42,13 @@ fn custom_fields_quoting_and_base_toggle() {
         .custom_field("note", "a \"b\"\nc")
         .format(&request);
     assert_eq!(output.level, LogLevel::Error);
-    assert_eq!(output.line, "app=web env=\"prod blue\" note=\"a \\\"b\\\"\\nc\"");
-    let full = Lograge::new()
-        .custom_field("app", "web")
-        .format(&request);
-    assert_eq!(full.line, "method=GET path=/posts status=500 duration_ms=7 app=web");
+    assert_eq!(
+        output.line,
+        "app=web env=\"prod blue\" note=\"a \\\"b\\\"\\nc\""
+    );
+    let full = Lograge::new().custom_field("app", "web").format(&request);
+    assert_eq!(
+        full.line,
+        "method=GET path=/posts status=500 duration_ms=7 app=web"
+    );
 }

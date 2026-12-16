@@ -12,7 +12,10 @@ fn coerces_integers_and_floats() {
     assert_eq!(to_integer("  "), Err(TypeError::Blank));
     assert_eq!(to_integer("1.5"), Err(TypeError::NotAnInteger));
     assert_eq!(to_integer("abc"), Err(TypeError::NotAnInteger));
-    assert_eq!(to_integer("999999999999999999999"), Err(TypeError::NotAnInteger));
+    assert_eq!(
+        to_integer("999999999999999999999"),
+        Err(TypeError::NotAnInteger)
+    );
     assert_eq!(to_float(" 3.5 "), Ok(3.5));
     assert_eq!(to_float("1e3"), Ok(1000.0));
     assert_eq!(to_float(""), Err(TypeError::Blank));
@@ -48,5 +51,8 @@ fn enforces_length_and_integer_bounds() {
     assert_eq!(min_integer(4, 5), Err(TypeError::TooSmall(5)));
     assert_eq!(max_integer(5, 5), Ok(5));
     assert_eq!(max_integer(6, 5), Err(TypeError::TooLarge(5)));
-    assert_eq!(TypeError::TooSmall(5).to_string(), "value is smaller than 5");
+    assert_eq!(
+        TypeError::TooSmall(5).to_string(),
+        "value is smaller than 5"
+    );
 }

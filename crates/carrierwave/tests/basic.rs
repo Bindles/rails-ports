@@ -2,9 +2,18 @@ use carrierwave::{MemoryStorage, Storage, Transform, UploadedFile, Uploader, Upl
 
 #[test]
 fn sanitizes_filenames_and_rejects_traversal() {
-    assert_eq!(Uploader::sanitize_filename("My Photo.PNG").unwrap(), "My_Photo.PNG");
-    assert_eq!(Uploader::sanitize_filename("report-2026_final.pdf").unwrap(), "report-2026_final.pdf");
-    assert_eq!(Uploader::sanitize_filename("r\u{e9}sum\u{e9}.pdf").unwrap(), "r_s_m_.pdf");
+    assert_eq!(
+        Uploader::sanitize_filename("My Photo.PNG").unwrap(),
+        "My_Photo.PNG"
+    );
+    assert_eq!(
+        Uploader::sanitize_filename("report-2026_final.pdf").unwrap(),
+        "report-2026_final.pdf"
+    );
+    assert_eq!(
+        Uploader::sanitize_filename("r\u{e9}sum\u{e9}.pdf").unwrap(),
+        "r_s_m_.pdf"
+    );
     assert_eq!(
         Uploader::sanitize_filename(""),
         Err(UploaderError::EmptyFilename)
@@ -37,7 +46,10 @@ fn stores_retrieves_and_removes_files() {
     assert_eq!(stored.path, "avatars/My_Photo.PNG");
     assert_eq!(stored.url, "/uploads/avatars/My_Photo.PNG");
     assert_eq!(stored.transform, None);
-    assert_eq!(storage.retrieve("avatars/My_Photo.PNG"), Some(&[1, 2, 3][..]));
+    assert_eq!(
+        storage.retrieve("avatars/My_Photo.PNG"),
+        Some(&[1, 2, 3][..])
+    );
     assert_eq!(
         uploader.retrieve(&storage, "My Photo.PNG").unwrap(),
         Some(&[1, 2, 3][..])
@@ -53,7 +65,10 @@ fn rejects_empty_files_and_bad_versions() {
     let uploader = Uploader::new("files");
     let mut storage = MemoryStorage::default();
     let empty = UploadedFile::new("a.txt", Vec::new());
-    assert_eq!(uploader.store(&mut storage, &empty), Err(UploaderError::EmptyFile));
+    assert_eq!(
+        uploader.store(&mut storage, &empty),
+        Err(UploaderError::EmptyFile)
+    );
     let file = UploadedFile::new("photo.png", vec![9]);
     assert_eq!(
         uploader.store_version(&mut storage, &file, "../x", Transform::Rotate(90)),
@@ -73,7 +88,10 @@ fn stores_named_versions_with_transform() {
     assert_eq!(thumb.path, "images/photo_thumb.png");
     assert_eq!(thumb.url, "/uploads/images/photo_thumb.png");
     assert_eq!(thumb.transform, Some(Transform::Resize(100, 100)));
-    assert_eq!(storage.retrieve("images/photo_thumb.png"), Some(&[7, 8][..]));
+    assert_eq!(
+        storage.retrieve("images/photo_thumb.png"),
+        Some(&[7, 8][..])
+    );
     let no_ext = UploadedFile::new("avatar", vec![1]);
     let small = uploader
         .store_version(&mut storage, &no_ext, "small", Transform::Crop(10, 10))

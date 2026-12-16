@@ -12,7 +12,10 @@ fn delivers_to_app_and_email_and_tracks_read_state() {
             "ada",
             "post.liked",
             params,
-            &[Channel::InApp, Channel::Email("ada@example.test".to_string())],
+            &[
+                Channel::InApp,
+                Channel::Email("ada@example.test".to_string()),
+            ],
         )
         .unwrap();
     assert_eq!(id, 1);
@@ -41,10 +44,18 @@ fn groups_notifications_and_keeps_recipients_apart() {
     first.insert("grouping".to_string(), "post:1".to_string());
     let mut second = HashMap::new();
     second.insert("grouping".to_string(), "post:2".to_string());
-    notifier.notify("ada", "a", first.clone(), &[Channel::InApp]).unwrap();
-    notifier.notify("ada", "b", first, &[Channel::InApp]).unwrap();
-    notifier.notify("ada", "c", second, &[Channel::InApp]).unwrap();
-    notifier.notify("grace", "a", HashMap::new(), &[Channel::InApp]).unwrap();
+    notifier
+        .notify("ada", "a", first.clone(), &[Channel::InApp])
+        .unwrap();
+    notifier
+        .notify("ada", "b", first, &[Channel::InApp])
+        .unwrap();
+    notifier
+        .notify("ada", "c", second, &[Channel::InApp])
+        .unwrap();
+    notifier
+        .notify("grace", "a", HashMap::new(), &[Channel::InApp])
+        .unwrap();
     assert_eq!(notifier.grouped("ada", "post:1").len(), 2);
     assert_eq!(notifier.grouped("ada", "post:2").len(), 1);
     assert_eq!(notifier.grouped("grace", "post:1").len(), 0);
@@ -68,11 +79,21 @@ fn rejects_bad_input_before_storing_anything() {
         Err(NoticeError::NoChannels)
     );
     assert_eq!(
-        notifier.notify("ada", "kind", HashMap::new(), &[Channel::Email("bad".to_string())]),
+        notifier.notify(
+            "ada",
+            "kind",
+            HashMap::new(),
+            &[Channel::Email("bad".to_string())]
+        ),
         Err(NoticeError::InvalidEmail("bad".to_string()))
     );
     assert_eq!(
-        notifier.notify("ada", "kind", HashMap::new(), &[Channel::Email("a@".to_string())]),
+        notifier.notify(
+            "ada",
+            "kind",
+            HashMap::new(),
+            &[Channel::Email("a@".to_string())]
+        ),
         Err(NoticeError::InvalidEmail("a@".to_string()))
     );
     assert_eq!(notifier.notifications("ada").len(), 0);

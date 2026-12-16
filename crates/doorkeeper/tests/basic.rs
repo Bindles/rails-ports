@@ -3,7 +3,12 @@ use doorkeeper::{Doorkeeper, OAuthError};
 fn setup() -> Doorkeeper {
     let mut server = Doorkeeper::new();
     server
-        .register_client("app", "secret", &["https://app.test/cb"], &["read", "write"])
+        .register_client(
+            "app",
+            "secret",
+            &["https://app.test/cb"],
+            &["read", "write"],
+        )
         .unwrap();
     server
 }
@@ -41,7 +46,14 @@ fn authorization_code_flow_checks_state_and_pkce() {
         .unwrap();
     assert_eq!(code, "code-1");
     assert_eq!(
-        server.exchange_code(&code, "app", "secret", "https://app.test/cb", Some("wrong"), 11),
+        server.exchange_code(
+            &code,
+            "app",
+            "secret",
+            "https://app.test/cb",
+            Some("wrong"),
+            11
+        ),
         Err(OAuthError::InvalidGrant)
     );
     let tokens = server
@@ -97,7 +109,14 @@ fn authorization_errors_are_explicit() {
         .authorize("app", "https://app.test/cb", &["read"], "u", None, 10)
         .unwrap();
     assert_eq!(
-        server.exchange_code(&code, "app", "secret", "https://app.test/cb", None, 10 + 600),
+        server.exchange_code(
+            &code,
+            "app",
+            "secret",
+            "https://app.test/cb",
+            None,
+            10 + 600
+        ),
         Err(OAuthError::Expired)
     );
 }
@@ -113,7 +132,9 @@ fn client_credentials_and_revocation() {
         server.client_credentials("app", "secret", &["admin"], 1),
         Err(OAuthError::InvalidScope)
     );
-    let all = server.client_credentials("app", "secret", &[], 100).unwrap();
+    let all = server
+        .client_credentials("app", "secret", &[], 100)
+        .unwrap();
     assert_eq!(all.scope, "read write");
     assert!(server.revoke(&all.access_token));
     assert!(!server.revoke(&all.access_token));
@@ -145,7 +166,10 @@ fn refresh_rotates_the_token() {
         Err(OAuthError::Revoked)
     );
     assert_eq!(
-        server.introspect(&next.access_token, 201).unwrap().client_id,
+        server
+            .introspect(&next.access_token, 201)
+            .unwrap()
+            .client_id,
         "app"
     );
     assert_eq!(

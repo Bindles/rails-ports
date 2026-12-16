@@ -49,7 +49,9 @@ fn strategies_build_paths() {
 #[test]
 fn begin_and_callback_round_trip() {
     let registry = registry();
-    let (session, url) = registry.begin("mock", "s-1", Some("n-1".to_string())).unwrap();
+    let (session, url) = registry
+        .begin("mock", "s-1", Some("n-1".to_string()))
+        .unwrap();
     assert_eq!(url, "/auth/mock?state=s-1");
     assert_eq!(session.provider, "mock");
     let mut params = HashMap::new();
@@ -59,14 +61,19 @@ fn begin_and_callback_round_trip() {
     assert_eq!(auth.provider, "mock");
     assert_eq!(auth.uid, "uid-1");
     assert_eq!(auth.info.get("name").map(String::as_str), Some("Ada"));
-    assert_eq!(auth.credentials.get("token").map(String::as_str), Some("t-1"));
+    assert_eq!(
+        auth.credentials.get("token").map(String::as_str),
+        Some("t-1")
+    );
     assert_eq!(auth.extra.get("raw").map(String::as_str), Some("x"));
 }
 
 #[test]
 fn callback_checks_state_and_nonce() {
     let registry = registry();
-    let (session, _) = registry.begin("mock", "s-1", Some("n-1".to_string())).unwrap();
+    let (session, _) = registry
+        .begin("mock", "s-1", Some("n-1".to_string()))
+        .unwrap();
     let mut params = HashMap::new();
     params.insert("state".to_string(), "wrong".to_string());
     assert_eq!(

@@ -117,6 +117,9 @@ impl Feed {
     }
 
     fn filter<F: Fn(&Activity) -> bool>(&self, predicate: F) -> Vec<&Activity> {
-        self.activities.iter().filter(|activity| predicate(activity)).collect()
+        self.activities
+            .iter()
+            .filter(|activity| predicate(activity))
+            .collect()
     }
 }

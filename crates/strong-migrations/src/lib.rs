@@ -128,7 +128,9 @@ impl Checker {
             };
         }
         let (safety, reason, safer_alternative) = match operation {
-            Operation::AddColumn { default, nullable, .. } => {
+            Operation::AddColumn {
+                default, nullable, ..
+            } => {
                 if default.is_some() {
                     (
                         Safety::Dangerous,
@@ -162,7 +164,9 @@ impl Checker {
             Operation::ChangeColumn { .. } => (
                 Safety::Dangerous,
                 "changing a column type can lock the table",
-                Some("add a new column, backfill, switch reads and writes, then remove the old one"),
+                Some(
+                    "add a new column, backfill, switch reads and writes, then remove the old one",
+                ),
             ),
             Operation::AddIndex {
                 concurrently,
@@ -174,11 +178,7 @@ impl Checker {
                         .as_deref()
                         .is_some_and(|name| name.eq_ignore_ascii_case("concurrently"));
                 if safe_concurrently {
-                    (
-                        Safety::Safe,
-                        "the index is built concurrently",
-                        None,
-                    )
+                    (Safety::Safe, "the index is built concurrently", None)
                 } else {
                     (
                         Safety::Dangerous,
@@ -189,11 +189,7 @@ impl Checker {
             }
             Operation::RemoveIndex { concurrently, .. } => {
                 if *concurrently {
-                    (
-                        Safety::Safe,
-                        "the index is removed concurrently",
-                        None,
-                    )
+                    (Safety::Safe, "the index is removed concurrently", None)
                 } else {
                     (
                         Safety::Dangerous,
@@ -233,7 +229,10 @@ impl Checker {
     }
 
     pub fn check_all(&self, operations: &[Operation]) -> Vec<Finding> {
-        operations.iter().map(|operation| self.check(operation)).collect()
+        operations
+            .iter()
+            .map(|operation| self.check(operation))
+            .collect()
     }
 
     pub fn is_safe(&self, operation: &Operation) -> bool {

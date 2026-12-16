@@ -173,9 +173,7 @@ impl Registry {
     }
 
     pub fn callback_path(&self, name: &str) -> Option<&str> {
-        self.strategies
-            .get(name)
-            .map(|s| s.callback_path.as_str())
+        self.strategies.get(name).map(|s| s.callback_path.as_str())
     }
 
     pub fn begin(

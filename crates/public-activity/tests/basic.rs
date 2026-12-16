@@ -24,14 +24,22 @@ fn records_activities_with_ids_and_parameters() {
 #[test]
 fn filters_by_owner_recipient_trackable_and_key() {
     let mut feed = Feed::new();
-    feed.record(Activity::new("post.created", 1).owner("ada").trackable("post:1"));
+    feed.record(
+        Activity::new("post.created", 1)
+            .owner("ada")
+            .trackable("post:1"),
+    );
     feed.record(
         Activity::new("post.liked", 2)
             .owner("grace")
             .recipient("ada")
             .trackable("post:1"),
     );
-    feed.record(Activity::new("post.created", 3).owner("ada").trackable("post:2"));
+    feed.record(
+        Activity::new("post.created", 3)
+            .owner("ada")
+            .trackable("post:2"),
+    );
     assert_eq!(feed.all().len(), 3);
     assert_eq!(feed.by_owner("ada").len(), 2);
     assert_eq!(feed.by_owner("ada")[1].trackable.as_deref(), Some("post:2"));

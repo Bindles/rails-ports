@@ -132,8 +132,5 @@ pub fn render_collection<T, F>(items: &[T], mut renderer: F) -> String
 where
     F: FnMut(&T) -> Component,
 {
-    items
-        .iter()
-        .map(|item| renderer(item).render())
-        .collect()
+    items.iter().map(|item| renderer(item).render()).collect()
 }

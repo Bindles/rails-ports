@@ -45,14 +45,22 @@ fn get_sends_headers_and_basic_auth() {
     let client = Client::new()
         .header("Accept", "application/json")
         .basic_auth("user", "pass");
-    let response = client.get(&transport, "https://example.test/posts").unwrap();
+    let response = client
+        .get(&transport, "https://example.test/posts")
+        .unwrap();
     assert_eq!(response.body, "ok");
     let requests = transport.requests();
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].method, "GET");
     assert_eq!(requests[0].url, "https://example.test/posts");
-    assert_eq!(requests[0].headers.get("Accept").unwrap(), "application/json");
-    assert_eq!(requests[0].headers.get("Authorization").unwrap(), "Basic dXNlcjpwYXNz");
+    assert_eq!(
+        requests[0].headers.get("Accept").unwrap(),
+        "application/json"
+    );
+    assert_eq!(
+        requests[0].headers.get("Authorization").unwrap(),
+        "Basic dXNlcjpwYXNz"
+    );
     assert_eq!(requests[0].body, None);
 }
 
@@ -61,7 +69,11 @@ fn post_sends_the_body() {
     let transport = MockTransport::new(vec![response(201, "created")]);
     let client = Client::new();
     let response = client
-        .post(&transport, "https://example.test/posts", "{\"title\":\"Hi\"}")
+        .post(
+            &transport,
+            "https://example.test/posts",
+            "{\"title\":\"Hi\"}",
+        )
         .unwrap();
     assert_eq!(response.status, 201);
     let requests = transport.requests();
@@ -72,9 +84,10 @@ fn post_sends_the_body() {
 #[test]
 fn follows_303_with_get_and_no_body() {
     let mut redirect = response(303, "");
-    redirect
-        .headers
-        .insert("Location".to_string(), "https://example.test/new".to_string());
+    redirect.headers.insert(
+        "Location".to_string(),
+        "https://example.test/new".to_string(),
+    );
     let transport = MockTransport::new(vec![redirect, response(200, "done")]);
     let client = Client::new();
     let response = client
@@ -92,13 +105,15 @@ fn follows_303_with_get_and_no_body() {
 #[test]
 fn redirect_limit_and_missing_location() {
     let mut first = response(302, "");
-    first
-        .headers
-        .insert("location".to_string(), "https://example.test/two".to_string());
+    first.headers.insert(
+        "location".to_string(),
+        "https://example.test/two".to_string(),
+    );
     let mut second = response(302, "");
-    second
-        .headers
-        .insert("Location".to_string(), "https://example.test/three".to_string());
+    second.headers.insert(
+        "Location".to_string(),
+        "https://example.test/three".to_string(),
+    );
     let transport = MockTransport::new(vec![first, second]);
     let client = Client::new().max_redirects(1);
     assert_eq!(

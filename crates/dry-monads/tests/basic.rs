@@ -23,7 +23,10 @@ fn maybe_chains_and_falls_back() {
     assert_eq!(none.unwrap_or(7), 7);
     assert_eq!(none.unwrap_or_else(|| 8), 8);
     assert_eq!(Maybe::some(5).unwrap_or(7), 5);
-    assert_eq!(Maybe::<i32>::none().ok_or("missing"), DryResult::Err("missing"));
+    assert_eq!(
+        Maybe::<i32>::none().ok_or("missing"),
+        DryResult::Err("missing")
+    );
     assert_eq!(Maybe::some(5).ok_or("missing"), DryResult::Ok(5));
 }
 
@@ -55,7 +58,11 @@ fn result_chains_maps_errors_and_short_circuits() {
 
 #[test]
 fn collects_results_and_lifts_std_results() {
-    let all_ok = vec![DryResult::<i32, &str>::ok(1), DryResult::ok(2), DryResult::ok(3)];
+    let all_ok = vec![
+        DryResult::<i32, &str>::ok(1),
+        DryResult::ok(2),
+        DryResult::ok(3),
+    ];
     assert_eq!(collect_results(all_ok), DryResult::ok(vec![1, 2, 3]));
     let with_err = vec![
         DryResult::<i32, &str>::ok(1),

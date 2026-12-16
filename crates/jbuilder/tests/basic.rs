@@ -49,9 +49,6 @@ fn overwrites_in_place_and_reads_values() {
     assert_eq!(value.get("id"), Some(&Value::Int(1)));
     assert_eq!(value.get("name"), Some(&Value::Str("new".to_string())));
     assert_eq!(value.get("missing"), None);
-    assert_eq!(
-        value.to_json(),
-        r#"{"id":1,"name":"new"}"#
-    );
+    assert_eq!(value.to_json(), r#"{"id":1,"name":"new"}"#);
     assert_eq!(Value::Null.get("id"), None);
 }

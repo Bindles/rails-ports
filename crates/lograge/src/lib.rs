@@ -110,7 +110,8 @@ impl Lograge {
     }
 
     pub fn custom_field(mut self, key: &str, value: &str) -> Self {
-        self.custom_fields.push((key.to_string(), value.to_string()));
+        self.custom_fields
+            .push((key.to_string(), value.to_string()));
         self
     }
 

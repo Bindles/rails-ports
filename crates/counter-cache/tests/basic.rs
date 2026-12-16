@@ -11,7 +11,10 @@ fn increments_decrements_and_rejects_underflow() {
     assert_eq!(cache.count("comments_count", 11), 1);
     assert_eq!(cache.count("comments_count", 99), 0);
     assert_eq!(cache.decrement("comments_count", 11), Ok(0));
-    assert_eq!(cache.decrement("comments_count", 11), Err(CounterError::Underflow));
+    assert_eq!(
+        cache.decrement("comments_count", 11),
+        Err(CounterError::Underflow)
+    );
     assert_eq!(cache.count("comments_count", 11), 0);
     assert_eq!(
         cache.increment("missing", 1),
@@ -32,9 +35,15 @@ fn conditional_configs_apply_to_matching_records() {
     let pending = Record::new(2, 5).attr("status", "pending");
     assert_eq!(
         cache.apply(&approved, true).unwrap(),
-        vec!["comments_count".to_string(), "approved_comments_count".to_string()]
+        vec![
+            "comments_count".to_string(),
+            "approved_comments_count".to_string()
+        ]
     );
-    assert_eq!(cache.apply(&pending, true).unwrap(), vec!["comments_count".to_string()]);
+    assert_eq!(
+        cache.apply(&pending, true).unwrap(),
+        vec!["comments_count".to_string()]
+    );
     assert_eq!(cache.count("comments_count", 5), 2);
     assert_eq!(cache.count("approved_comments_count", 5), 1);
     cache.apply(&approved, false).unwrap();
@@ -65,7 +74,12 @@ fn rebuild_is_idempotent_and_atomic() {
     assert_eq!(cache.count("comments_count", 1), 0);
     assert_eq!(cache.count("comments_count", 10), 3);
     assert_eq!(cache.count("comments_count", 11), 1);
-    assert_eq!(cache.rebuild("approved_comments_count", records.iter()).unwrap(), 3);
+    assert_eq!(
+        cache
+            .rebuild("approved_comments_count", records.iter())
+            .unwrap(),
+        3
+    );
     assert_eq!(cache.count("approved_comments_count", 10), 2);
     assert_eq!(cache.count("approved_comments_count", 11), 1);
     assert_eq!(cache.rebuild("comments_count", records.iter()).unwrap(), 4);
