@@ -1,0 +1,10 @@
+[package]
+name = "dry-monads"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Result and Maybe monads shaped like dry-monads: map, and_then, or_else, unwrap and collection helpers."
+readme = "README.md"
+keywords = ["rails", "dry-monads", "monad", "rustports"]

@@ -1,0 +1,10 @@
+[package]
+name = "mobility"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Translated attributes shaped like the mobility gem: per-locale storage, fallbacks, deletion and locale lists."
+readme = "README.md"
+keywords = ["rails", "mobility", "i18n", "rustports"]
