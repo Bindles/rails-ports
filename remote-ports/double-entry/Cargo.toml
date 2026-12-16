@@ -1,0 +1,13 @@
+[package]
+name = "double-entry"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/Bindles/double-entry"
+description = "An in-memory double-entry ledger with accounts, transfers, lines and running balances. A Rust port of the double_entry gem."
+keywords = ["ledger", "accounting", "double-entry", "rails"]
+categories = ["finance"]
+readme = "README.md"
+
+[dependencies]

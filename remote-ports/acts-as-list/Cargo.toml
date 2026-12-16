@@ -1,0 +1,13 @@
+[package]
+name = "acts-as-list"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/Bindles/acts-as-list"
+description = "Dense ordered lists and scoped lists with move operations. A Rust port of the acts_as_list gem."
+keywords = ["list", "ordering", "position", "rails"]
+categories = ["data-structures"]
+readme = "README.md"
+
+[dependencies]

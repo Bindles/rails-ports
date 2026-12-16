@@ -1,10 +1,12 @@
 # Full testing and polish checklist
 
 Completed scope: all **100 workspace ports** — 61 Rails crates (41 catalog +
-20 top-20) and 39 Python crates — plus both Axum example apps. The 6 extra
-standalone Rails ports, 4 earlier Rust crates and the `ironauth` Go port are
-outside this workspace; their existing shared site pages and GitHub archive
-links are carried over unchanged and checked by the release link checker.
+20 top-20) and 39 Python crates — plus both Axum example apps. Later in the same
+release the 6 extra standalone Rails ports were polished in `remote-ports/`,
+`iron` was added to the map and unified catalog, and all 112 existing ports
+were audited in [`PORT_READINESS.md`](PORT_READINESS.md). The 4 earlier Rust
+crates and the `ironauth` Go port keep their shared site pages; their CI and
+remaining gaps are recorded in that readiness audit.
 
 ## Task list
 
@@ -44,18 +46,30 @@ doctest; the equivalent middleware path is covered by the Axum integration
 tests. Test function totals in the per-port tables exclude doctests, so the
 `cargo test` totals above are higher.
 
+Second pass (16 December 2026, after the workspace polish): the six extra
+standalone Rails crates in `remote-ports/` pass `cargo fmt --check`, clippy with
+`-D warnings`, tests and strict rustdoc (acts-as-list 7, ancestry 5,
+double-entry 8 + 1 doc test, interactor 8 + 1 doc test, taggable 7,
+wisper 5 tests). Both workspace gates were rerun after the changes:
+1363 + 1135 tests passed, 0 failed, 1 ignored; clippy, fmt and strict rustdoc
+are clean. `cargo audit` on the `iron` lockfile reported 7 advisories; that and
+its Bench workflow failure are recorded as the only existing-port gap in
+[`PORT_READINESS.md`](PORT_READINESS.md).
+
 ## Release verification
 
 | Check | Result |
 |---|---|
-| `python3 tools/sync_workspace.py` | 111 catalog entries updated |
-| `python3 tools/build_release.py` | 100 built crates, 100 repos, 100 crate archives + site/bindles archives |
-| Site Bun tests | 236 passed, 0 failed |
-| Site link checker | 231 pages, no broken internal links |
-| Live catalog metadata | `111 entries · 111 live standalone` |
-| Production deploy | succeeded and published; spot-checked docs pages and archive hashes |
-| Standalone repository sync | 100/100 repos, 647/647 published files match built trees |
-| `Bindles/rust-ports` and `Bindles/bindles` | remote files match built site/map trees |
+| `python3 tools/sync_workspace.py` | 112 catalog entries updated (includes `iron` and `docs/PORT_READINESS.md`) |
+| `python3 tools/build_release.py` | 100 built crates, 100 repos, 106 crate archives (100 workspace + 6 extra) + site/bindles archives |
+| Remote-extra crate checks | 6/6 crates pass fmt, clippy, tests and strict rustdoc (42 tests incl. 2 doc tests) |
+| Site Bun tests | 237 passed, 0 failed |
+| Site link checker | 232 pages, no broken internal links |
+| Live catalog metadata | `112 entries · 112 live standalone` |
+| Production deploy | succeeded and published; spot-checked `/docs/iron`, `/docs/ancestry`, `/blog/wisper-listeners-how-and-why` and archive hashes |
+| Standalone repository sync | 6/6 extra Rails repos synced and raw files verified; 100 workspace repos unchanged from the earlier 647/647 sync |
+| `Bindles/rust-ports` and `Bindles/bindles` | pushed; remote files match built site/map trees |
+| Workspace push | `rails-ports` main includes `remote-ports/`, `docs/PORT_READINESS.md` and the 112-entry catalog |
 
 ## Key defects fixed in this pass
 

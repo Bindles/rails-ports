@@ -24,7 +24,7 @@ REPO_OVERRIDES = {
     "jbuilder": "jbuilder-rs",
 }
 
-EARLIER_RUST_PORTS = 4
+EARLIER_RUST_PORTS = 5
 GO_AUTH_PORTS = 1
 EARLIER_BLOG_POSTS = 6
 

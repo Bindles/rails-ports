@@ -37,6 +37,7 @@ PROD_URL = pc.SITE_URL
 PREVIEW_URL = "https://bindles-rust-ports-7k5h3q-preview.freebuff.site"
 
 OLD_DOCS = ["active-job", "toggles", "inbound-email", "fictory"]
+EARLIER_GUIDE_SLUGS = [*OLD_DOCS, "iron"]
 OLD_BLOG = [
     "rust-ports-launch",
     "why-rust-ports",
@@ -319,6 +320,19 @@ def build_pending_archives(crates: list[dict]):
             make_tarball(dest, OUT / "archives" / f"{crate['repo']}.tar.gz")
 
 
+def build_remote_extra_archives() -> list[Path]:
+    """Rebuild archives for the extra standalone Rails crates from remote-ports/."""
+    extra_dir = pc.ROOT / "remote-ports"
+    archives: list[Path] = []
+    if not extra_dir.exists():
+        return archives
+    for crate_dir in sorted(p for p in extra_dir.iterdir() if p.is_dir()):
+        archive = OUT / "archives" / f"{crate_dir.name}.tar.gz"
+        make_tarball(crate_dir, archive, exclude={"target", ".git"})
+        archives.append(archive)
+    return archives
+
+
 def build_verify_workspace(crates: list[dict]):
     verify = OUT / "verify"
     reset_dir(verify)
@@ -539,15 +553,18 @@ def map_page(crates: list[dict]) -> str:
             "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
         )
 
+    def site_href(url: str) -> str:
+        return url.removeprefix(pc.SITE_URL) if url.startswith(pc.SITE_URL) else url
+
     earlier_rows = []
     for rec in [r for r in catalog_records if r["is_earlier"]]:
         links = [f'<a href="{rec["repo_url"]}">GitHub</a>', f'<a href="/catalog#{rec["name"]}">catalog</a>']
         if rec["docs_url"]:
-            links.append(f'<a href="/docs/{rec["name"]}">docs</a>')
+            links.append(f'<a href="{site_href(rec["docs_url"])}">docs</a>')
         if rec["overview_url"]:
-            links.append(f'<a href="/{rec["name"]}">overview</a>')
+            links.append(f'<a href="{site_href(rec["overview_url"])}">overview</a>')
         if rec["blog_url"]:
-            links.append(f'<a href="{rec["blog_url"].removeprefix(pc.SITE_URL)}">how and why</a>')
+            links.append(f'<a href="{site_href(rec["blog_url"])}">how and why</a>')
         earlier_rows.append(
             f'<tr><td><a href="/catalog#{rec["name"]}"><code>{rec["name"]}</code></a></td>'
             f'<td>{rec["status_label"]}</td><td>{html.escape(rec["description"])}</td>'
@@ -587,7 +604,7 @@ def map_page(crates: list[dict]) -> str:
         else "Each row links to its standalone source repository;"
     )
     body = f"""  <article class="post">
-    <p class="meta">Port map · {pc.DATE} · {n['crates']} Rust ports · {n['rails']} Rails gems · {n['python']} Python packages · 4 earlier crates · 1 Go auth port{meta_pending}</p>
+    <p class="meta">Port map · {pc.DATE} · {n['crates']} Rust ports · {n['rails']} Rails gems · {n['python']} Python packages · {n['earlier']} earlier crates · 1 Go auth port{meta_pending}</p>
     <h1>Every port in one place.</h1>
     <p class="sub">{map_sub} Each crate links to its source, its detailed catalog record, its guide and the how-and-why post that explains its design and limits.</p>
     <div class="callout">
@@ -601,7 +618,7 @@ def map_page(crates: list[dict]) -> str:
     <div class="cards">
       <div class="card"><span class="kicker">Rails gems</span><strong>{n['rails']} crates</strong><p>Original Ruby gem APIs, ported to small Rust crates.</p></div>
       <div class="card"><span class="kicker">Python packages</span><strong>{n['python']} crates</strong><p>Python package behaviour, ported with Rust types and errors.</p></div>
-      <div class="card"><span class="kicker">Earlier ports</span><strong>4 crates + ironauth</strong><p>The first ports and the Go auth module, kept on the same map.</p></div>
+      <div class="card"><span class="kicker">Earlier ports</span><strong>{n['earlier']} crates + ironauth</strong><p>The first ports, iron and the Go auth module, kept on the same map.</p></div>
       <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>{catalog_card_note}</p></a>
     </div>
     <h2 id="rails-gems">Rails gems</h2>
@@ -614,7 +631,7 @@ def map_page(crates: list[dict]) -> str:
     <div class="table-wrap"><table><thead><tr><th>Package</th><th>Standalone</th><th>What it is</th><th>Links</th></tr></thead><tbody>{earlier_html}</tbody></table></div>
     <p class="back"><a href="/catalog">Unified detailed catalog</a> · <a href="/docs/">All guides</a> · <a href="/blog/">All posts</a> · <a href="/">Home</a></p>
   </article>"""
-    return page_shell("Port map — every port — Bindles Rust", f"Map of all {n['crates']} Rust ports and the ironauth Go port: {n['rails']} Rails gems, {n['python']} Python packages, 4 earlier crates and ironauth, with status, details, code, guides and design posts.", body, active="map")
+    return page_shell("Port map — every port — Bindles Rust", f"Map of all {n['crates']} Rust ports and the ironauth Go port: {n['rails']} Rails gems, {n['python']} Python packages, {n['earlier']} earlier crates and ironauth, with status, details, code, guides and design posts.", body, active="map")
 
 
 def catalog_page(crates: list[dict]) -> str:
@@ -685,7 +702,7 @@ def landing_page(crates: list[dict]) -> str:
 All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python packages, including the extra Rails ports) have READMEs, full docs guides, how-and-why posts, source archives and map entries. {landing_repos} The site is still static HTML and CSS only: no JavaScript, no tracking and no external assets.
       </div>
       <div class="cards">
-        <a class="card" href="/map"><span class="kicker">Map</span><strong>{n['crates']} crates · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
+        <a class="card" href="/map"><span class="kicker">Map</span><strong>{n['crates']} Rust ports · 1 Go port</strong><p>Every repository, guide and post in one table.</p></a>
         <a class="card" href="/catalog"><span class="kicker">Unified catalog</span><strong>{n['crates'] + 1} detailed records</strong><p>{catalog_card_note}</p></a>
         <a class="card" href="/docs/"><span class="kicker">Guides</span><strong>{n['guides']} full guides</strong><p>Install, quick start, API, behaviour and limits.</p></a>
         <a class="card" href="/blog/"><span class="kicker">Blog</span><strong>{n['posts']} how-and-why posts</strong><p>The design of each port and the lines it does not cross.</p></a>
@@ -718,6 +735,7 @@ All {n['new']} new crates ({n['rails']} Rails gems and {n['python']} Python pack
         <a class="card" href="/toggles"><span class="kicker">toggles</span><strong>Flags</strong><p>Boolean, actor and percentage gates with pluggable stores.</p></a>
         <a class="card" href="/inbound-email"><span class="kicker">inbound-email</span><strong>Email</strong><p>Webhook to mailbox, with MIME parsing and store.</p></a>
         <a class="card" href="/fictory"><span class="kicker">fictory</span><strong>Factories</strong><p>Typed factories, fixtures and deterministic fake values.</p></a>
+        <a class="card" href="/docs/iron"><span class="kicker">iron</span><strong>Framework</strong><p>Rails-shaped web framework on tokio and axum.</p></a>
         <a class="card" href="/blog/go-auth-port"><span class="kicker">ironauth</span><strong>Go auth</strong><p>Devise-shaped authentication layer for Go's net/http.</p></a>
         <a class="card" href="/blog/rust-ports-launch"><span class="kicker">Launch post</span><strong>The first finished set</strong><p>How the first four crates set the rhythm.</p></a>
       </div>
@@ -750,6 +768,67 @@ markdown = {{ git = "https://github.com/Bindles/markdown" }}</code></pre>
     return page_shell("Bindles Rust — Rails and Python ports in Rust", f"{n['crates']} small Rust ports of Rails gems and Python packages: every crate has a README, CI, docs guide and how-and-why post, with live repository links.", body, active="home")
 
 
+def iron_guide_page(rec: dict) -> str:
+    repo = rec["repo_url"]
+    archive = rec["github_archive_url"]
+    members = len(rec.get("workspace_members", []))
+    rust_test_files = sum(1 for path in rec.get("test_files", []) if path.endswith(".rs"))
+    test_count = rec.get("test_count", 0)
+    body = f"""  <article class="post">
+    <p class="meta">Earlier port · Rust framework · version {html.escape(rec['version'] or '0.1.0')} · MIT · {pc.DATE}</p>
+    <h1>iron: a Rails-shaped web framework for Rust</h1>
+    <p class="sub">{html.escape(rec['description'])}</p>
+    <p class="toc">On this page: <a href="#overview">Overview</a> · <a href="#batteries">Batteries</a> · <a href="#workspace">Workspace</a> · <a href="#tests">Tests and checks</a> · <a href="#limits">Status and limits</a> · <a href="#links">Links</a></p>
+    <h2 id="overview">Overview</h2>
+    <p><code>iron</code> keeps the parts of Rails that make an application quick to
+    build and expresses them in Rust on <code>tokio</code> and <code>axum</code>:
+    <code>resources</code> routing, controllers with filters, an ActiveRecord-shaped
+    ORM, timestamped migrations, ERB templates, flash, sessions, CSRF, authentication,
+    jobs, caching, mail, policies, admin pages and a CLI. It is an independent project
+    with its own manual at <a href="https://iron.freebuff.site/docs/readme">iron.freebuff.site</a>.</p>
+    <h2 id="batteries">Batteries</h2>
+    <ul>
+      <li>Routing and controllers: resource routes, nested routes, namespaces, filters, streaming, CORS and typed API errors.</li>
+      <li>Models and storage: associations, callbacks, dirty tracking, optimistic locking, validations, migrations, transactions and SQLite/Postgres/MySQL adapters.</li>
+      <li>Views and front end: ERB templates, helpers, nested forms, assets, i18n, sessions, flash, CSRF and cable updates.</li>
+      <li>Platform pieces: Devise-shaped auth, pagination, caching, authorization, admin, mail, jobs, throttling, audit, webhooks, storage, search, slugs and soft delete.</li>
+      <li>Tooling: a project generator and CLI, hot reload crates and a demo application used by the test suite.</li>
+    </ul>
+    <h2 id="workspace">Workspace</h2>
+    <p>The standalone repository is a {members}-member Cargo workspace with the
+    framework crate, extracted hot-reload crates, auth core and HTTP adapters, ORM,
+    view, jobs, cache, admin, policy, mail, media and other batteries, plus examples,
+    the demo blog and conformance fixtures. The README documents every layer,
+    including the Rails-to-<code>iron</code> mapping and the measured performance model.</p>
+    <h2 id="tests">Tests and checks</h2>
+    <p>The README records 3,971 passing tests and doc examples in 145 suites on
+    2026-12-14. The catalog snapshot counts {test_count} Rust test functions across
+    {rust_test_files} Rust test files (static scan, doctests excluded). The repository runs
+    format, clippy, workspace tests, docs, auth-core, browser, site-link, deep-check,
+    bench and supply-chain workflows.</p>
+    <h2 id="limits">Status and limits</h2>
+    <p>Status 0.1.0: a working framework and demo application, not a drop-in Rails
+    replacement. The README has a promise ledger, a list of what is not implemented
+    and a roadmap; read those before adopting it. The crates.io package name is
+    <code>iron-framework</code> because the unrelated 2014-2019 Iron framework owns
+    the name <code>iron</code>.</p>
+    <h2 id="links">Links</h2>
+    <ul>
+      <li><a href="{repo}">Source and README on GitHub</a> · <a href="{archive}">Source archive</a></li>
+      <li><a href="https://iron.freebuff.site">Website</a> · <a href="https://iron.freebuff.site/docs/readme">Manual</a> · <a href="https://iron.freebuff.site/docs/auth">Authentication guide</a></li>
+      <li><a href="https://ironauth.freebuff.site/">Go auth port (ironauth)</a> · <a href="/catalog#iron">Catalog record</a> · <a href="/map">Port map</a> · <a href="/docs/">All guides</a></li>
+    </ul>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="/catalog#iron">Catalog record</a> · <a href="{repo}">Source on GitHub</a></p>
+  </article>"""
+    return page_shell(
+        "iron — Rails-shaped web framework in Rust — Bindles Rust",
+        "iron is a Rails-shaped web framework for Rust on tokio and axum with routing, controllers, ORM, migrations, ERB views, sessions, auth, jobs, caching and admin.",
+        body,
+        active="docs",
+        github=repo,
+    )
+
+
 def docs_index_page(crates: list[dict], old_docs: dict) -> str:
     def section(items, title, slug):
         rows = []
@@ -768,12 +847,17 @@ def docs_index_page(crates: list[dict], old_docs: dict) -> str:
     <div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>"""
 
     old_rows = []
-    for slug in OLD_DOCS:
+    for slug in EARLIER_GUIDE_SLUGS:
         meta = old_docs[slug]
+        extra_link = (
+            '<a href="https://iron.freebuff.site">Website</a>'
+            if slug == "iron"
+            else f'<a href="/{slug}">Overview</a>'
+        )
         old_rows.append(
             f'<tr><td><a href="/docs/{slug}"><code>{slug}</code></a></td>'
             f'<td>{html.escape(meta["desc"])}</td>'
-            f'<td><a href="/docs/{slug}">Guide</a> · <a href="/{slug}">Overview</a></td></tr>'
+            f'<td><a href="/docs/{slug}">Guide</a> · {extra_link}</td></tr>'
         )
     rails, python = site_groups(crates)
     n = pc.publication_counts_for(crates)
@@ -993,7 +1077,7 @@ boards now live in the two workspaces:
 
 Current site totals (16 December 2026): **{n['new']} new port records**
 ({n['rails']} Rails gems including {len(extras)} extra Rails ports, and {n['python']} Python
-packages), plus the four earlier crates and the Go auth port; **{n['guides']} guides**
+packages), plus the {n['earlier']} earlier Rust ports and the Go auth port; **{n['guides']} guides**
 (including the earlier guides), **{n['posts']} posts**, **{n['pages']} pages** and
 **{n['new']} source archives**.
 
@@ -1054,8 +1138,8 @@ source archive, and links go to the standalone GitHub repositories."""
 
 [![CI](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bindles/rust-ports/actions/workflows/ci.yml)
 
-The public site for {n['crates']} Rust ports: {n['rails']} Rails gems, {n['python']} Python packages, four
-earlier crates (`active-job`, `toggles`, `inbound-email`, `fictory`) and one
+The public site for {n['crates']} Rust ports: {n['rails']} Rails gems, {n['python']} Python packages, {n['earlier']}
+earlier crates (`active-job`, `toggles`, `inbound-email`, `fictory`, `iron`) and one
 Go authentication port (`ironauth`). Static HTML and CSS only. No build step,
 no JavaScript, no tracking, no external assets, no client-side routing.
 
@@ -1084,7 +1168,7 @@ older pages. The current site includes all earlier pages plus the new map,
 | `/catalog` | Unified catalog: all {n['crates'] + 1} ports on one list with detailed records, {catalog_row_note}manifest metadata, tests and docs. |
 | `/docs/` | Guide index: {n['guides']} guides, grouped by Rails, Python and earlier ports. |
 | `/docs/<crate>` | Full guide generated from the crate README: install to tests. {n['new']} new pages. |
-| `/docs/active-job`, `/docs/toggles`, `/docs/inbound-email`, `/docs/fictory` | Earlier full guides. |
+| `/docs/active-job`, `/docs/toggles`, `/docs/inbound-email`, `/docs/fictory`, `/docs/iron` | Earlier guides, including the framework guide for iron. |
 | `/blog/` | Post index: {n['posts']} posts. |
 | `/blog/<crate>-how-and-why` | How-and-why post for each new crate. {n['new']} new pages. |
 | `/blog/rust-ports-launch` and the other five earlier posts | Earlier writing, kept as written. |
@@ -1208,12 +1292,130 @@ MIT. See [LICENSE](LICENSE). The content is © 2026 Bindles.
 """
 
 
+def _extra_remote_metadata(name: str) -> dict:
+    data = json.loads((pc.ROOT / "tools" / "remote_ports_metadata.json").read_text())
+    if name not in data:
+        raise KeyError(f"remote_ports_metadata.json has no entry for {name}")
+    return data[name]
+
+
+def _clean_extra_readme(text: str) -> str:
+    text = re.sub(r"^\[!\[CI\][^\n]*\n+", "", text, count=1, flags=re.M)
+    text = re.sub(r"\nOnline:.*?(?=\n## )", "", text, count=1, flags=re.S)
+    return text.strip() + "\n"
+
+
+def _extra_readme_parts(rec: dict) -> tuple[dict, str, list[dict]]:
+    meta = _extra_remote_metadata(rec["name"])
+    path = pc.ROOT / "remote-ports" / meta["source_repo"] / "README.md"
+    md = _clean_extra_readme(path.read_text())
+    chunks = re.split(r"(?m)^## (.+)$", md)
+    intro_md = re.sub(r"(?m)^# [^\n]*\n+", "", chunks[0], count=1).strip()
+    sections = [
+        {"heading": chunks[i].strip(), "md": chunks[i + 1].strip()}
+        for i in range(1, len(chunks), 2)
+    ]
+    return meta, intro_md, sections
+
+
+def _extra_archive_url(rec: dict) -> str:
+    return f"{pc.GITHUB_ORG}/{rec['repo']}/archive/refs/heads/main.tar.gz"
+
+
+def extra_doc_page(rec: dict) -> str:
+    meta = _extra_remote_metadata(rec["name"])
+    path = pc.ROOT / "remote-ports" / meta["source_repo"] / "README.md"
+    md = _clean_extra_readme(path.read_text())
+    body_html, _ = pc.render_blocks(md, repo_for_links=rec["repo"])
+    name = rec["name"]
+    label = rec.get("label", name)
+    desc = rec["description"]
+    kind = "Rails gem port"
+    source = rec["source_url"]
+    archive = _extra_archive_url(rec)
+    title = f"{label} guide — {kind.lower()} — Bindles Rust"
+    body = f"""  <article class="post">
+    <p class="meta">Guide · {html.escape(label)} {meta['version']} · MIT · MSRV {meta['msrv']} · {kind}</p>
+    <h1>{html.escape(label)}</h1>
+    <p class="sub">{html.escape(desc)}</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="{source}">GitHub</a> ·
+      <a href="{rec['readme_url']}">README</a> ·
+      <a href="{rec['blog_url']}">How and why</a> ·
+      <a href="{archive}">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    {toc_html(body_html)}
+{body_html}
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="{source}">Source on GitHub</a></p>
+  </article>"""
+    return page_shell(title, desc, body, active="docs", github=source)
+
+
+def extra_blog_page(rec: dict) -> str:
+    meta, intro_md, sections = _extra_readme_parts(rec)
+    name = rec["name"]
+    label = rec.get("label", name)
+    desc = rec["description"]
+    kind = "Rails gem port"
+    archive = _extra_archive_url(rec)
+    quick = next((sec for sec in sections if sec["heading"].lower() == "quick start"), None)
+    selected = [
+        sec for sec in sections
+        if sec["heading"].lower() not in {"install", "quick start", "api", "tests", "license"}
+    ]
+    parts = [
+        "## Why it exists",
+        "",
+        f"{desc} This port follows the original package's shape in Rust, keeps the API "
+        "typed, and writes every divergence in the full guide.",
+        "",
+    ]
+    if quick is not None:
+        parts.extend(["## Quick start", "", quick["md"], ""])
+    for sec in selected:
+        parts.extend([f"## {sec['heading']}", "", sec["md"], ""])
+    parts.extend([
+        "## Where to go next",
+        "",
+        f"Read the [{label} guide]({rec['docs_url']}) for install steps, the API table and tests. "
+        f"Browse the [port map]({PROD_URL}/map), the [source on GitHub]({rec['source_url']}), "
+        f"or the [source archive]({archive}).",
+        "",
+    ])
+    intro_html, _ = pc.render_blocks(intro_md, repo_for_links=rec["repo"])
+    rest_html, _ = pc.render_blocks("\n".join(parts), repo_for_links=rec["repo"])
+    ports_html = next(
+        (item["ports_html"] for item in pc.EXTRA_REMOTE_CRATES if item["name"] == name),
+        desc,
+    )
+    body_html = f"{intro_html}\n<p><strong>Ports:</strong> {ports_html}</p>\n{rest_html}"
+    words = len(re.sub(r"<[^>]+>", " ", body_html).split())
+    read_time = max(2, round(words / 180))
+    title = f"{label}: how it works, and why — Bindles Rust"
+    body = f"""  <article class="post">
+    <p class="meta">{pc.DATE} · {read_time} min read · {kind}</p>
+    <h1>{html.escape(label)}: how it works, and why</h1>
+    <p class="sub">{html.escape(desc)}</p>
+{body_html}
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/{name}">Read the {html.escape(label)} guide</a> · <a href="{rec['source_url']}">Source on GitHub</a></p>
+  </article>"""
+    return page_shell(title, desc, body, active="blog", github=rec["source_url"])
+
+
 def build_site(crates: list[dict], archives: list[Path]) -> Path:
     site_repo = OUT / "site-repo"
     reset_dir(site_repo)
     shutil.copytree(REF_SITE, site_repo, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
     public = site_repo / "public"
-    old_docs = {slug: old_page_meta(public / "docs" / f"{slug}.html") for slug in OLD_DOCS}
+    catalog_records = uc.collect(REF_SITE)
+    iron_record = next(r for r in catalog_records if r["name"] == "iron")
+    extra_records = [r for r in catalog_records if r["is_extra_remote"]]
+    write_text(public / "docs" / "iron.html", iron_guide_page(iron_record))
+    for rec in extra_records:
+        write_text(public / "docs" / f"{rec['name']}.html", extra_doc_page(rec))
+        write_text(public / "blog" / f"{rec['name']}-how-and-why.html", extra_blog_page(rec))
+    old_docs = {slug: old_page_meta(public / "docs" / f"{slug}.html") for slug in EARLIER_GUIDE_SLUGS}
     old_blog = {slug: old_page_meta(public / "blog" / f"{slug}.html") for slug in OLD_BLOG}
 
     packages = public / "packages"
@@ -1242,8 +1444,11 @@ def build_site(crates: list[dict], archives: list[Path]) -> Path:
     # Keep every earlier hand-written page, with the map link added to its nav.
     overwritten = {
         "index.html", "map.html", "catalog.html", "docs/index.html", "blog/index.html",
+        "docs/iron.html",
         *{"docs/" + c["name"] + ".html" for c in crates},
         *{"blog/" + c["name"] + "-how-and-why.html" for c in crates},
+        *{"docs/" + r["name"] + ".html" for r in extra_records},
+        *{"blog/" + r["name"] + "-how-and-why.html" for r in extra_records},
     }
     for path in public.rglob("*.html"):
         rel = path.relative_to(public).as_posix()
@@ -1285,6 +1490,11 @@ def build_bindles(crates: list[dict]) -> Path:
     shutil.copytree(REF_BINDLES, bindles, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
     readme_path = bindles / "README.md"
     readme = readme_path.read_text()
+    readme = readme.replace(
+        "2,088 tests and doc examples pass on CI.",
+        "Tests and doc examples cover the framework, ORM, auth, jobs and admin "
+        "(the README records 3,971 tests and doc examples in 145 suites on 2026-12-14).",
+    )
     rails, python = site_groups(crates)
     n = pc.publication_counts_for(crates)
 
@@ -1306,7 +1516,7 @@ def build_bindles(crates: list[dict]) -> Path:
     live_python = n["live_python"]
     pending_python = n["pending_python"]
     pending_workspace_rails = tree_rails
-    tagged_repos = live_rails_repos + live_python + 4 + 1 + 1
+    tagged_repos = live_rails_repos + live_python + n["earlier"] + 1 + 1
     layout_sentence = (
         "Each crate is a standalone repository."
         if tree_rails == 0
@@ -1382,7 +1592,7 @@ how-and-why posts listed below.
 
 The {tagged_repos} repositories carry the `rustports` topic:
 the {live_rails_repos} Rails crate repositories, the {live_python} live Python
-crate repositories, the four earlier crate repositories, `ironauth` and
+crate repositories, the {n['earlier']} earlier Rust repositories, `ironauth` and
 `rust-ports`. Each
 crate has tests and CI, and each README, guide and post links back to this
 section.{pending_note}
@@ -1544,6 +1754,15 @@ switch and the map and site updates.
     # Quality scorecard: record this pass.
     quality_path = bindles / "QUALITY.md"
     quality = quality_path.read_text()
+    quality = re.sub(
+        r"1\. \*\*`iron` and `ironauth` have no live site\.\*\*.*?points to each\.",
+        "1. **`iron` and `ironauth` score 75 because the scorecard only counts GitHub "
+        "Pages.** Both are live servers with their own sites (`iron.freebuff.site` and "
+        "`ironauth.freebuff.site`); the 25-point check does not see those domains.",
+        quality,
+        count=1,
+        flags=re.S,
+    )
     if n["pending"]:
         quality_repos = f"""{n['live_rails']} Rails ports and
   {n['live_python']} Python ports have live standalone repositories; the other
@@ -1556,8 +1775,9 @@ switch and the map and site updates.
         quality_catalog = ""
     note = f"""- **Publication pass (16 December 2026)**: {n['new']} newly documented Rust
   ports ({n['rails']} Rails gems including {len(extras)} extra Rails ports, and {n['python']}
-  Python packages), plus the four earlier guides, with README, guide, how-and-why
-  post, source archive and map entry. {quality_repos} Live
+  Python packages), plus the {n['earlier']} earlier Rust ports and the Go auth port,
+  with README, guide, map entry, archive and a how-and-why post where one exists.
+  {quality_repos} Live
   standalone repositories carry MIT licenses and CI/sync workflows (see
   `docs/PUBLICATION.md` in the `rails-ports` workspace). All {n['crates'] + 1} ports
   {quality_catalog}are on the unified catalog
@@ -1651,6 +1871,7 @@ def main():
     build_pending_archives(pending_crates)
     build_verify_workspace(crates)
     archives = [OUT / "archives" / f"{c['repo']}.tar.gz" for c in all_crates]
+    archives += build_remote_extra_archives()
     site_repo = build_site(all_crates, archives)
     bindles = build_bindles(all_crates)
     deploy = build_deploy(site_repo, bindles)

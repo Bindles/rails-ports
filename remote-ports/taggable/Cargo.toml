@@ -1,0 +1,13 @@
+[package]
+name = "taggable"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/Bindles/taggable"
+description = "Tag list parsing, in-memory taggings, counts and tag queries. A Rust port of the acts-as-taggable-on gem."
+keywords = ["tags", "tagging", "taggable", "rails"]
+categories = ["data-structures"]
+readme = "README.md"
+
+[dependencies]

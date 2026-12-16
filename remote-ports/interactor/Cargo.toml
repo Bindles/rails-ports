@@ -1,0 +1,13 @@
+[package]
+name = "interactor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/Bindles/interactor"
+description = "Service objects with a shared context, hooks, organizers and rollback. A Rust port of the interactor gem."
+keywords = ["service-object", "interactor", "railway", "rails"]
+categories = ["web-programming"]
+readme = "README.md"
+
+[dependencies]

@@ -147,11 +147,11 @@ This file is the workload. It has two layers:
   Rust snippets in the crate READMEs were compiled and run in a clean temporary
   crate, and every TOML install block and relative link was checked.
 
-- **Publication pass** — 111 of 111 catalog records have live
+- **Publication pass** — 112 of 112 catalog records have live
   standalone repositories (67 Rails, 39 Python,
-  4 earlier Rust and 1 Go auth); no standalone repositories are pending. Every crate has a README, MIT license,
+  5 earlier Rust and 1 Go auth); no standalone repositories are pending. Every crate has a README, MIT license,
   CI or workspace tests, source archive, guide and how-and-why post; static site
-  updated to 231 pages with `/map` and `/catalog`; unified
+  updated to 232 pages with `/map` and `/catalog`; unified
   catalog generated at `docs/PORT_CATALOG.md`; every workspace crate documents
   every public item with rustdoc and enables `#![warn(missing_docs)]`; strict
   rustdoc checks pass in both workspaces; map README, release checklist and
@@ -425,22 +425,25 @@ doctest) plus clippy `-D warnings` and `cargo fmt -p <crates>`.
 
 Sizes: S ≈ 1–3h, M ≈ 4–8h, L ≈ 9–20h. Target names are crate-name proposals.
 Gems already ported elsewhere in the Bindles set (`active-job`, `toggles`,
-`fictory`, `rack-attack`, `inbound-email`, `ironauth`, and the `iron-*`
-crates) are not repeated here.
+`fictory`, `rack-attack`, `inbound-email`, `ironauth`, the `iron-*` crates and
+the extra standalone crates `acts-as-list`, `ancestry`, `double-entry`,
+`taggable`, `interactor` hooks and `wisper` listeners) are marked done or not
+repeated here. Rows marked `—` or `(done: ...)` are already delivered; the
+remaining rows are open targets.
 
 ### ActiveRecord, persistence and data shapes
 
 | Gem | Target crate | Size | Notes |
 |---|---|---|---|
 | paranoia / discard | `soft-delete` | S | Soft-delete scope + restore helpers over records |
-| acts-as-taggable-on | `tagging` | M | Tag list parse/normalize (quoted tags), tag counts, related tags |
-| acts_as_list | `position` | S | Position move/higher/lower/insert at, gap handling |
-| ancestry | `ancestry` | M | Materialized-path tree, ancestors/descendants/siblings |
+| acts-as-taggable-on | (done: `taggable`) | — | Standalone `Bindles/taggable`: tag lists, counts and queries. |
+| acts_as_list | (done: `acts-as-list`) | — | Standalone `Bindles/acts-as-list`: dense positions and moves. |
+| ancestry | (done: `ancestry`) | — | Standalone `Bindles/ancestry`: materialized paths and tree operations. |
 | closure_tree | `closure-tree` | M | Closure-table tree structure and rebuild helpers |
 | awesome_nested_set | `nested-set` | M | Nested-set left/right/level operations |
 | ranked-model | `ranked-model` | S | Ranked lists with sparse positions |
 | pg_search | `pg-search` | M | tsvector/trigram query builder |
-| strong_migrations | `strong-migrations` | M | Migration linter for unsafe operations |
+| strong_migrations | (done: `strong-migrations`) | — | Migration linter on the top-20 board. |
 | marginalia | `marginalia` | S | SQL comment annotations for request/job context |
 | scenic | `scenic` | S | Database view migrations with reversible up/down |
 | fx | `fx` | S | Database function/trigger migrations |
@@ -458,11 +461,11 @@ crates) are not repeated here.
 | Gem | Target crate | Size | Notes |
 |---|---|---|---|
 | rolify | `rolify` | — | Done in Wave 7. |
-| doorkeeper | `doorkeeper` | L | OAuth2 provider core: grants, tokens, scopes, PKCE |
-| omniauth | `omniauth` | M | Provider registry, state/nonce, callback parsing |
+| doorkeeper | (done: `doorkeeper`) | — | OAuth2 provider core on the top-20 board. |
+| omniauth | (done: `omniauth`) | — | Provider registry and callback parsing on the top-20 board. |
 | attr_encrypted | `attr-encrypted` | S | Attribute-level encryption on top of `lockbox` primitives |
 | blind_index | `blind-index` | S | Standalone blind index (already partly in `lockbox`) |
-| rack-cors | `cors` | S | Declarative CORS policy builder + axum middleware (tower-http exists) |
+| rack-cors | (done: `rack-cors`) | — | CORS policy and middleware on the top-20 board. |
 | rack-mini-profiler | `mini-profiler` | M | Request timing breakdowns, server+HTML snippets |
 | recaptcha | `recaptcha` | S | Verify reCAPTCHA/hCaptcha tokens via HTTP transport trait |
 | rack-attack | (already `Bindles/rack-attack`) | — | Throttling: existing repo, keep aligned |
@@ -483,9 +486,9 @@ crates) are not repeated here.
 | truncate_html | `truncate-html` | — | Done in Wave 7. |
 | htmlentities | `html-entities` | — | Done in Wave 7. |
 | twitter-text | `twitter-text` | M | Extract mentions/hashtags/URLs, weighted length, validate |
-| jbuilder | `jbuilder` | M | JSON template builder DSL |
+| jbuilder | (done: `jbuilder`) | — | JSON template builder DSL on the top-20 board. |
 | jsonapi-serializer | `jsonapi-serializer` | M | JSON:API compound documents, links, meta |
-| view_component | `view-component` | M | Component structs with templates and slots |
+| view_component | (done: `view-component`) | — | Component structs with templates and slots on the top-20 board. |
 | cells | `cells` | M | View models with partial rendering |
 | draper | `draper` | S | Decorators/presenters |
 | liquid | `liquid` | L | Liquid template engine (Shopify) |
@@ -513,7 +516,7 @@ crates) are not repeated here.
 | eu_central_bank | `exchange-rates` | S | ECB rate feed parser on top of `money` |
 | i18n-tasks | `i18n-tasks` | M | Missing/unused translation key audit |
 | rails-i18n | `rails-i18n` | M | Locale data (dates, plurals, errors) |
-| globalize / mobility | `mobility` | M | Translated attributes with fallbacks |
+| globalize / mobility | (done: `mobility`) | — | Translated attributes and fallbacks on the top-20 board. |
 | geocoder | `geocoder` | M | Pluggable geocoding client + result normalization |
 | monetize | (on board: `money`) | — | Parsing/currency detection in `money` |
 
@@ -525,13 +528,13 @@ crates) are not repeated here.
 | sidekiq-unique-jobs | `unique-jobs` | M | Job uniqueness locks for active-job |
 | sidekiq batches | `active-job-batches` | M | Batch callbacks on Sidekiq keys |
 | light-service | `light-service` | S | Action pipelines with expects/promises/next_context |
-| dry-monads | `dry-monads` | M | Result/Maybe/Try types with do-notation helpers |
+| dry-monads | (done: `dry-monads`) | — | Result/Maybe/Try types on the top-20 board. |
 | wisper-sidekiq | `wisper-async` | S | Async event delivery adapter for `wisper` |
-| noticed | `noticed` | M | Notifications (database, mail, custom channels) |
-| public_activity | `public-activity` | M | Activity feed records + target tracking |
+| noticed | (done: `noticed`) | — | Notifications on the top-20 board. |
+| public_activity | (done: `public-activity`) | — | Activity feed records on the top-20 board. |
 | ahoy | `ahoy` | M | Visit/event analytics tracking |
-| impressionist | `impressionist` | S | Impression counters + unique views |
-| lograge | `lograge` | S | Single-line structured request logs + axum middleware |
+| impressionist | (done: `impressionist`) | — | Impression counters on the top-20 board. |
+| lograge | (done: `lograge`) | — | Structured request logs on the top-20 board. |
 | request_store | (done on board) | — | `request-store` crate |
 | reform | `reform` | M | Form objects: validation + population + sync |
 | wicked | `wizard` | — | Done in Wave 7. |
@@ -545,7 +548,10 @@ crates) are not repeated here.
 
 - Board: 35 cards (24 wave cards + W5 integration + 6 Wave 6 cards + 4 Wave 7
   cards), 41 catalog crates, ~175h estimated (129h + 34h + 12h); waves W1–W7.
-- Backlog: 56 remaining gems, ~173h+ estimated (after 4 Wave 7 items landed).
-- Combined workload: 100+ gems, 350h+ of work; Wave 7 continues the backlog and
-  the remaining backlog is ready for the next board.
+- Backlog: 62 open gems remain after marking the rows delivered by the
+  workspace crates and the six extra standalone Rails ports; 26 rows are done
+  or already covered by existing repositories.
+- Combined workload: 150 planned targets remain across both workspaces (62
+  Rails gems and 88 Python packages); they are listed as not started in
+  `docs/PORT_READINESS.md`.
 

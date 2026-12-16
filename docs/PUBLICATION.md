@@ -17,15 +17,16 @@ published `markdown` crate installs it from Git.
 ## Unified catalog
 
 The single, detailed list of every port is [`docs/PORT_CATALOG.md`](PORT_CATALOG.md)
-and its site rendering is <https://bindles-rust-ports-7k5h3q.freebuff.site/catalog>. It covers all 111
+and its site rendering is <https://bindles-rust-ports-7k5h3q.freebuff.site/catalog>. It covers all 112
 entries on one alphabetical list and has a detailed record for each: the
 61 Rails workspace crates (41 Rails catalog
 crates and 20 top-20 Rails crates, 20 of them
 with live standalone repositories), 39 Python catalog crates, the
-6 extra standalone Rails ports, the four earlier Rust crates
+6 extra standalone Rails ports, the 5 earlier Rust crates
 and `ironauth`, with workspace source, standalone status, documentation links,
 manifest metadata, dependencies, features, tests and README outline. All entries have live standalone repositories; this document remains the
-publication and deployment checklist.
+publication and deployment checklist. The completeness audit is in
+[`docs/PORT_READINESS.md`](PORT_READINESS.md).
 
 
 - Live site: <https://bindles-rust-ports-7k5h3q.freebuff.site>
@@ -170,7 +171,7 @@ None. Every catalog entry has a live standalone repository.
 ## Site and map sync
 
 - `Bindles/rust-ports` is synced from <https://bindles-rust-ports-7k5h3q.freebuff.site/packages/site-repo.tar.gz.base64.txt>.
-  It holds the 231-page static site, tests, link checker, deploy manifest and
+  It holds the 232-page static site, tests, link checker, deploy manifest and
   the base64 source archives under `public/packages/`.
 - `Bindles/bindles` is synced from <https://bindles-rust-ports-7k5h3q.freebuff.site/packages/bindles-repo.tar.gz.base64.txt>.
   It holds the updated README map, `RELEASE.md` and `QUALITY.md`.
@@ -191,12 +192,13 @@ None. Every catalog entry has a live standalone repository.
 
 ## Earlier ports
 
-The earlier four crates and the Go auth port remain on the site and map:
+The earlier 5 Rust ports and the Go auth port remain on the site and map:
 
 - `active-job` — <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/active-job> — <https://github.com/Bindles/active-job>
 - `toggles` — <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/toggles> — <https://github.com/Bindles/toggles>
 - `inbound-email` — <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/inbound-email> — <https://github.com/Bindles/inbound-email>
 - `fictory` — <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/fictory> — <https://github.com/Bindles/fictory>
+- `iron` (Rust framework) — <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/iron> · <https://iron.freebuff.site> — <https://github.com/Bindles/iron>
 - `ironauth` (Go auth port) — <https://bindles-rust-ports-7k5h3q.freebuff.site/blog/go-auth-port> — <https://github.com/Bindles/ironauth>
 
 ## Additional Rails ports on the same site (6)
@@ -215,11 +217,12 @@ These Rails ports share the same site, map and format. Each has its own standalo
 - `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
   `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
   the 100 built crate records and their standalone repository trees, the
-  source archives for all 100 workspace crates, the merged
-  231-page site repository, map repository and deploy folder in
+  source archives for all 100 workspace crates plus the 6 extra
+  standalone Rails archives rebuilt from `remote-ports/`, the merged
+  232-page site repository, map repository and deploy folder in
   `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
-  all 231 pages and internal links.
+  all 232 pages and internal links.
 - `cd /tmp/railspy-export/verify && cargo test --workspace --all-features --offline`
   compiles and tests all 100 built crate records together (path deps substituted
   for the two git deps).

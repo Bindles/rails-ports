@@ -31,7 +31,8 @@ crates document every public item with Rust doc comments and enable
 20 top-20 Rails gem crates also live in this workspace
 under `crates/<name>` with READMEs, tests, guides, posts and source archives.
 All of them have live standalone repositories. See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
-list of every port, plus the
+list of every port and the [readiness audit](docs/PORT_READINESS.md)
+for completeness and gaps, plus the
 [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map), [web catalog](https://bindles-rust-ports-7k5h3q.freebuff.site/catalog),
 [docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and

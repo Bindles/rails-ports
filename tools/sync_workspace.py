@@ -128,7 +128,8 @@ crates document every public item with Rust doc comments and enable
 {len(pc.TOP20_RAILS_CRATES)} top-20 Rails gem crates also live in this workspace
 under `crates/<name>` with READMEs, tests, guides, posts and source archives.
 {top20_text} See the [unified port catalog](docs/PORT_CATALOG.md) for one detailed
-list of every port{catalog_extra}, plus the
+list of every port{catalog_extra} and the [readiness audit](docs/PORT_READINESS.md)
+for completeness and gaps, plus the
 [port map]({pc.SITE_URL}/map), [web catalog]({pc.SITE_URL}/catalog),
 [docs]({pc.SITE_URL}/docs/), [blog]({pc.SITE_URL}/blog/),
 [`docs/PUBLICATION.md`](docs/PUBLICATION.md) and
@@ -385,7 +386,8 @@ def publication_doc(
     else:
         unified_tail = (
             "All entries have live standalone repositories; this document remains the\n"
-            "publication and deployment checklist."
+            "publication and deployment checklist. The completeness audit is in\n"
+            "[`docs/PORT_READINESS.md`](PORT_READINESS.md)."
         )
         pending_section = (
             "## Pending standalone repositories (0)\n\n"
@@ -432,7 +434,7 @@ entries on one alphabetical list and has a detailed record for each: the
 {workspace_rails_total} Rails workspace crates ({built_rails_catalog} Rails catalog
 crates and {n['top20']} top-20 Rails crates, {live_top20} of them
 with live standalone repositories), {n['workspace_python']} Python catalog crates, the
-{len(extra_standalone)} extra standalone Rails ports, the four earlier Rust crates
+{len(extra_standalone)} extra standalone Rails ports, the {n['earlier']} earlier Rust crates
 and `ironauth`, with workspace source, standalone status, documentation links,
 manifest metadata, dependencies, features, tests and README outline. {unified_tail}
 """ + f"""
@@ -496,12 +498,13 @@ Live: {live_names}.{python_note}
 
 ## Earlier ports
 
-The earlier four crates and the Go auth port remain on the site and map:
+The earlier {n['earlier']} Rust ports and the Go auth port remain on the site and map:
 
 - `active-job` — <{pc.SITE_URL}/docs/active-job> — <https://github.com/Bindles/active-job>
 - `toggles` — <{pc.SITE_URL}/docs/toggles> — <https://github.com/Bindles/toggles>
 - `inbound-email` — <{pc.SITE_URL}/docs/inbound-email> — <https://github.com/Bindles/inbound-email>
 - `fictory` — <{pc.SITE_URL}/docs/fictory> — <https://github.com/Bindles/fictory>
+- `iron` (Rust framework) — <{pc.SITE_URL}/docs/iron> · <https://iron.freebuff.site> — <https://github.com/Bindles/iron>
 - `ironauth` (Go auth port) — <{pc.SITE_URL}/blog/go-auth-port> — <https://github.com/Bindles/ironauth>
 
 ## Additional Rails ports on the same site ({len(extra_ports)})
@@ -515,7 +518,8 @@ These Rails ports share the same site, map and format. {extra_section_intro}
 - `python3 tools/build_release.py` clones or refreshes `Bindles/rust-ports` and
   `Bindles/bindles` in `/tmp/ref-rust-ports` and `/tmp/ref-bindles`, then rebuilds
   the {built_total} built crate records and their standalone repository trees, the
-  source archives for all {n['workspace']} workspace crates, the merged
+  source archives for all {n['workspace']} workspace crates plus the 6 extra
+  standalone Rails archives rebuilt from `remote-ports/`, the merged
   {site_pages}-page site repository, map repository and deploy folder in
   `/tmp/railspy-export`.
 - `cd /tmp/railspy-export/site-repo && bun test && bun check-links.mjs` checks
@@ -547,7 +551,13 @@ def main():
     if len(headings) != len(records) or set(headings) != {r["name"] for r in records}:
         raise ValueError("unified catalog detail headings do not match its records")
     (ROOT / "docs" / "PORT_CATALOG.md").write_text(markdown)
-    print(f"workspace READMEs, docs/PUBLICATION.md and docs/PORT_CATALOG.md updated ({len(records)} entries)")
+    import readiness  # noqa: PLC0415
+
+    (ROOT / "docs" / "PORT_READINESS.md").write_text(readiness.render(records))
+    print(
+        f"workspace READMEs, docs/PUBLICATION.md, docs/PORT_CATALOG.md and "
+        f"docs/PORT_READINESS.md updated ({len(records)} entries)"
+    )
 
 
 if __name__ == "__main__":

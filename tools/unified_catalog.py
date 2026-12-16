@@ -5,7 +5,7 @@ The catalog combines:
   - 41 Rails catalog crates and 39 Python catalog crates from the publication catalog;
   - 20 top-20 Rails crates in the workspace with standalone repositories;
   - 6 additional Rails ports with standalone repositories;
-  - 4 earlier Rust crates and the ironauth Go auth port.
+  - 5 earlier Rust ports (including iron) and the ironauth Go auth port.
 
 It is the single source for docs/PORT_CATALOG.md and the site's /catalog page.
 """
@@ -99,6 +99,24 @@ EARLIER_PORTS = [
         "version": "0.1.0",
         "is_go_auth": False,
         "publication_note": "Earlier standalone repository, kept on the shared site and map with a full guide and overview page.",
+    },
+    {
+        "name": "iron",
+        "label": "iron",
+        "group": "earlier",
+        "layer": "Earlier Rust framework",
+        "kind": "Earlier Rust framework",
+        "language": "Rust",
+        "description": "Rails-shaped web framework on tokio and axum: resources routing, controllers, an ORM, migrations, ERB views, sessions, CSRF, auth, jobs, caching and admin.",
+        "upstream": "Rails conventions and batteries (Action Controller, ActiveRecord, Action View, Active Job, Action Mailer and Devise-shaped auth) for Rust.",
+        "repo": "iron",
+        "repo_url": f"{pc.GITHUB_ORG}/iron",
+        "docs_url": f"{pc.SITE_URL}/docs/iron",
+        "blog_url": None,
+        "overview_url": "https://iron.freebuff.site",
+        "version": "0.1.0",
+        "is_go_auth": False,
+        "publication_note": "Earlier standalone Rust framework repository with its own manual and site at iron.freebuff.site, kept on the shared map, guide index and unified catalog.",
     },
     {
         "name": "ironauth",
@@ -427,6 +445,7 @@ def _earlier_record(item: dict) -> dict:
         "dev_dependencies": meta.get("dev_dependencies", []),
         "features": meta.get("features", []),
         "test_count": meta.get("test_count"),
+        "test_note": meta.get("test_note"),
         "test_files": meta.get("test_files", []),
         "readme_sections": meta.get("readme_sections", []),
         "manifest_kind": kind,
@@ -535,7 +554,10 @@ def _facts(r: dict, as_html: bool) -> list[tuple[str, str]]:
         facts.append(("Dev dependencies", (code_list(r["dev_dependencies"]) if r["dev_dependencies"] else "none") + "."))
         facts.append(("Features", (code_list(r["features"]) if r["features"] else "none") + "."))
         files = code_list(r["test_files"]) if r["test_files"] else "none"
-        facts.append(("Tests", f"{r['test_count']} repository test functions; files: {files}; command: {code(r['test_command'])}."))
+        test_line = f"{r['test_count']} repository test functions; files: {files}; command: {code(r['test_command'])}."
+        if r.get("test_note"):
+            test_line += " " + esc(r["test_note"])
+        facts.append(("Tests", test_line))
         outline = " · ".join(esc(h) for h in r["readme_sections"]) if r["readme_sections"] else "README sections linked above"
         facts.append(("README outline", outline + "."))
     elif mk == "go":
@@ -584,7 +606,8 @@ def render_markdown(records: list[dict]) -> str:
         "READMEs, `tools/port_catalog.py` and the shared site metadata. Run "
         "`python3 tools/sync_workspace.py` to regenerate it. The same records "
         f"render on the site at <{CATALOG_URL}>; the concise table view is at "
-        f"<{pc.SITE_URL}/map>.",
+        f"<{pc.SITE_URL}/map>. Completeness evidence and backlog gaps are in "
+        "[`docs/PORT_READINESS.md`](PORT_READINESS.md).",
         "",
         f"All {s['workspace']} workspace crates document every public item with Rust doc "
         "comments, enable `#![warn(missing_docs)]`, and pass strict rustdoc checks "

@@ -1,5 +1,8 @@
 [workspace]
 resolver = "2"
+exclude = [
+    "remote-ports",
+]
 members = [
     "crates/accept-language",
     "crates/blueprinter",
