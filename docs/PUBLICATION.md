@@ -10,6 +10,8 @@ listed below. The Python crates in the first publication batch were selected
 for broad utility and strong test coverage; `markupsafe` followed because the
 published `markdown` crate installs it from Git.
 
+The 20 new top-20 Rails gem crates (`omniauth`, `doorkeeper`, `jbuilder`, `httparty`, `carrierwave`, `public-activity`, `enumerize`, `view-component`, `rack-cors`, `impressionist`, `useragent`, `noticed`, `lograge`, `meta-tags`, `strong-migrations`, `counter-cache`, `dry-types`, `mobility`, `dry-monads`, `vcr`) live in the `Bindles/rails-ports` workspace under `crates/<name>`. They have READMEs, tests, guides, how-and-why posts, source archives and rows in the Bindles map. No standalone GitHub repository was created for them yet because of GitHub's repository creation limit.
+
 - Live site: <https://bindles-rust-ports-7k5h3q.freebuff.site>
 - Port map: <https://bindles-rust-ports-7k5h3q.freebuff.site/map>
 - Docs index: <https://bindles-rust-ports-7k5h3q.freebuff.site/docs/>

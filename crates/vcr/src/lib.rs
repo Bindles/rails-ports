@@ -198,9 +198,13 @@ impl Recorder {
 
     /// Replay the first unused matching interaction and mark it used.
     pub fn play(&mut self, request: &Request) -> Result<Response, VcrError> {
+        let mut matching_request = request.clone();
+        matching_request
+            .headers
+            .retain(|name, _| !self.is_filtered(name));
         let mut matched_used = false;
         for (index, interaction) in self.cassette.interactions.iter().enumerate() {
-            if !matches(&interaction.request, request, &self.matchers) {
+            if !matches(&interaction.request, &matching_request, &self.matchers) {
                 continue;
             }
             let used = self.used.get(index).copied().unwrap_or(false);
@@ -229,7 +233,7 @@ impl Recorder {
             RecordMode::Once if self.recorded_any || !self.cassette.interactions.is_empty() => {
                 return Err(VcrError::AlreadyRecorded);
             }
-            RecordMode::All if !self.recorded_any => {
+            RecordMode::All => {
                 self.cassette.interactions.clear();
                 self.used.clear();
             }

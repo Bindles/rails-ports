@@ -17,6 +17,8 @@ This file is the workload. It has two layers:
 
 ## Delivery log
 
+- **Top 20 wave (2026-12-16)** — 20 more Rails gems ported in this workspace: `omniauth`, `doorkeeper`, `jbuilder`, `httparty`, `carrierwave`, `public-activity`, `enumerize`, `view-component`, `rack-cors`, `impressionist`, `useragent`, `noticed`, `lograge`, `meta-tags`, `strong-migrations`, `counter-cache`, `dry-types`, `mobility`, `dry-monads`, `vcr`. Each has `Cargo.toml`, `src/lib.rs` with a runnable doctest, `tests/basic.rs` and `README.md`. Workspace CI runs `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo test --workspace --all-features --locked`. Guides, how-and-why posts, source archives, the site map, `Bindles/rust-ports/TOP20.md` and the `Bindles/bindles` map README are updated. Not published to crates.io yet.
+
 - **W0** — workspace, frozen manifests, lockfile, contracts, stubs. Stub
   workspace check passed.
 - **W1** — all 6 cards delivered (147 tests). Integration pass on the combined
@@ -135,6 +137,31 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 
 Total board: **31 cards (24 wave cards + W5 integration + 6 Wave 6 cards), 37
 crates, ~163 estimated hours (129h + 34h)**. Backlog below adds 60+ gems.
+
+### Top 20 wave (2026-12-16)
+
+| Wave | Card | Ports (gem) | Crate(s) | Est. | Status |
+|---|---|---|---|---|---|
+| Top 20 | omniauth | omniauth | `omniauth` | — | DONE |
+| Top 20 | doorkeeper | doorkeeper | `doorkeeper` | — | DONE |
+| Top 20 | jbuilder | jbuilder | `jbuilder` | — | DONE |
+| Top 20 | httparty | httparty | `httparty` | — | DONE |
+| Top 20 | carrierwave | carrierwave | `carrierwave` | — | DONE |
+| Top 20 | public-activity | public-activity | `public-activity` | — | DONE |
+| Top 20 | enumerize | enumerize | `enumerize` | — | DONE |
+| Top 20 | view-component | view-component | `view-component` | — | DONE |
+| Top 20 | rack-cors | rack-cors | `rack-cors` | — | DONE |
+| Top 20 | impressionist | impressionist | `impressionist` | — | DONE |
+| Top 20 | useragent | useragent | `useragent` | — | DONE |
+| Top 20 | noticed | noticed | `noticed` | — | DONE |
+| Top 20 | lograge | lograge | `lograge` | — | DONE |
+| Top 20 | meta-tags | meta-tags | `meta-tags` | — | DONE |
+| Top 20 | strong-migrations | strong-migrations | `strong-migrations` | — | DONE |
+| Top 20 | counter-cache | counter-cache | `counter-cache` | — | DONE |
+| Top 20 | dry-types | dry-types | `dry-types` | — | DONE |
+| Top 20 | mobility | mobility | `mobility` | — | DONE |
+| Top 20 | dry-monads | dry-monads | `dry-monads` | — | DONE |
+| Top 20 | vcr | vcr | `vcr` | — | DONE |
 
 ## Cards
 
