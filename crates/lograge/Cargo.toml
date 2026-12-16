@@ -1,0 +1,10 @@
+[package]
+name = "lograge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Single-line request logs shaped like the lograge gem: base fields, parameter filtering, custom fields and level mapping."
+readme = "README.md"
+keywords = ["rails", "lograge", "logging", "rustports"]

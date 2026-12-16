@@ -1,0 +1,10 @@
+[package]
+name = "noticed"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Notification pipeline shaped like the noticed gem: recipients, params, channels, read state and grouping."
+readme = "README.md"
+keywords = ["rails", "noticed", "notifications", "rustports"]

@@ -1,0 +1,10 @@
+[package]
+name = "meta-tags"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Meta tag builder shaped like the meta-tags gem: title, description, canonical, Open Graph, Twitter, escaping and removal."
+readme = "README.md"
+keywords = ["rails", "meta-tags", "seo", "rustports"]
