@@ -1151,8 +1151,64 @@ switch and the map and site updates.
     readme = pattern.sub(lambda _m: new_section, readme, count=1)
     readme_path.write_text(readme)
 
-    # Keep the existing release checklist intact; other Rails batches track
-    # their own repository setup before release.
+    # Release checklist: include the extra Rails ports that share the site.
+    release_path = bindles / "RELEASE.md"
+    release = release_path.read_text()
+    extras = remote_extras(crates)
+    standalone_extras = [c for c in extras if "/rails-ports/tree/" not in crate_repo_url(c)]
+    workspace_extras = [c for c in extras if "/rails-ports/tree/" in crate_repo_url(c)]
+    extra_lines = [
+        f"## Additional Rails ports ({len(extras)})",
+        "",
+        "These Rails ports share the same site, map and documentation set. They",
+        "stay at 0.1.0 and install from git until a later crates.io release.",
+        "",
+        f"### Standalone Rails repositories ({len(standalone_extras)})",
+        "",
+        "| Crate | Repository | Version now | Notes |",
+        "|---|---|---|---|",
+    ]
+    for c in standalone_extras:
+        url = crate_repo_url(c)
+        extra_lines.append(
+            f"| `{c['label']}` | [{url}]({url}) | 0.1.0 | Single-crate repository, independent. |"
+        )
+    extra_lines.extend([
+        "",
+        f"### Top-20 Rails workspace crates ({len(workspace_extras)})",
+        "",
+        "These crates live in the `rails-ports` workspace under `crates/<name>` with",
+        "README, tests, guide, how-and-why post and source archive. Standalone",
+        "repositories are pending GitHub's repository creation limit.",
+        "",
+        "| Crate | Source | Version now | Notes |",
+        "|---|---|---|---|",
+    ])
+    for c in workspace_extras:
+        url = crate_repo_url(c)
+        extra_lines.append(
+            f"| `{c['name']}` | [{url}]({url}) | 0.1.0 | Workspace crate in `rails-ports`; standalone repository pending. |"
+        )
+    extra_lines.extend([
+        "",
+        f"Each crate has a README, tests, CI or workspace tests, a guide, a how-and-why",
+        f"post and a source archive on <{PROD_URL}/packages/>.",
+        "",
+    ])
+    extra_section = "\n".join(extra_lines) + "\n"
+    erpattern = re.compile(
+        r"## Additional Rails ports \(\d+\)\n.*?(?=## Before the first release \(once\))",
+        re.S,
+    )
+    if erpattern.search(release):
+        release = erpattern.sub(lambda _m: extra_section, release, count=1)
+    else:
+        rmarker = "## Before the first release (once)"
+        if rmarker in release:
+            release = release.replace(rmarker, extra_section + rmarker, 1)
+        else:
+            release = release.rstrip() + "\n\n" + extra_section
+    release_path.write_text(release)
 
     # Quality scorecard: record this pass.
     quality_path = bindles / "QUALITY.md"
