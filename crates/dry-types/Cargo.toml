@@ -1,0 +1,10 @@
+[package]
+name = "dry-types"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Typed coercions and constraints shaped like dry-types: strings, integers, floats, booleans and bounds."
+readme = "README.md"
+keywords = ["rails", "dry-types", "types", "rustports"]
