@@ -87,6 +87,8 @@ pub const JWT_SECRET: &[u8] = b"pystack-demo-jwt-secret-change-me";
 pub const JWT_ISSUER: &str = "axum-pystack";
 /// Lifetime of an issued JWT in seconds.
 pub const TOKEN_TTL: u64 = 3_600;
+/// Maximum PBKDF2 round count accepted by `POST /passwords/verify`.
+pub const MAX_VERIFY_ROUNDS: u32 = 1_000_000;
 /// Embedded RSS 2.0 fixture served by the feed routes.
 pub const FEED_XML: &str = include_str!("fixture.xml");
 
@@ -190,6 +192,11 @@ fn now_unix_i64() -> i64 {
     i64::try_from(now_unix()).unwrap_or(i64::MAX)
 }
 
+fn password_hash_rounds(hash: &str) -> Option<u32> {
+    let rest = hash.strip_prefix("$pbkdf2-sha256$")?;
+    rest.split('$').next()?.parse().ok()
+}
+
 #[derive(Debug, Deserialize)]
 struct SessionRequest {
     user: String,
@@ -288,6 +295,9 @@ async fn verify_password(
     payload: Result<Json<VerifyPasswordRequest>, JsonRejection>,
 ) -> Result<Json<Value>, ApiError> {
     let VerifyPasswordRequest { password, hash } = parse_json(payload)?;
+    if password_hash_rounds(&hash).is_some_and(|rounds| rounds > MAX_VERIFY_ROUNDS) {
+        return Err(ApiError::bad_request("password hash rounds too high"));
+    }
     let verification =
         tokio::task::spawn_blocking(move || pbkdf2_sha256::verify_password(&password, &hash))
             .await
@@ -435,6 +445,9 @@ async fn stats(Path(raw): Path<String>) -> Result<Json<Value>, ApiError> {
     let n: i64 = raw
         .parse()
         .map_err(|_| ApiError::bad_request("n must be a 64-bit integer"))?;
+    if n < 0 {
+        return Err(ApiError::bad_request("n must be non-negative"));
+    }
     Ok(Json(json!({
         "value": n,
         "comma": intcomma(n),

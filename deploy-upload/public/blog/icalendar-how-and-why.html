@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>icalendar: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="iCalendar (RFC 5545) parsing and generation shaped like the icalendar gem: calendars, events, todos, alarms, line folding and escaping.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/icalendar">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>icalendar: how it works, and why</h1>
+    <p class="sub">iCalendar (RFC 5545) parsing and generation shaped like the icalendar gem: calendars, events, todos, alarms, line folding and escaping.</p>
+<p>iCalendar (RFC 5545) parsing and generation for Rust, shaped like the Ruby <a href="https://github.com/icalendar/icalendar"><code>icalendar</code></a> gem.</p>
+<p><strong>Ports:</strong> <code>icalendar</code> gem.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>iCalendar (RFC 5545) parsing and generation shaped like the icalendar gem: calendars, events, todos, alarms, line folding and escaping. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use chrono::{TimeZone, Utc};
+use icalendar::{Calendar, DateTimeSpec, Event};
+
+let mut calendar = Calendar::new();
+let mut event = Event::new(
+    "Sprint planning",
+    DateTimeSpec::Utc(Utc.with_ymd_and_hms(2026, 12, 15, 9, 0, 0).single().unwrap()),
+);
+event.uid = Some("standup-1@example.com".into());
+event.rrule = Some("FREQ=WEEKLY;BYDAY=MO,TU".into());
+calendar.add_event(event);
+
+let ics = calendar.to_ical(); // CRLF, folded at 75 octets
+let parsed = Calendar::parse(&amp;ics).unwrap();
+assert_eq!(parsed.events[0].summary.as_deref(), Some("Sprint planning"));</code></pre>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>Parsing accepts CRLF or LF, folded lines (leading space or tab), quoted parameters (<code>TZID="Europe/Paris"</code>, <code>CN="Doe, John: Jr."</code>), and skips <code>VTIMEZONE</code>, <code>VJOURNAL</code> and any unknown component including nested lines.</li><li><code>DTSTART</code> and <code>DTEND</code> serialize <code>Date</code> values with <code>VALUE=DATE</code>; zoned values carry <code>TZID=...</code>; UTC values end in <code>Z</code>; floating values have no suffix.</li><li><code>EXDATE</code> accepts comma-separated values and multiple lines. On output, consecutive values with the same kind (and same <code>TZID</code>) are grouped onto one <code>EXDATE</code> line.</li><li>Text values (<code>SUMMARY</code>, <code>DESCRIPTION</code>, <code>LOCATION</code>, <code>CATEGORIES</code>, <code>UID</code>, alarm text, <code>PRODID</code>) are escaped/unescaped per RFC 5545 (<code>\\</code>, <code>\;</code>, <code>\,</code>, <code>\n</code>). Unknown properties keep their raw value, escapes included.</li><li>Output folds every content line at 75 octets (continuation lines start with a space and are at most 75 octets) and never splits a UTF-8 character. Every line ends with CRLF.</li><li><code>Calendar::new()</code> uses <code>PRODID:-//rails-ports//icalendar 0.1//EN</code> and <code>VERSION:2.0</code>; a missing <code>VERSION</code>/<code>PRODID</code> in input keeps those defaults.</li><li><code>DateTimeSpec::to_utc()</code> treats <code>Floating</code> as UTC wall-clock time, <code>Date</code> as midnight UTC, and <code>Zoned</code> through <code>chrono-tz</code> (earliest instant for ambiguous DST times; <code>None</code> for unknown zones or nonexistent DST times).</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li><code>VTODO</code> has no alarm list in 0.1; a <code>VALARM</code> nested in a <code>VTODO</code> is ignored on parse and not produced on write.</li><li><code>RRULE</code>, <code>DURATION</code>, <code>URL</code>, <code>UID</code>, <code>BDAY</code> and <code>REV</code>-style values are kept as text; recurrence expansion and duration arithmetic are left to other crates.</li><li><code>TZID</code> values are not validated on parse; <code>VTIMEZONE</code> definitions are skipped rather than interpreted.</li><li>Single-valued properties keep the first occurrence; duplicate lines are ignored. Multiple <code>VCALENDAR</code> roots keep the first calendar.</li><li>Control characters in user-supplied raw property values/names/params are replaced with spaces on output so one value cannot inject another line.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/icalendar">icalendar guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/icalendar">source on GitHub</a>, or the <a href="https://github.com/Bindles/icalendar/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/icalendar">Read the icalendar guide</a> · <a href="https://github.com/Bindles/icalendar">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

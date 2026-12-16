@@ -367,6 +367,23 @@ async fn password_hash_and_verify_routes() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body_json(&body), json!({"error": "invalid password hash"}));
+
+    let high_rounds = "$pbkdf2-sha256$1000001$c2FsdA$YywoEuRtRgQQK6dhjp1tfS.BKPYma0oDJk0qBGC33LM";
+    let high_payload = json!({"password": password, "hash": high_rounds}).to_string();
+    let (status, headers, body) = send(
+        &app,
+        Method::POST,
+        "/passwords/verify",
+        Some(&high_payload),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_json_response(&headers);
+    assert_eq!(
+        body_json(&body),
+        json!({"error": "password hash rounds too high"})
+    );
 }
 
 #[tokio::test]
@@ -667,6 +684,11 @@ async fn stats_formatting() {
             "duration": "42 seconds",
         })
     );
+
+    let (status, headers, body) = send(&app, Method::GET, "/stats/-42", None, None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_json_response(&headers);
+    assert_eq!(body_json(&body), json!({"error": "n must be non-negative"}));
 
     let (status, headers, body) = send(&app, Method::GET, "/stats/not-a-number", None, None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);

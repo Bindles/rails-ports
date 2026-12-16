@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mail: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="RFC 5322 and MIME email parsing shaped like the mail gem: headers, encoded words, addresses, dates, multipart bodies, transfer encodings, charsets and attachments.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/mail">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Rails gem port</p>
+    <h1>mail: how it works, and why</h1>
+    <p class="sub">RFC 5322 and MIME email parsing shaped like the mail gem: headers, encoded words, addresses, dates, multipart bodies, transfer encodings, charsets and attachments.</p>
+<p>RFC 5322 and MIME email parsing in Rust.</p>
+<p><strong>Ports:</strong> the core of the <a href="https://github.com/mikel/mail"><code>mail</code></a> gem — headers, RFC 2047 encoded words, addresses, dates, multipart bodies, transfer encodings, charsets and attachments.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>RFC 5322 and MIME email parsing shaped like the mail gem: headers, encoded words, addresses, dates, multipart bodies, transfer encodings, charsets and attachments. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use mail::Message;
+
+let raw = b"From: Alice &lt;alice@example.com&gt;\r\n\
+            To: bob@example.com\r\n\
+            Subject: =?UTF-8?Q?Caf=C3=A9?=\r\n\
+            \r\n\
+            Hi Bob!\r\n";
+let message = Message::parse(raw).unwrap();
+
+assert_eq!(message.subject().as_deref(), Some("Café"));
+assert_eq!(message.from()[0].address, "alice@example.com");
+assert_eq!(message.text_body().as_deref(), Some("Hi Bob!\r\n"));</code></pre>
+<p>The crate has no file or network I/O: <code>Message::parse</code> takes raw bytes.</p>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul><li><strong>Headers</strong>: the header block ends at the first blank line. Folded lines (starting with space or tab) are joined with one space. A line without <code>:</code> (or with whitespace in the header name) is <code>MalformedHeader</code>.</li><li><strong>Encoded words</strong>: <code>B</code>/<code>Q</code> (case-insensitive), adjacent encoded words separated only by whitespace are joined without the whitespace, malformed encoded words stay literal. Charsets: UTF-8, US-ASCII, ISO-8859-1, Windows-1252; any other charset falls back to lossy UTF-8.</li><li><strong>Addresses</strong>: comments are stripped, quoted display names are unescaped, RFC 2047 display names are decoded, and group syntax (<code>Team: a@x, b@x;</code>) is handled best-effort by dropping the group label and keeping the members.</li><li><strong>Dates</strong>: RFC 2822 via <code>chrono</code>; trailing parenthesised comments and repeated whitespace are tolerated. An unparseable date yields <code>None</code> and never fails the message.</li><li><strong>Content-Type</strong>: media type normalized to lowercase; quoted parameter values are unescaped; missing or invalid type falls back to <code>text/plain</code>. <code>charset</code> is lowercased; text parts without a charset default to <code>us-ascii</code>. <code>filename</code> comes from <code>Content-Disposition</code> and falls back to the Content-Type <code>name</code> parameter; RFC 2047 filenames are decoded.</li><li><strong>Multipart</strong>: recursive splitting on the boundary parameter; a missing boundary is <code>MissingBoundary</code>, a missing closing <code>--boundary--</code> is <code>InvalidMultipart</code>. Preamble, epilogue and the line ending before a boundary are discarded. Nested multiparts are flattened depth-first into <code>parts()</code>.</li><li><strong>Transfer encodings</strong>: <code>base64</code> (whitespace ignored, padded or unpadded), <code>quoted-printable</code> (soft breaks removed, <code>=XX</code> decoded, malformed <code>=</code> kept literally); <code>7bit</code>, <code>8bit</code>, <code>binary</code> and absent pass raw bytes through.</li><li><strong>Attachments</strong>: a leaf is an attachment when its disposition is <code>attachment</code> or it has a filename. <code>text_body</code>/<code>html_body</code> skip attachments.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Parses one message at a time (no mbox splitting).</li><li>Quoted local parts (<code>"a b"@example.com</code>) are not parsed specially, and addresses are not validated against RFC 5322 grammar.</li><li>Comments are stripped; they are not promoted to display names.</li><li>RFC 2231 parameter continuations (<code>filename*=UTF-8''...</code>) are not decoded.</li><li><code>message/rfc822</code> parts are treated as leaf attachments, not parsed recursively.</li><li>Header bytes are decoded as lossy UTF-8 before unfolding.</li><li><code>Part::text()</code> on a non-text part without a charset decodes as lossy UTF-8; invalid base64 makes <code>Part::text()</code> return <code>None</code> and <code>decoded_body()</code> return <code>Err(MailError::InvalidBase64)</code>.</li><li>Groups: the group label is dropped and members are parsed as plain mailboxes; nested groups are not supported.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/mail">mail guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/mail">source on GitHub</a>, or the <a href="https://github.com/Bindles/mail/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/mail">Read the mail guide</a> · <a href="https://github.com/Bindles/mail">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

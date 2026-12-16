@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tabulate guide — python package port — Bindles Rust</title>
+  <meta name="description" content="Plain-text and HTML tables with headers, alignment and numeric detection shaped like tabulate.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/tabulate">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · tabulate 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>tabulate</h1>
+    <p class="sub">Plain-text and HTML tables with headers, alignment and numeric detection shaped like tabulate.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/tabulate">GitHub</a> ·
+      <a href="https://github.com/Bindles/tabulate#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/tabulate-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/tabulate/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour">Behaviour</a> · <a href="#divergences-and-limits-from-python-tabulate">Divergences and limits from Python tabulate</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Plain-text and HTML tables with headers, alignment and numeric detection, shaped like Python's <code>tabulate</code> package.</p>
+<p><strong>Ports:</strong> tabulate (PyPI: <code>tabulate</code>)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+tabulate = { git = "https://github.com/Bindles/tabulate" }</code></pre>
+<p>Dependencies: none.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use tabulate::{tabulate, Alignment, Table, TableFormat};
+
+fn main() {
+    let rows = vec![
+        vec!["Alice".to_string(), "30".to_string()],
+        vec!["Bob".to_string(), "7".to_string()],
+    ];
+
+    // Free function, default Plain format.
+    assert_eq!(
+        tabulate(&amp;rows, Some(&amp;["Name", "Age"])).unwrap(),
+        "Name   Age\nAlice   30\nBob      7"
+    );
+
+    // Builder with a format and alignment overrides.
+    let out = Table::new(&amp;rows)
+        .headers(&amp;["Name", "Age"])
+        .format(TableFormat::Pipe)
+        .align(Alignment::Center)
+        .tabulate()
+        .unwrap();
+    assert_eq!(
+        out,
+        "| Name  | Age |\n| :---: | :-: |\n| Alice | 30  |\n|  Bob  |  7  |"
+    );
+
+    // Headerless GitHub table, rendered as Markdown.
+    let markdown = Table::new(&amp;rows)
+        .format(TableFormat::Github)
+        .align_columns(&amp;[Alignment::Left, Alignment::Right])
+        .tabulate()
+        .unwrap();
+    assert_eq!(markdown, "| Alice | 30 |\n| Bob   |  7 |");
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td><code>TableFormat</code></td><td><code>Plain</code> (default), <code>Simple</code>, <code>Github</code>, <code>Grid</code>, <code>Pipe</code>, <code>Html</code>. Derives <code>Copy</code>, <code>Clone</code>, <code>Eq</code>, <code>Hash</code>, <code>Default</code>.</td></tr><tr><td><code>Alignment</code></td><td><code>Left</code>, <code>Right</code>, <code>Center</code>.</td></tr><tr><td><code>TabulateError</code></td><td><code>ColumnCountMismatch { row, expected, got }</code> (1-based data row number) and <code>InvalidFormat(String)</code> (reserved; not produced by built-in formats). Implements <code>Display</code> and <code>std::error::Error</code>.</td></tr><tr><td><code>Table::new(&amp;[Vec&lt;String&gt;])</code></td><td>Create a table from data rows; the table owns a copy. <code>Table::default()</code> is an empty table.</td></tr><tr><td><code>.headers(&amp;[&amp;str])</code></td><td>Set header cells. An empty slice removes headers.</td></tr><tr><td><code>.format(TableFormat)</code></td><td>Choose the output format (default <code>Plain</code>).</td></tr><tr><td><code>.align(Alignment)</code></td><td>Override every column's alignment and clear earlier per-column overrides.</td></tr><tr><td><code>.align_columns(&amp;[Alignment])</code></td><td>Per-column overrides; shorter lists leave the remaining columns to <code>.align</code> or detection. Extra entries are ignored. Replaces the previous list.</td></tr><tr><td><code>.tabulate() -&gt; Result&lt;String, TabulateError&gt;</code></td><td>Render, or report the first row-width mismatch.</td></tr><tr><td><code>tabulate(rows, headers)</code></td><td>Free function: default <code>Plain</code> format. <code>headers: Option&lt;&amp;[&amp;str]&gt;</code>; <code>None</code> or <code>&amp;[]</code> means no headers.</td></tr></tbody></table></div>
+<h2 id="behaviour">Behaviour</h2>
+<h3 id="input-and-errors">Input and errors</h3>
+<ul><li>Every row must have the same number of cells as the headers (when present) or the first data row. The first mismatch is returned as <code>ColumnCountMismatch { row, expected, got }</code>, where <code>row</code> is the 1-based data row number (<code>1</code> is the first row in the input).</li><li>Validation runs for every format, including <code>Html</code>, before rendering.</li><li>A table with zero columns renders as <code>""</code>: no rows and no headers, an empty header slice, or rows with zero cells. Header-only tables render the header normally.</li></ul>
+<h3 id="widths-and-padding">Widths and padding</h3>
+<ul><li>Width is the maximum <code>chars().count()</code> of the header cell and all data cells in that column. Widths count Unicode scalar values, not bytes and not terminal display columns.</li><li>Each cell is padded with spaces to its column width using the column alignment:<ul><li><code>Left</code>: text then spaces (<code>"Name "</code> for width 5, <code>"Bob  "</code> for width 5).</li><li><code>Right</code>: spaces then text (<code>" 30"</code>, <code>"  7"</code> for width 3).</li><li><code>Center</code>: half the padding on the left, the rest on the right (odd padding puts the extra space on the right).</li></ul></li><li>Header cells use the column alignment but are not considered when detecting numeric columns.</li><li>Text-format lines keep their padding, including trailing spaces when the last column is left- or center-aligned and shorter than its width. Lines are joined with <code>\n</code>; no trailing newline is added.</li></ul>
+<h3 id="numeric-detection">Numeric detection</h3>
+<ul><li>A column is right-aligned by default when it has at least one non-empty data cell and every non-empty data cell parses as an <code>i64</code> or a finite <code>f64</code>.</li><li>Leading <code>+</code>/<code>-</code>, decimals, exponents, <code>.5</code> and <code>5.</code> are accepted; surrounding spaces, underscores, thousands separators, hex, <code>NaN</code>, <code>inf</code> and overflow (<code>1e999</code>) are not numbers.</li><li>Empty cells are ignored. A column whose data cells are all empty, or that has no data rows, is left-aligned.</li><li>Headers never affect detection: <code>Age</code> with values <code>30</code> and <code>7</code> is right-aligned; a numeric-looking header above text data stays left-aligned.</li></ul>
+<h3 id="formats">Formats</h3>
+<p>For <code>headers = ["Name", "Age"]</code>, <code>rows = [["Alice", "30"], ["Bob", "7"]]</code> (widths 5 and 3; Name left, Age numeric right):</p>
+<div class="table-wrap"><table><thead><tr><th>Format</th><th>Output</th></tr></thead><tbody><tr><td><code>Plain</code></td><td><code>Name   Age</code>&lt;br&gt;<code>Alice   30</code>&lt;br&gt;<code>Bob      7</code></td></tr><tr><td><code>Simple</code></td><td><code>Name   Age</code>&lt;br&gt;<code>-----  ---</code>&lt;br&gt;<code>Alice   30</code>&lt;br&gt;<code>Bob      7</code></td></tr><tr><td><code>Github</code></td><td><code>\| Name  \| Age \|</code>&lt;br&gt;<code>\| ----- \| --- \|</code>&lt;br&gt;<code>\| Alice \|  30 \|</code>&lt;br&gt;<code>\| Bob   \|   7 \|</code></td></tr><tr><td><code>Grid</code></td><td><code>+-------+-----+</code>&lt;br&gt;<code>\| Name  \| Age \|</code>&lt;br&gt;<code>+-------+-----+</code>&lt;br&gt;<code>\| Alice \|  30 \|</code>&lt;br&gt;<code>+-------+-----+</code>&lt;br&gt;<code>\| Bob   \|   7 \|</code>&lt;br&gt;<code>+-------+-----+</code></td></tr><tr><td><code>Pipe</code></td><td><code>\| Name  \| Age \|</code>&lt;br&gt;<code>\| :---- \| --: \|</code>&lt;br&gt;<code>\| Alice \|  30 \|</code>&lt;br&gt;<code>\| Bob   \|   7 \|</code></td></tr><tr><td><code>Html</code></td><td><code>&lt;table&gt;</code> with <code>&lt;thead&gt;</code>/<code>&lt;tbody&gt;</code>, one <code>&lt;th&gt;</code>/<code>&lt;td&gt;</code> per line carrying <code>align="left\|right\|center"</code>, and cell text escaped for <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, <code>"</code></td></tr></tbody></table></div>
+<ul><li><code>Plain</code>: header line (if any) and data lines, no separator.</li><li><code>Simple</code>: like <code>Plain</code>, with a dash line under the header. Without headers there is no dash line.</li><li><code>Github</code>: every row is <code>"| " + padded cells joined by " | " + " |"</code>; with headers, a dash separator line follows the header. Without headers there is no separator.</li><li><code>Grid</code>: a full grid. A border is <code>"+"</code> plus <code>width + 2</code> dashes per column joined by <code>"+"</code>. With headers: border, header, border, then each data row followed by a border. Without headers: border, first row, border, second row, border, and so on.</li><li><code>Pipe</code>: rows and headers like <code>Github</code>, with separator cells of exactly the column width: Left <code>:</code> + <code>-</code>×(width−1), Right <code>-</code>×(width−1) + <code>:</code>, Center <code>:</code> + <code>-</code>×(width−2) + <code>:</code> (width 1 is <code>:</code> for every alignment; width 0 is empty). The separator appears only with headers.</li><li><code>Html</code>: <code>&lt;thead&gt;</code> only when headers are present, <code>&lt;tbody&gt;</code> only when there are data rows, and an <code>align</code> attribute on every <code>&lt;th&gt;</code> and <code>&lt;td&gt;</code>. Only <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, <code>"</code> are escaped (<code>'</code> is left as is); cell text is not padded. Text formats never escape cell text.</li></ul>
+<h3 id="alignment-overrides">Alignment overrides</h3>
+<ul><li><code>.align(a)</code> sets the alignment for every column and clears any per-column list.</li><li><code>.align_columns(&amp;[...])</code> sets entries for the first columns; columns beyond the list use <code>.align</code> (if set) or detection. Extra entries are ignored. Calling it again replaces the list.</li><li>A column with an explicit override never uses detection.</li></ul>
+<h2 id="divergences-and-limits-from-python-tabulate">Divergences and limits from Python <code>tabulate</code></h2>
+<ul><li>Only the six formats above. There are no custom format strings, user-defined line separators, ANSI colour handling, float formatting (<code>floatfmt</code>), integer formatting, missing-value strings, multiline rows or automatic <code>bytes</code>/<code>str</code> handling. Header cells are always <code>&amp;str</code>; data cells are always <code>String</code>.</li><li><code>.headers(&amp;[])</code> means "no headers" (Python treats an empty header sequence as no headers too, but here it is also equivalent to <code>None</code>).</li><li>Detection ignores the header cell; a header-only table is left-aligned.</li><li><code>InvalidFormat</code> exists in the error enum for API stability but built-in formats never return it.</li><li>Widths use scalar counts, so wide CJK characters and emoji count as one column and combining marks as separate columns.</li><li>Newlines embedded in a cell are emitted verbatim in text formats and inside HTML cell content; they do not start a new table row.</li><li>No trailing newline is added, and text-format padding is not trimmed.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite (34 integration tests plus 3 doctests) pins the output of all six formats for the sample table, covers headerless and header-only tables, empty and zero-width tables, all alignment overrides and their interaction, mismatch errors and their row numbers, HTML escaping, numeric detection edge cases, Pipe marker widths, grid borders, single-column tables, Unicode and emoji widths, trailing padding, and builder copy semantics.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/tabulate/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/tabulate">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

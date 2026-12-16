@@ -5,11 +5,12 @@ Rust ports of Python ecosystem packages, shaped for the `axum` / `tower` /
 Axum app. Each crate keeps the Python package's concepts, defaults and
 well-known behaviours, expressed as an idiomatic, panic-free Rust API.
 
-**Published:** all 35 crates are uploaded as standalone GitHub repositories
-with READMEs, MIT licenses, CI workflows, source archives, guides and
-how-and-why posts. See the [port map][site-map], [docs][site-docs],
-[blog][site-blog] and [`docs/PUBLICATION.md`](../docs/PUBLICATION.md) for
-every repository and link.
+**Publication:** site guides, how-and-why posts and source archives exist
+for all 35 crates. On GitHub, 11 standalone Python
+repositories (`babel`, `bleach`, `dateutil`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`) are live; the other 24 are pending GitHub's limit
+of 10 new repositories per UTC hour. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
+[docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/) and
+[`docs/PUBLICATION.md`](../docs/PUBLICATION.md).
 
 ## Crates
 

@@ -56,7 +56,7 @@ curl -X POST http://127.0.0.1:3000/render \
 
 The library exposes `app()` (default demo keys), `app_with_state(AppState)`
 and the constants `SESSION_KEY`, `SESSION_SALT`, `SESSION_MAX_AGE`,
-`JWT_SECRET`, `JWT_ISSUER`, `TOKEN_TTL` and `FEED_XML`.
+`JWT_SECRET`, `JWT_ISSUER`, `TOKEN_TTL`, `MAX_VERIFY_ROUNDS` and `FEED_XML`.
 
 | Method | Path | Request | Success result |
 |---|---|---|---|
@@ -65,13 +65,13 @@ and the constants `SESSION_KEY`, `SESSION_SALT`, `SESSION_MAX_AGE`,
 | `POST` | `/session` | `{"user":"..."}` | `{"token":"..."}`. Timestamped `itsdangerous` token, valid for 3600 seconds. Blank users get `400`. |
 | `GET` | `/session/{token}` | Path segment | `{"claims":{"user":"..."}}`, or `401` when the token is tampered, malformed or expired. |
 | `POST` | `/passwords` | `{"password":"..."}` | `{"hash":"$pbkdf2-sha256$29000$..."}` with a fresh random salt. |
-| `POST` | `/passwords/verify` | `{"password":"...","hash":"..."}` | `{"valid":true}` or `{"valid":false}`. Malformed hashes give `400` (`"malformed password hash"`); out-of-range rounds give `400` (`"invalid password hash"`). |
+| `POST` | `/passwords/verify` | `{"password":"...","hash":"..."}` | `{"valid":true}` or `{"valid":false}`. Malformed hashes give `400` (`"malformed password hash"`); out-of-range rounds give `400` (`"invalid password hash"`); hashes above 1,000,000 rounds give `400` (`"password hash rounds too high"`) before any hashing work starts. |
 | `POST` | `/tokens` | `{"sub":"...","role":"..."}`; `role` defaults to `"member"` | `{"token":"...","expires_at":<unix seconds>}`. HS256 JWT with `iss` `axum-pystack` and a 3600-second lifetime. Blank `sub` or `role` gives `400`. No authentication is checked, so any caller can request any role. |
 | `GET` | `/me` | `Authorization: Bearer <jwt>` | `{"claims":{...},"algorithm":"HS256"}`. Requires a valid signature, issuer `axum-pystack`, `sub`, `exp`. Missing, invalid, expired or wrong-issuer tokens give `401`. |
 | `POST` | `/totp` | `{"secret":"<base32>","at":<unix seconds optional>}` | `{"code":"324550","uri":"otpauth://totp/PyStack%3Ademo%40example.com?..."}`. `at` defaults to the current time. Invalid base32 gives `400`. |
 | `POST` | `/totp/verify` | `{"secret":"<base32>","code":"...","at":<unix seconds optional>}` | `{"valid":true}` or `{"valid":false}`. There is no drift window. Invalid base32 gives `400`. |
 | `POST` | `/render` | `{"markdown":"..."}` | `{"html":"..."}`. Pipe tables are enabled; the HTML is cleaned with an allow-list. |
-| `GET` | `/stats/{n}` | Integer path segment | `{"value","comma","word","ordinal","size_decimal","duration"}` for `intcomma`, `intword`, `ordinal`, `naturalsize(n, false)` and `naturaldelta(n)`. Non-integers give `400`. |
+| `GET` | `/stats/{n}` | Non-negative integer path segment | `{"value","comma","word","ordinal","size_decimal","duration"}` for `intcomma`, `intword`, `ordinal`, `naturalsize(n, false)` and `naturaldelta(n)`. Non-integers and negative values give `400`. |
 | `GET` | `/feed` | — | Parsed RSS fixture: `feed_type`, `title`, `link`, `description`, `language`, `entry_count`, `entry_count_human` and `entries` with `title`, `link`, `published`, `authors`, `categories`. |
 | `GET` | `/feed/table` | — | `text/plain; charset=utf-8` GitHub table with `Title`, `Link` and `Published` columns. |
 
@@ -91,8 +91,10 @@ for a missing or non-JSON `Content-Type`, and `413` for a body over Axum's
   an expired token all return the same `401` message.
 - **Passwords:** hashes use PBKDF2-HMAC-SHA256 with 29,000 rounds, passlib
   format and a 16-byte random salt. Hashing and verification run on Tokio's
-  blocking thread pool so they do not stall async workers. Wrong passwords
-  return `200` with `{"valid":false}`, not an error.
+  blocking thread pool so they do not stall async workers. Stored hashes above
+  `MAX_VERIFY_ROUNDS` (1,000,000) are rejected with `400` before any hashing
+  work starts. Wrong passwords return `200` with `{"valid":false}`, not an
+  error.
 - **JWTs:** tokens are HS256 only. `GET /me` allows only HS256, requires issuer
   `axum-pystack` and claims `sub` and `exp`, and applies zero leeway.
 - **TOTP:** 6 digits, 30-second step and SHA-1, matching PyOTP defaults. The
@@ -105,9 +107,10 @@ for a missing or non-JSON `Content-Type`, and `413` for a body over Axum's
   on `th` and `td`. Script and other disallowed tags are escaped as text
   (not removed), and links with a disallowed scheme such as `javascript:`
   lose their `href`.
-- **Stats:** `ordinal` does not add thousands separators (`1234567th`).
-  `naturalsize` uses decimal units (`1.2 MB`). `naturaldelta` reports
-  `14 days` for 1,234,567 seconds.
+- **Stats:** `n` must be a non-negative 64-bit integer; negative values and
+  non-integers return `400`. `ordinal` does not add thousands separators
+  (`1234567th`). `naturalsize` uses decimal units (`1.2 MB`). `naturaldelta`
+  reports `14 days` for 1,234,567 seconds.
 - **Feed:** the RSS 2.0 fixture is embedded with `include_str!`. Dates are
   rendered as RFC 3339 in UTC (`+00:00`). The GitHub table has a header row,
   a separator row and one row per entry, with no trailing newline.

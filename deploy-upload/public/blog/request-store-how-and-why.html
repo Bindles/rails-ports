@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>request-store: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Request-scoped key-value storage shaped like the request_store gem, built on tokio task-locals, with an optional axum middleware.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/request-store">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Rails gem port</p>
+    <h1>request-store: how it works, and why</h1>
+    <p class="sub">Request-scoped key-value storage shaped like the request_store gem, built on tokio task-locals, with an optional axum middleware.</p>
+<p>Request-scoped key-value storage for Rust, built on Tokio task-locals.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/steveklabnik/request_store"><code>request_store</code></a> gem.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Request-scoped key-value storage shaped like the request_store gem, built on tokio task-locals, with an optional axum middleware. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>#[tokio::main]
+async fn main() {
+    let user = request_store::scope(async {
+        request_store::set("user_id", 42);
+        request_store::get("user_id")
+    })
+    .await;
+
+    assert_eq!(user, Some(serde_json::json!(42)));
+    assert_eq!(request_store::get("user_id"), None); // scope ended
+}</code></pre>
+<h2 id="axum-middleware">axum middleware</h2>
+<p>Enable the <code>axum</code> feature:</p>
+<pre><code>[dependencies]
+request-store = { git = "https://github.com/Bindles/request-store", features = ["axum"] }
+axum = "0.8"</code></pre>
+<pre><code>use axum::{middleware, routing::get, Router};
+
+async fn handler() -&gt; String {
+    let id = request_store::get_str("request_id").unwrap_or_else(|| "none".to_owned());
+    format!("request {id} on {} {}", request_store::get_str("method").unwrap(), request_store::get_str("path").unwrap())
+}
+
+let app: Router = Router::new()
+    .route("/hello", get(handler))
+    .layer(middleware::from_fn(request_store::middleware));</code></pre>
+<p>For each request the middleware starts a fresh scope, stores:</p>
+<ul><li><code>method</code> — the request method (<code>GET</code>, <code>POST</code>, ...);</li><li><code>path</code> — the request path without the query string;</li><li><code>request_id</code> — the trimmed <code>x-request-id</code> request header, when that header is present and valid UTF-8.</li></ul>
+<p>It then runs the handler inside the scope. If <code>request_id</code> is in the store after the handler returns, it is written to the <code>x-request-id</code> response header. Handlers can read and change the same store with <code>get</code>, <code>set</code>, <code>remove</code>, <code>clear</code>, and <code>snapshot</code>.</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li><strong>Not a thread-local.</strong> The gem uses <code>Thread.current</code>; this crate uses Tokio task-locals, so concurrent requests on one thread each see their own store.</li><li><strong>JSON values.</strong> The gem allows any Ruby object; here values are JSON so they stay simple and sendable. There is no typed getter beyond <code>get_str</code>.</li><li><strong>Empty header is trimmed to <code>""</code>.</strong> An <code>x-request-id</code> of only whitespace is valid UTF-8, so it is stored as <code>""</code> and echoed as an empty header, following the "store the trimmed header" rule literally.</li><li><strong>Response header overwrite.</strong> When <code>request_id</code> is stored, the middleware inserts <code>x-request-id</code> on the response, replacing any value the handler set.</li><li><strong>Invalid header bytes are ignored.</strong> A non-UTF-8 <code>x-request-id</code> does not set <code>request_id</code>; the request still runs normally.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>Spawned tasks (<code>tokio::spawn</code>) do not inherit the store. Pass values to spawned work explicitly.</li><li>Spawning a task from inside a scope and waiting for it inside that scope is fine: the spawned task sees no store, and the parent keeps its own.</li><li>Task-locals are per future <code>scope</code>, not per OS thread; do not expect values to leak into other futures.</li><li>No persistence, no cross-process sharing, no time-to-live. Use a cache or database for that.</li><li><code>tokio</code> task-locals require running inside a Tokio runtime.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/request-store">request-store guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/request-store">source on GitHub</a>, or the <a href="https://github.com/Bindles/request-store/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/request-store">Read the request-store guide</a> · <a href="https://github.com/Bindles/request-store">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

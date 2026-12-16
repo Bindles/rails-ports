@@ -9,5 +9,4 @@ description = "URL rule matching and building with converters, methods and redir
 
 [dependencies]
 thiserror.workspace = true
-form_urlencoded.workspace = true
 percent-encoding.workspace = true

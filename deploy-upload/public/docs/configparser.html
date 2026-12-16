@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>configparser guide — python package port — Bindles Rust</title>
+  <meta name="description" content="INI config parsing/writing with DEFAULT inheritance, interpolation and typed getters shaped like Python configparser.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/configparser">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · configparser 0.1.0 · MIT · MSRV 1.89 · Python package port</p>
+    <h1>configparser</h1>
+    <p class="sub">INI config parsing/writing with DEFAULT inheritance, interpolation and typed getters shaped like Python configparser.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/configparser">GitHub</a> ·
+      <a href="https://github.com/Bindles/configparser#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/configparser-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/configparser/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour">Behaviour</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Strict INI parsing and writing with <code>DEFAULT</code> inheritance, <code>BasicInterpolation</code> and typed getters, shaped like Python's standard-library <code>configparser</code>.</p>
+<p><strong>Ports:</strong> configparser (Python standard library)</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+configparser = { git = "https://github.com/Bindles/configparser" }</code></pre>
+<p>Dependencies: <code>thiserror</code>.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use configparser::ConfigParser;
+
+fn main() {
+    let mut cfg = ConfigParser::new();
+    cfg.read_str(
+        "[DEFAULT]\n\
+         timeout = 30\n\
+         \n\
+         [server]\n\
+         host = localhost\n\
+         base = 8080\n\
+         port = %(base)s\n",
+    )
+    .unwrap();
+
+    assert_eq!(cfg.sections(), vec!["server".to_string()]);
+    assert_eq!(cfg.get("server", "host").unwrap().as_deref(), Some("localhost"));
+    assert_eq!(cfg.get("server", "port").unwrap().as_deref(), Some("8080"));
+    assert_eq!(cfg.get_int("server", "port").unwrap(), Some(8080));
+    assert_eq!(cfg.get_int("server", "timeout").unwrap(), Some(30));
+
+    cfg.set("server", "workers", "4").unwrap();
+    assert_eq!(cfg.get_int("server", "workers").unwrap(), Some(4));
+    println!("{}", cfg.write_string());
+}</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td><code>ConfigParser::new()</code></td><td>Empty parser (<code>Default</code> is the same).</td></tr><tr><td><code>read_str(&amp;str)</code></td><td>Parse and merge INI text; atomic on parse errors.</td></tr><tr><td><code>sections()</code></td><td>Non-<code>DEFAULT</code> section names in first-seen order.</td></tr><tr><td><code>has_section(&amp;str)</code></td><td><code>true</code> for existing sections other than <code>DEFAULT</code>.</td></tr><tr><td><code>options(&amp;str)</code></td><td>Sorted visible option names (own options plus inherited <code>DEFAULT</code>).</td></tr><tr><td><code>has_option(&amp;str, &amp;str)</code></td><td>Whether an option exists or is inherited.</td></tr><tr><td><code>get_raw(&amp;str, &amp;str)</code></td><td>Raw value with inheritance and no interpolation (<code>Ok(None)</code> if absent).</td></tr><tr><td><code>get(&amp;str, &amp;str)</code></td><td>Value with inheritance and <code>BasicInterpolation</code> (<code>Ok(None)</code> if absent).</td></tr><tr><td><code>get_int(&amp;str, &amp;str)</code></td><td><code>Option&lt;i64&gt;</code> (whitespace ignored).</td></tr><tr><td><code>get_float(&amp;str, &amp;str)</code></td><td><code>Option&lt;f64&gt;</code>; non-finite values are rejected.</td></tr><tr><td><code>get_bool(&amp;str, &amp;str)</code></td><td><code>Option&lt;bool&gt;</code> from <code>1/yes/true/on</code> and <code>0/no/false/off</code>.</td></tr><tr><td><code>set(&amp;str, &amp;str, &amp;str)</code></td><td>Set a raw value in an existing section, creating or replacing the option.</td></tr><tr><td><code>add_section(&amp;str)</code></td><td>Add an empty section (rejects duplicates, <code>DEFAULT</code>, empty names).</td></tr><tr><td><code>remove_section(&amp;str)</code></td><td>Remove a section; returns whether it existed (<code>DEFAULT</code> is never removed).</td></tr><tr><td><code>remove_option(&amp;str, &amp;str)</code></td><td>Remove an own option; returns whether it existed.</td></tr><tr><td><code>write_string()</code></td><td>Render canonical INI text.</td></tr><tr><td><code>ConfigParserError</code></td><td><code>Parse</code>, <code>DuplicateSection</code>, <code>DuplicateOption</code>, <code>NoSection</code>, <code>NoOption</code>, <code>Interpolation</code>, <code>InvalidValue</code>.</td></tr></tbody></table></div>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><strong>Sections.</strong> <code>[name]</code> on a non-indented line. Inner whitespace is trimmed; names are case-sensitive. <code>sections()</code> excludes <code>DEFAULT</code> and keeps first-seen order.</li><li><strong>Options.</strong> <code>key = value</code> or <code>key: value</code>; the first <code>=</code> or <code>:</code> splits the line. Keys are trimmed and lowercased; lookups lowercase the requested option name. Values are trimmed. Quotes are kept as written.</li><li><strong>Comments and blanks.</strong> Lines whose first non-space character is <code>#</code> or <code>;</code> are ignored, as are blank lines. There are no inline comments: <code>a = b # c</code> stores <code>b # c</code>.</li><li><strong>Continuation lines.</strong> A line starting with a space or tab that is not blank or a comment continues the previous option: its surrounding whitespace is stripped and it is appended with <code>\n</code>. Blank and comment lines inside a value do not end the continuation. Comment/blank lines do not reset the previous option.</li><li><strong>Strict duplicates.</strong> A repeated section header gives <code>DuplicateSection</code>; a repeated option (after lowercasing) in the same section gives <code>DuplicateOption</code>. Duplicate <code>DEFAULT</code> headers are duplicate sections.</li><li><strong>DEFAULT inheritance.</strong> Options from the exact section <code>DEFAULT</code> are visible in every other section unless overridden. <code>get</code> and <code>get_raw</code> return inherited values; <code>options</code> merges inherited names; <code>has_option</code> sees them. <code>has_section("DEFAULT")</code> is <code>false</code>, <code>get("DEFAULT", ...)</code> accesses it directly, and <code>remove_option</code> on a section removes only that section's own option (an inherited option gives <code>Ok(false)</code>).</li><li><strong>Interpolation.</strong> <code>get</code> applies <code>BasicInterpolation</code>: <code>%%</code> becomes <code>%</code> and <code>%(option)s</code> inserts the referenced value from the same section (own option first, then <code>DEFAULT</code>), resolved recursively. <code>get_raw</code> never interpolates. References are case-insensitive. Cycles are detected and reported as <code>Interpolation</code> errors, and nested references deeper than 10 levels give an <code>Interpolation</code> error. Missing options, empty names, unterminated <code>%(...)s</code>, references without the trailing <code>s</code>, and a bare <code>%</code> are all <code>Interpolation</code> errors. The error's <code>option</code> field is the lowercased option passed to <code>get</code>.</li><li><strong>Typed getters.</strong> <code>get_int</code> trims and parses <code>i64</code>. <code>get_float</code> trims and parses <code>f64</code>, rejecting <code>NaN</code> and infinities. <code>get_bool</code> trims and accepts (case-insensitive) <code>1/yes/true/on</code> and <code>0/no/false/off</code>. Missing options give <code>Ok(None)</code>; bad values give <code>InvalidValue</code> with <code>expected</code> set to <code>"integer"</code>, <code>"float"</code> or <code>"boolean"</code>.</li><li><strong>Writing.</strong> <code>write_string</code> emits <code>[DEFAULT]</code> first when it has options, then all other sections sorted by name, with options sorted by lowercased key as <code>key = value</code>. Lines after the first line of a multi-line value are prefixed with one space. Sections are separated by one blank line; non-empty output ends with <code>\n</code>. An empty parser, or one with only an empty <code>DEFAULT</code>, gives <code>""</code>.</li><li><strong>Errors and merging.</strong> A failed <code>read_str</code> leaves the parser unchanged. A second successful <code>read_str</code> merges into the parser and gives <code>DuplicateSection</code> when a section already exists. Lookup on an unknown section gives <code>NoSection</code>; an unknown option gives <code>Ok(None)</code>.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Only <code>DEFAULT</code> inheritance and <code>BasicInterpolation</code> are implemented. There are no custom delimiters, custom comment prefixes, value converters, <code>allow_no_value</code>, extended interpolation or section proxies.</li><li>Keys are always lowercased (<code>optionxform</code> is fixed).</li><li>Quotes around values are never stripped.</li><li>Indentation is recognized as leading spaces or tabs only.</li><li><code>add_section</code> rejects <code>DEFAULT</code> and empty/whitespace-only names with <code>Parse</code>.</li><li><code>NoOption</code> exists in the error enum for callers that want it, but normal lookups return <code>Ok(None)</code> for a missing option.</li><li>A value set with <code>set</code> that ends with <code>\n</code> cannot round-trip through <code>write_string</code>, because its trailing continuation line is blank and blank lines are skipped when reading.</li><li><code>read_str</code> accepts CRLF (<code>\r\n</code>) and normalizes it to <code>\n</code>; a lone <code>\r</code> is not a line separator.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<p>The suite covers parsing, comments, CRLF, continuations, strict duplicates, parse errors, <code>DEFAULT</code> inheritance and overrides, interpolation (including cycles, malformed sequences and the depth limit), typed getters, mutation methods, exact <code>write_string</code> output and round trips.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/configparser/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/configparser">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

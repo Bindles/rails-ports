@@ -165,8 +165,9 @@ CARGO_TARGET_DIR=/tmp/py-target/<card> cargo clippy -p <crate> --all-targets --a
 | W2 | 2026-12-15 | 32 changed, all inside owns | 0 | 0 | 0 (286 passed, 0 failed) | 0 | DONE — integrator changed `tenacity` exponential waits to use the previous wait (100/200/400/800/1000 ms) and clarified the contract |
 | W3 | 2026-12-15 | 24 changed, all inside owns | 0 | 0 | 0 (267 passed, 0 failed) | 0 | DONE — integrator corrected the `tabulate` Plain/Simple spacing literals in the contract |
 | W4 | 2026-12-15 | 29 changed: 27 inside owns; `docs/CONTRACTS.md` + `TASKS.md` only by integrator | 0 | 0 | 0 (222 passed, 0 failed) | 0 | DONE — integrator corrected the `deepdiff` tail-removal order prose in the contract (highest index first) |
-| W5 | 2026-12-16 | 6 changed: 5 in `examples/axum-pystack/**`; `TASKS.md` only by integrator | 0 | 0 | 0 (965 passed, 0 failed) | 0 | DONE — wrote the `axum-pystack` router, embedded RSS fixture, entry point, 11 integration tests, 1 doctest and README; live curl checks passed on `/health`, `/slug`, `/stats`, `/feed`, `/feed/table`, `/render`, `/session`, `/tokens` + `/me`, `/totp`, 404 and bad JSON; post-audit fixes preserved JSON rejection statuses (400/413/415/422), added a JSON 405 fallback, moved PBKDF2 to `spawn_blocking`, and clarified the README auth and error notes |
-| W6 | 2026-12-16 | 15 card files, all inside owns; `Cargo.toml`, `Cargo.lock`, `docs/CONTRACTS.md`, `README.md`, `TASKS.md` only by integrator | 0 | 0 | 0 (1013 passed, 0 failed) | 0 | DONE — added Wave 6 contracts and frozen manifests for `babel`, `num2words`, `titlecase` and `pyphen`; 4 parallel cards delivered 44 integration tests + 4 doctests; integrator fixed `es_ES` currency USD layout to suffix with `US$` to match the contract table; all four README quick-start snippets compiled and ran; post-audit fixes made titlecase `SUBPHRASE` case-sensitive and independent of `small_first_last`, aligned callback/README/contract text, rejected malformed pyphen English tags, and expanded the curated pyphen word list |
+| W5 | 2026-12-16 | 6 example files, all inside owns; `TASKS.md` only by integrator | 0 | 0 | 0 (965 passed, 0 failed) | 0 | DONE — wrote the `axum-pystack` router, embedded RSS fixture, entry point, 11 integration tests, 1 doctest and README; live curl checks passed on `/health`, `/slug`, `/stats`, `/feed`, `/feed/table`, `/render`, `/session`, `/tokens` + `/me`, `/totp`, 404 and bad JSON; post-audit fixes preserved JSON rejection statuses (400/413/415/422), added a JSON 405 fallback, moved PBKDF2 to `spawn_blocking`, and clarified the README auth and error notes |
+| W6 | 2026-12-16 | 19 card files, all inside owns; `Cargo.toml`, `Cargo.lock`, `docs/CONTRACTS.md`, `README.md`, `TASKS.md` only by integrator | 0 | 0 | 0 (1013 passed, 0 failed) | 0 | DONE — added Wave 6 contracts and frozen manifests for `babel`, `num2words`, `titlecase` and `pyphen`; 4 parallel cards delivered 44 integration tests + 4 doctests; integrator fixed `es_ES` currency USD layout to suffix with `US$` to match the contract table; all four README quick-start snippets compiled and ran; post-audit fixes made titlecase `SUBPHRASE` case-sensitive and independent of `small_first_last`, aligned callback/README/contract text, rejected malformed pyphen English tags, and expanded the curated pyphen word list |
+| Final | 2026-12-16 | 36 workspace members: 35 crates + 1 example | 0 | 0 | 0 (1013 passed, 0 failed, 0 ignored) | 0 | DONE — full gate: 887 tests + 126 doctests = 1013 passed; `axum-pystack` 11 tests + 1 doctest; counts match the board: 29 cards, 35 crates + 1 example, 179 hours, 92 backlog items |
 
 ## Backlog — more Python packages to port
 
@@ -270,7 +271,9 @@ dependencies before dispatch. Sizes: S ≈ 2–4 h, M ≈ 4–8 h, L ≈ 8–16 
 
 Backlog count: 92 items.
 
-- **Publication pass** — all 35 crates uploaded as standalone
-  GitHub repositories with READMEs, CI, source archives, guides and
-  how-and-why posts; site, map README and workspace docs synced. See
-  `../docs/PUBLICATION.md`.
+- **Publication pass** — site pages, archives, guides and how-and-why posts
+  are ready for all 35 crates; 11 standalone GitHub
+  repositories (`babel`, `bleach`, `dateutil`, `itsdangerous`, `jsonschema`, `jwt`, `markdown`, `markupsafe`, `requests`, `tabulate`, `werkzeug`) are live and 24 are pending GitHub's limit of
+  10 new repositories per UTC hour. The shared site now has
+  214 pages; map README, workspace docs and `docs/PUBLICATION.md` are
+  synced. See `../docs/PUBLICATION.md`.

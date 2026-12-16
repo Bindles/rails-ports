@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>double-entry guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="An in-memory double-entry ledger with accounts, transfers, lines and running balances shaped like the double_entry gem.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/double-entry">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · double-entry 0.1.0 · MIT · MSRV 1.89 · Rails gem port</p>
+    <h1>double-entry</h1>
+    <p class="sub">An in-memory double-entry ledger with accounts, transfers, lines and running balances shaped like the double_entry gem.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/double-entry">GitHub</a> ·
+      <a href="https://github.com/Bindles/double-entry#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/double-entry-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/double-entry/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#rails-to-rust">Rails to Rust</a> · <a href="#quick-start">Quick start</a> · <a href="#rules">Rules</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>An in-memory double-entry ledger with accounts, transfers, lines and running balances for Rust.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/envato/double_entry"><code>double_entry</code></a> gem.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+double-entry = { git = "https://github.com/Bindles/double-entry" }</code></pre>
+<p>Zero third-party runtime dependencies. Version 0.1.0; the core is framework-neutral.</p>
+<h2 id="rails-to-rust">Rails to Rust</h2>
+<div class="table-wrap"><table><thead><tr><th>double_entry gem</th><th>This crate</th></tr></thead><tbody>
+<tr><td><code>config.define_accounts</code></td><td><code>Config::new().account(...)</code></td></tr>
+<tr><td><code>accounts.define(positive_only: true)</code></td><td>the third argument of <code>Config::account</code></td></tr>
+<tr><td><code>accounts.define(currency: "AUD")</code></td><td>the currency argument of <code>Config::account</code></td></tr>
+<tr><td><code>config.define_transfers</code></td><td><code>Config::transfer(from, to, code)</code></td></tr>
+<tr><td><code>DoubleEntry.account(:savings, scope: user)</code></td><td><code>Account::new("savings", "user:1")</code></td></tr>
+<tr><td><code>DoubleEntry.transfer(amount, from:, to:, code:, metadata:)</code></td><td><code>ledger.transfer(TransferRequest::new(...))</code></td></tr>
+<tr><td><code>account.balance</code></td><td><code>ledger.balance(&amp;account)</code></td></tr>
+<tr><td>lines table</td><td><code>ledger.lines(&amp;account)</code>, <code>ledger.all_lines()</code></td></tr>
+<tr><td><code>Validation::LineCheck</code></td><td>not ported yet</td></tr>
+</tbody></table></div>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use double_entry::{Account, Config, Ledger, TransferRequest};
+
+let config = Config::new()
+    .account("checking", "USD", false)
+    .account("savings", "USD", true)
+    .transfer("checking", "savings", "deposit");
+let mut ledger = Ledger::new(config);
+let checking = Account::new("checking", "user:1");
+let savings = Account::new("savings", "user:1");
+
+let deposit = TransferRequest::new(500, checking, savings, "deposit")
+    .with_metadata("order", "42");
+let transfer = ledger.transfer(deposit).expect("transfer");
+assert_eq!(transfer.id, 1);
+assert_eq!(ledger.balance(&amp;Account::new("savings", "user:1")), Ok(500));</code></pre>
+<h2 id="rules">Rules</h2>
+<ul>
+<li>Amounts are <code>i64</code> minor units, such as cents. A transfer amount must be positive.</li>
+<li>A transfer needs a configured source account identifier, destination account identifier and business code. Anything else is rejected.</li>
+<li>Source and destination must be different accounts and must use the same currency.</li>
+<li>Every accepted transfer writes two lines: a negative line on the source and a positive line on the destination. Both carry the running balance after the line, the currency, the code and a copy of the metadata.</li>
+<li>A <code>positive_only</code> source account refuses a transfer that would make its balance negative. Other accounts may go negative.</li>
+<li>Validation, the balance checks and the overflow checks finish before the ledger changes. A rejected transfer leaves no line, no balance change and no transfer id behind.</li>
+<li>An account with no lines has balance 0. An account identifier missing from the configuration gives <code>LedgerError::UnknownAccount</code>.</li>
+<li>An empty scope is an unscoped account. Its balance is separate from every scoped account.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The ledger lives in memory. There is no database schema, migration, SQL adapter, persistence or account-balance cache.</li>
+<li><code>&amp;mut self</code> on <code>transfer</code> serializes writers inside one process. There is no <code>lock_accounts</code> block and no multi-process locking.</li>
+<li>Metadata values are strings, not JSON arrays. There is no line check, account fixer or reconciliation job yet.</li>
+<li>Refunds, reversals and scheduled transfers are not ported.</li>
+<li>Axum and Iron adapters, a persistent adapter and <code>Validation::LineCheck</code> are on the port board.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/double-entry/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/double-entry">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

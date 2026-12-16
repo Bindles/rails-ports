@@ -26,6 +26,69 @@ TOPICS = {
     "python": ["rustports", "python", "rust", "port"],
 }
 
+LIVE_PYTHON_REPOS = (
+    "babel",
+    "bleach",
+    "dateutil",
+    "itsdangerous",
+    "jsonschema",
+    "jwt",
+    "markdown",
+    "markupsafe",
+    "requests",
+    "tabulate",
+    "werkzeug",
+)
+
+# Six extra Rails ports that live on the shared rust-ports site and map, with
+# their own repositories and archives. They are not in the workspace crate
+# catalogs, so site generators read their display data here to keep the map,
+# landing page, doc index, blog index and Bindles README complete.
+EXTRA_REMOTE_CRATES = (
+    {
+        "name": "acts-as-list",
+        "label": "acts-as-list",
+        "repo": "acts-as-list",
+        "description": "Dense ordered lists with move operations and scoped lists shaped like the acts_as_list gem.",
+        "ports_html": '<a href="https://github.com/brendon/acts_as_list"><code>acts_as_list</code></a> gem (dense 1-based positions, move operations, scopes).',
+    },
+    {
+        "name": "ancestry",
+        "label": "ancestry",
+        "repo": "ancestry",
+        "description": "Materialized-path ids and an in-memory tree with orphan strategies shaped like the ancestry gem.",
+        "ports_html": '<a href="https://github.com/stefankroes/ancestry"><code>ancestry</code></a> gem: materialized paths, tree navigation, reparenting and orphan strategies.',
+    },
+    {
+        "name": "double-entry",
+        "label": "double-entry",
+        "repo": "double-entry",
+        "description": "An in-memory double-entry ledger with accounts, transfers, lines and running balances shaped like the double_entry gem.",
+        "ports_html": '<a href="https://github.com/envato/double_entry"><code>double_entry</code></a> gem: accounts, transfers, two-line postings and running balances.',
+    },
+    {
+        "name": "interactor-hooks",
+        "label": "interactor (hooks)",
+        "repo": "interactor",
+        "description": "Service objects with typed state, before/after/around hooks, organizers and reverse rollback, with zero dependencies.",
+        "ports_html": '<code>interactor</code> gem: typed state, hooks, organizers and rollback. A second crate for the same gem, next to <code>interactor-rs</code> above.',
+    },
+    {
+        "name": "taggable",
+        "label": "taggable",
+        "repo": "taggable",
+        "description": "Tag list parsing, in-memory taggings, counts and tag queries shaped like the acts-as-taggable-on gem.",
+        "ports_html": '<a href="https://github.com/mbleigh/acts-as-taggable-on"><code>acts-as-taggable-on</code></a> gem: tag lists, counts, queries and options.',
+    },
+    {
+        "name": "wisper-listeners",
+        "label": "wisper (listeners)",
+        "repo": "wisper",
+        "description": "Typed publish-subscribe with local, global and temporary listeners, with zero dependencies.",
+        "ports_html": '<a href="https://github.com/krisleech/wisper"><code>wisper</code></a> gem: local, global and temporary listeners. A second crate for the same gem, next to <code>wisper-rs</code> above.',
+    },
+)
+
 
 def repo_for(name: str) -> str:
     return REPO_OVERRIDES.get(name, name)
@@ -49,6 +112,98 @@ def archive_url(name: str) -> str:
 
 def github_archive_url(name: str) -> str:
     return f"{GITHUB_ORG}/{repo_for(name)}/archive/refs/heads/main.tar.gz"
+
+
+def publication_counts(crates: list[dict], include_remote_extra: bool = False) -> dict[str, int]:
+    rails = sum(1 for c in crates if c["group"] == "rails")
+    python = len(crates) - rails
+    extra = len(EXTRA_REMOTE_CRATES) if include_remote_extra else 0
+    rails += extra
+    new = len(crates) + extra
+    guides = new + 4
+    posts = new + 6
+    return {
+        "rails": rails,
+        "python": python,
+        "new": new,
+        "guides": guides,
+        "posts": posts,
+        "crates": guides,
+        "pages": guides + posts + 8,
+        "repos": new + 4 + 1,
+    }
+
+
+def load_remote_extra_crates(ref_site: Path, known_names: set[str]) -> list[dict]:
+    """Read ports that exist only on the shared site, from its docs index and map.
+
+    The site can carry ports from other #rustports batches (for example the
+    newest Rails crates in rails-ports). Parsing the current site keeps our map,
+    index pages and counts complete without dropping those pages.
+    """
+    docs_path = ref_site / "public" / "docs" / "index.html"
+    if not docs_path.exists():
+        return [
+            dict(c, group="rails", repo_url=f"{GITHUB_ORG}/{c['repo']}")
+            for c in EXTRA_REMOTE_CRATES
+            if c["name"] not in known_names
+        ]
+    docs_html = docs_path.read_text()
+    map_path = ref_site / "public" / "map.html"
+    map_html = map_path.read_text() if map_path.exists() else ""
+    ports_by_slug: dict[str, str] = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", map_html, re.S):
+        link = re.search(r'href="/docs/([^"/]+)"', row)
+        if not link:
+            continue
+        cells = re.findall(r"<td>(.*?)</td>", row, re.S)
+        if len(cells) >= 2:
+            ports_by_slug[link.group(1)] = cells[1].strip()
+
+    def plain(fragment: str) -> str:
+        return html.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
+
+    if 'id="python-packages"' in docs_html:
+        rails_part, rest = docs_html.split('id="python-packages"', 1)
+        python_part = rest.split('id="earlier-guides"', 1)[0]
+    else:
+        rails_part, python_part = docs_html, ""
+    extras: list[dict] = []
+    seen: set[str] = set()
+    for group, part in (("rails", rails_part), ("python", python_part)):
+        for row in re.findall(r"<tr>(.*?)</tr>", part, re.S):
+            label_m = re.search(r'<a href="/docs/([^"/]+)"><code>(.*?)</code></a>', row, re.S)
+            if not label_m:
+                continue
+            slug = label_m.group(1)
+            if slug in known_names or slug in seen:
+                continue
+            cells = re.findall(r"<td>(.*?)</td>", row, re.S)
+            if len(cells) < 3:
+                continue
+            repo_m = re.search(r'<a href="(https://github\.com/Bindles/[^"]+)"', cells[2])
+            repo_url = html.unescape(repo_m.group(1)) if repo_m else ""
+            repo = ""
+            standalone = re.fullmatch(r"https://github\.com/Bindles/([^/]+)(?:#.*)?", repo_url)
+            if standalone:
+                repo = standalone.group(1)
+            extras.append(
+                {
+                    "name": slug,
+                    "label": plain(label_m.group(2)),
+                    "group": group,
+                    "description": plain(cells[1]),
+                    "repo": repo,
+                    "repo_url": repo_url,
+                    "ports_html": ports_by_slug.get(slug, ""),
+                }
+            )
+            seen.add(slug)
+    for c in EXTRA_REMOTE_CRATES:
+        if c["name"] not in known_names and c["name"] not in seen:
+            extras.append(dict(c, group="rails", repo_url=f"{GITHUB_ORG}/{c['repo']}"))
+    extras.sort(key=lambda c: c["name"])
+    return extras
 
 
 def _split_h2(text: str):

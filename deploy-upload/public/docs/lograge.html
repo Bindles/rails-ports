@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lograge guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Single-line request logs shaped like the lograge gem: base fields, parameter filtering, custom fields and level mapping.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · lograge 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>lograge</h1>
+    <p class="sub">Single-line request logs shaped like the lograge gem: base fields, parameter filtering, custom fields and level mapping.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/lograge">GitHub</a> ·
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/lograge/README.md">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/lograge-how-and-why">How and why</a> ·
+      <a href="/packages/lograge.tar.gz.base64.txt">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Single-line request logging for Rust, shaped like the <code>lograge</code> gem: base fields in fixed order, param filtering, custom fields, quoting and status-based levels.</p>
+<p><strong>Ports:</strong> the <code>lograge</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a path dependency:</p>
+<pre><code class="language-toml">[dependencies]
+lograge = { path = &quot;crates/lograge&quot; }
+</code></pre>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use lograge::{LogLevel, Lograge, RequestLog};
+
+let request = RequestLog::new(&quot;GET&quot;, &quot;/posts&quot;, 200, 12)
+    .remote_ip(&quot;1.2.3.4&quot;)
+    .request_id(&quot;req-1&quot;);
+let output = Lograge::new().filter_param(&quot;password&quot;).format(&amp;request);
+assert_eq!(output.level, LogLevel::Info);
+assert!(output.line.contains(&quot;method=GET path=/posts status=200&quot;));
+</code></pre>
+<h2 id="api">API</h2>
+<ul>
+<li><code>RequestLog::new(method, path, status, duration_ms)</code> with builders <code>remote_ip</code>, <code>request_id</code> and <code>param</code>.</li>
+<li><code>Lograge::new</code> with builders <code>filter_param</code>, <code>custom_field</code> and <code>include_base</code>.</li>
+<li><code>format(&amp;RequestLog) -&gt; LogLine { level, line }</code>.</li>
+<li><code>Lograge::level_for(status)</code>: 5xx is <code>Error</code>, 4xx is <code>Warn</code>, everything else is <code>Info</code>.</li>
+</ul>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li>Base fields appear in this order: <code>method</code>, <code>path</code>, <code>status</code>, <code>duration_ms</code>, optional <code>remote_ip</code>, optional <code>request_id</code>, then <code>params</code> when any exist.</li>
+<li>Filtered params print as <code>[FILTERED]</code>; params are joined as <code>key=value</code> pairs and kept in input order.</li>
+<li>Values with spaces, quotes, <code>=</code>, backslashes or no characters are wrapped in double quotes; quotes, backslashes and newlines are escaped.</li>
+<li>Custom fields come after base fields. <code>include_base(false)</code> prints only custom fields.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>No logger backend, Rails middleware, controller params or JSON formatter trait. The caller writes the line.</li>
+<li>Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">cargo test -p lograge --all-features
+</code></pre>
+<h2 id="license">License</h2>
+<p>MIT.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/lograge">Source on GitHub</a> · <a href="/packages/lograge.tar.gz.base64.txt">Source archive</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

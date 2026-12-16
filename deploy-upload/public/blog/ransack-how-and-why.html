@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ransack: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Search, filter and sort query strings shaped like the ransack gem: parsed q[...] predicates over JSON records with sorting.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/ransack">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Rails gem port</p>
+    <h1>ransack: how it works, and why</h1>
+    <p class="sub">Search, filter and sort query strings shaped like the ransack gem: parsed q[...] predicates over JSON records with sorting.</p>
+<p>Ransack-shaped search, filtering and sorting for Rust. Parses <code>q[...]</code> query strings into conditions and sorts, then applies them to JSON records in memory.</p>
+<p><strong>Ports:</strong> the query side of the <a href="https://github.com/activerecord-hackery/ransack">ransack</a> gem (predicates, <code>_or_</code> field groups, <code>q[s]</code> sorting).</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Search, filter and sort query strings shaped like the ransack gem: parsed q[...] predicates over JSON records with sorting. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use ransack::{Ransack, SortDirection};
+use serde_json::json;
+
+let records = vec![
+    json!({"id": 1, "title": "Hello World", "age": 30, "active": true}),
+    json!({"id": 2, "title": "Rust Guide", "age": 20, "active": false}),
+    json!({"id": 3, "title": "hello again", "age": 40, "active": true}),
+];
+
+let query = Ransack::parse("q[title_or_body_cont]=Hello&amp;q[s]=age+desc").unwrap();
+let found = query.apply(&amp;records);
+assert_eq!(found.len(), 1);
+assert_eq!(found[0]["id"], json!(1));
+
+let manual = Ransack::new()
+    .condition("active", ransack::Predicate::True, "")
+    .sort("age", SortDirection::Asc);
+assert_eq!(manual.apply(&amp;records).len(), 2);</code></pre>
+<h2 id="query-syntax">Query syntax</h2>
+<ul><li><code>q[&lt;field&gt;_&lt;predicate&gt;]=value</code> — one condition. The predicate is the longest known suffix after an underscore, so <code>created_at_gteq</code> is field <code>created_at</code> + <code>gteq</code>.</li><li><code>q[a_or_b_cont]=x</code> — one condition with <code>fields = ["a", "b"]</code>; true when any field matches.</li><li><code>q[id_in][]=1&amp;q[id_in][]=2</code> and repeated <code>q[...]</code> values — joined with commas in encounter order.</li><li><code>q[s]=name asc,age desc</code> — sorts in order; direction optional (default <code>asc</code>), case-insensitive; repeated <code>q[s]</code> appends.</li><li><code>q[field_null]=1</code>, <code>q[field_present]=1</code>, <code>q[field_blank]=1</code>, <code>q[field_true]=1</code>, <code>q[field_false]=1</code> — values are ignored.</li></ul>
+<h2 id="predicates">Predicates</h2>
+<div class="table-wrap"><table><thead><tr><th>Predicate</th><th>Matches when</th></tr></thead><tbody><tr><td><code>eq</code></td><td>Present non-null field equals target (strings exact, numbers numeric including <code>"42"</code> vs <code>42</code>, booleans vs <code>"true"</code>/<code>"false"</code> case-insensitive)</td></tr><tr><td><code>not_eq</code></td><td>Present non-null field does not equal target</td></tr><tr><td><code>cont</code> / <code>not_cont</code></td><td>String field contains / does not contain target (case-sensitive)</td></tr><tr><td><code>i_cont</code> / <code>not_i_cont</code></td><td>ASCII case-insensitive contains / does not contain</td></tr><tr><td><code>start</code> / <code>not_start</code>, <code>end</code> / <code>not_end</code></td><td>String prefix / suffix tests</td></tr><tr><td><code>gt</code>, <code>gteq</code>, <code>lt</code>, <code>lteq</code></td><td>Numbers numerically, else strings lexicographically, else booleans (<code>false &lt; true</code>)</td></tr><tr><td><code>in</code> / <code>not_in</code></td><td>Comma-separated trimmed targets, equality rules of <code>eq</code></td></tr><tr><td><code>null</code> / <code>not_null</code></td><td>Missing or JSON null / present and non-null</td></tr><tr><td><code>present</code> / <code>blank</code></td><td>Not null/missing and not whitespace-only string / null, missing, or whitespace-only string</td></tr><tr><td><code>true</code> / <code>false</code></td><td>JSON boolean or the string <code>"true"</code> / <code>"false"</code> (case-insensitive)</td></tr></tbody></table></div>
+<p>Missing fields behave like JSON <code>null</code>. Dotted paths (<code>author.name</code>) traverse nested objects; a non-object intermediate makes the path missing. Conditions are AND-ed. Null/missing never match <code>eq</code>, <code>not_eq</code>, <code>cont</code> variants, range predicates or <code>in</code>/<code>not_in</code>.</p>
+<h2 id="sorting">Sorting</h2>
+<p>Filtering runs first; then matches are sorted stably by each key in order. Value rank: <code>null/missing &lt; bool &lt; number &lt; string &lt; other</code> (arrays compare element-wise, objects by JSON text). <code>desc</code> reverses the comparison, so missing values sort first ascending and last descending. No sorts keeps original order.</p>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>In-memory only over <code>serde_json::Value</code>; no SQL or ActiveRecord scope builder.</li><li>Unknown predicates are <code>RansackError::UnknownPredicate</code>; malformed keys, empty fields, missing predicates and bad sort directions are <code>RansackError::InvalidQuery</code>.</li><li>Ransack's <code>g</code>/<code>m</code> grouping and <code>matches</code>/<code>does_not_match</code> predicates are not implemented; <code>_or_</code> groups cover the common case.</li><li><code>i_cont</code> folds ASCII only (Unicode case folding is not performed).</li><li><code>in</code>/<code>not_in</code> drop empty tokens (so <code>id_in=</code> matches nothing and <code>id_not_in=</code> matches every present non-null value).</li><li>Empty predicate suffix (<code>q[title_]=x</code>) reports <code>UnknownPredicate("")</code>.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/ransack">ransack guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/ransack">source on GitHub</a>, or the <a href="https://github.com/Bindles/ransack/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/ransack">Read the ransack guide</a> · <a href="https://github.com/Bindles/ransack">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

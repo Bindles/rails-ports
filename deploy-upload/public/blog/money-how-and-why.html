@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>money: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Money and currency values shaped like Ruby&#x27;s money and monetize gems: ISO 4217 currencies, arithmetic, allocation, parsing, formatting and exchange rates.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/money">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>money: how it works, and why</h1>
+    <p class="sub">Money and currency values shaped like Ruby&#x27;s money and monetize gems: ISO 4217 currencies, arithmetic, allocation, parsing, formatting and exchange rates.</p>
+<p>Money and currency values for Rust: integer minor units, ISO 4217 currencies, checked arithmetic, lossless allocation, parsing, formatting, exchange rates and serde.</p>
+<p><strong>Ports:</strong> Ruby's <a href="https://github.com/RubyMoney/money">money</a> and <a href="https://github.com/RubyMoney/monetize">monetize</a> gems.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Money and currency values shaped like Ruby's money and monetize gems: ISO 4217 currencies, arithmetic, allocation, parsing, formatting and exchange rates. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use money::{Currency, Money};
+
+let price = Money::new(123_456, Currency::USD); // $1,234.56
+assert_eq!(price.format(), "$1,234.56");
+assert_eq!(price.checked_add(Money::new(100, Currency::USD)).unwrap(), Money::new(123_556, Currency::USD));
+
+let parts = price.allocate(&amp;[1, 1, 1]).unwrap();
+assert_eq!(parts.iter().map(|p| p.minor()).sum::&lt;i64&gt;(), price.minor());
+
+let parsed = Money::parse_with_currency("10.00 EUR").unwrap();
+assert_eq!(parsed, Money::new(1000, Currency::EUR));
+
+let yen = Money::parse("¥1,235", Currency::JPY).unwrap();
+assert_eq!(yen.minor(), 1235);</code></pre>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>Amounts are <code>i64</code> minor units. Overflow is reported through <code>MoneyError</code> rather than wrapping.</li><li><code>allocate</code> gives each share <code>floor(total * ratio / sum)</code> and hands leftover minor units one at a time to the earliest non-zero-ratio shares. For example <code>5</code> divided by <code>[1, 1, 1]</code> gives <code>[2, 2, 1]</code>, and <code>-5</code> gives <code>[-1, -2, -2]</code>.</li><li>Default formatting puts the symbol before the number (<code>$1,234.56</code>). Symbols that end in an ASCII letter or digit get a space (<code>KD 1.235</code>, <code>CHF 12.34</code>); currency signs attach directly (<code>€12.34</code>, <code>C$12.50</code>). Negative amounts put the sign first (<code>-$5.00</code>).</li><li>Extra fractional digits round half away from zero (<code>12.345</code> USD is <code>1235</code> minor units). Fractional digits beyond the first discarded digit do not change the result (<code>12.3449</code> is <code>1234</code>).</li><li><code>Currency::ALL_CURRENCIES</code> is not called <code>ALL</code> because <code>ALL</code> is the ISO code of the Albanian Lek (<code>Currency::ALL</code>).</li><li><code>Money::neg()</code> uses wrapping primitive negation on the single <code>i64::MIN</code> value; use <code>checked_neg()</code> for untrusted input.</li><li><code>parse_with_currency</code> maps bare <code>¥</code> to JPY and bare <code>$</code> to USD; a three-letter unknown token returns <code>UnknownCurrency</code>, while missing currency markers return <code>InvalidFormat</code>.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No locale database: formatting uses fixed US-style defaults that <code>FormatOptions</code> can override.</li><li>Parsing accepts <code>.</code> decimals and <code>,</code> thousands only; comma-decimal input such as <code>"1.234,56"</code> (EUR style) is rejected. Spaces inside numbers are not thousands separators when parsing.</li><li>Exchange-rate lookup is one hop: direct rate, else inverse; no triangulation through a base currency and no historical rates.</li><li>Rates are <code>f64</code>, not arbitrary-precision decimals.</li><li>No crypto/FX data fetching, rounding modes beyond half away from zero, or ActiveRecord integration.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/money">money guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/money">source on GitHub</a>, or the <a href="https://github.com/Bindles/money/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/money">Read the money guide</a> · <a href="https://github.com/Bindles/money">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

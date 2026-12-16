@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mobility guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="Translated attributes shaped like the mobility gem: per-locale storage, fallbacks, deletion and locale lists.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · mobility 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>mobility</h1>
+    <p class="sub">Translated attributes shaped like the mobility gem: per-locale storage, fallbacks, deletion and locale lists.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/mobility">GitHub</a> ·
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/mobility/README.md">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/mobility-how-and-why">How and why</a> ·
+      <a href="/packages/mobility.tar.gz.base64.txt">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>Translated attributes for Rust, shaped like the <code>mobility</code> gem: per-locale values per record and attribute, ordered fallbacks, default locale, deletion and locale lists.</p>
+<p><strong>Ports:</strong> the <code>mobility</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a path dependency:</p>
+<pre><code class="language-toml">[dependencies]
+mobility = { path = &quot;crates/mobility&quot; }
+</code></pre>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use mobility::Mobility;
+
+let mut mobility = Mobility::new(&quot;en&quot;).add_fallback(&quot;fr&quot;);
+mobility.write(1, &quot;en&quot;, &quot;title&quot;, &quot;Hello&quot;).unwrap();
+mobility.write(1, &quot;fr&quot;, &quot;title&quot;, &quot;Bonjour&quot;).unwrap();
+assert_eq!(mobility.read(1, &quot;fr&quot;, &quot;title&quot;).as_deref(), Some(&quot;Bonjour&quot;));
+assert_eq!(mobility.read_with_fallback(1, &quot;de&quot;, &quot;title&quot;).as_deref(), Some(&quot;Bonjour&quot;));
+</code></pre>
+<h2 id="api">API</h2>
+<ul>
+<li><code>Mobility::new(default_locale)</code>, <code>with_backend(backend, default_locale)</code>, <code>add_fallback(locale)</code>.</li>
+<li><code>write(id, locale, attribute, value) -&gt; Result&lt;(), MobilityError&gt;</code>.</li>
+<li><code>read</code>, <code>read_with_fallback</code>, <code>delete</code>, <code>locales(id)</code>.</li>
+<li><code>Backend</code> trait (<code>read</code>, <code>write</code>, <code>delete</code>, <code>locales</code>) with <code>MemoryBackend</code>.</li>
+<li><code>MobilityError</code>: <code>EmptyLocale</code>, <code>EmptyAttribute</code>.</li>
+</ul>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li><code>write</code> rejects an empty locale or attribute with an error and stores nothing. Empty values are allowed.</li>
+<li><code>read</code> reads only the requested locale. <code>read_with_fallback</code> tries the locale, then configured fallbacks in order, then the default locale.</li>
+<li>Duplicate fallbacks are ignored. <code>delete</code> returns whether a translation existed.</li>
+<li><code>MemoryBackend::locales(id)</code> returns sorted, unique locales that have at least one translation for the record.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>No ActiveRecord, table/column/key-value backends, query plugins, caching, dirty tracking or locale-specific database columns.</li>
+<li>In-memory backend only; implement <code>Backend</code> for other stores. Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">cargo test -p mobility --all-features
+</code></pre>
+<h2 id="license">License</h2>
+<p>MIT.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/mobility">Source on GitHub</a> · <a href="/packages/mobility.tar.gz.base64.txt">Source archive</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

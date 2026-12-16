@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dotenv: how it works, and why — Bindles Rust</title>
+  <meta name="description" content=".env parsing with quotes, export prefix, comments and variable interpolation shaped like python-dotenv.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/dotenv-rs">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Python package port</p>
+    <h1>dotenv: how it works, and why</h1>
+    <p class="sub">.env parsing with quotes, export prefix, comments and variable interpolation shaped like python-dotenv.</p>
+<p>Parse <code>.env</code> files with comments, an optional <code>export</code> prefix, quoted and multiline values, escapes and variable interpolation, shaped like Python's <code>python-dotenv</code>.</p>
+<p><strong>Ports:</strong> python-dotenv (PyPI: <code>python-dotenv</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>.env parsing with quotes, export prefix, comments and variable interpolation shaped like python-dotenv. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use dotenv::parse_str;
+
+fn main() {
+    let env = parse_str(
+        "export HOST=localhost\n\
+         PORT=8080 # inline comment\n\
+         URL=http://${HOST}:${PORT}\n\
+         BANNER=\"Hello\\nWorld\"\n",
+    )
+    .unwrap();
+
+    assert_eq!(env["HOST"], "localhost");
+    assert_eq!(env["PORT"], "8080");
+    assert_eq!(env["URL"], "http://localhost:8080");
+    assert_eq!(env["BANNER"], "Hello\nWorld");
+
+    // Read a file the same way with dotenv::load_dotenv(".env")?.
+    // The process environment is not changed.
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><strong>Lines.</strong> <code>\n</code> and <code>\r\n</code> line endings are accepted; CRLF is normalized to <code>\n</code>. Blank lines and lines whose first non-space character is <code>#</code> are ignored. CRLF inside multiline quoted values becomes <code>\n</code>.</li><li><strong>Export prefix.</strong> A leading <code>export</code> followed by a space or tab is skipped; <code>export=value</code> defines a key named <code>export</code>, and <code>exportFOO=bar</code> defines <code>exportFOO</code>.</li><li><strong>Keys.</strong> Trimmed; must match <code>[A-Za-z_][A-Za-z0-9_.-]*</code>. Spotting <code>=</code> ends the key. Spaces and tabs around <code>=</code> are ignored.</li><li><strong>Unquoted values.</strong> End at the line end and are trimmed. A <code>#</code> that follows whitespace starts a comment (<code>KEY= # comment</code> gives an empty value), while <code>KEY=#x</code> gives <code>#x</code>. <code>\#</code> and <code>\$</code> are literal escapes; other backslashes stay as written. Interpolation is active.</li><li><strong>Single-quoted values.</strong> Literal: no escapes and no interpolation. They can span lines, and the opening quote's content is kept exactly (including surrounding spaces). A trailing <code>#</code> comment after the closing quote on the same line is allowed.</li><li><strong>Double-quoted values.</strong> Can span lines and decode <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\\</code>, <code>\"</code> and <code>\$</code>. Unknown escapes keep the backslash and the character. Interpolation is active. After the closing quote only spaces/tabs and an optional <code>#</code> comment may follow; anything else is a malformed line.</li><li><strong>Interpolation.</strong> <code>${NAME}</code> and <code>$NAME</code> with names matching <code>[A-Za-z_][A-Za-z0-9_]*</code>. Earlier resolved definitions in the same input win over <code>env</code>. Missing variables expand to an empty string. Substitution is a single pass: inserted values are not scanned again. A <code>$</code> that does not start a valid name (for example <code>$5</code> or a trailing <code>$</code>) stays literal. <code>\$</code> and <code>\#</code> (unquoted) and <code>\$</code> (double-quoted) produce literal characters without interpolation.</li><li><strong>Duplicates.</strong> The last definition of a key wins. A later definition can refer to the value of an earlier one, and lines after it see the new value.</li><li><strong>Errors.</strong> Line numbers are 1-based physical lines. Unterminated quotes report the opening line. Invalid interpolation references report <code>Interpolation</code> errors.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li><code>${NAME:-default}</code> is not supported and gives <code>DotenvError::Interpolation</code>.</li><li><code>env</code> values are inserted as given; they are not themselves interpolated.</li><li><code>export</code> is recognized only in lowercase.</li><li>The parser returns a map and never changes the process environment.</li><li>There is no <code>.env</code> search-path logic, no override/verbosity options and no streaming API.</li><li>A quoted value cannot be followed by another quoted value on the same line (<code>A="x""y"</code> is an error); there is no implicit concatenation.</li><li>Lines are split with <code>\n</code> or <code>\r\n</code>; a lone <code>\r</code> is not a line separator.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/dotenv">dotenv guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/dotenv-rs">source on GitHub</a>, or the <a href="https://github.com/Bindles/dotenv-rs/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/dotenv">Read the dotenv guide</a> · <a href="https://github.com/Bindles/dotenv-rs">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

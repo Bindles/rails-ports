@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>shortuuid: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Short, ambiguity-free UUID encoding shaped like the shortuuid package.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/shortuuid">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Python package port</p>
+    <h1>shortuuid: how it works, and why</h1>
+    <p class="sub">Short, ambiguity-free UUID encoding shaped like the shortuuid package.</p>
+<p>Short, ambiguity-free UUID encodings shaped like the Python <code>shortuuid</code> package.</p>
+<p><strong>Ports:</strong> shortuuid (PyPI: <code>shortuuid</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Short, ambiguity-free UUID encoding shaped like the shortuuid package. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use shortuuid::ShortUuid;
+
+fn main() {
+    let su = ShortUuid::new();
+
+    // Encode a canonical hyphenated UUID (or 32 plain hex digits).
+    let uuid = "12345678-1234-5678-1234-567812345678";
+    let short = su.encode(uuid).unwrap();
+    assert_eq!(short, "5FdNqEYASQvT6ZhBtUuVoV");
+    assert_eq!(su.decode(&amp;short).unwrap(), uuid);
+
+    // Generate a random version 4 UUID as a short string.
+    let random_short = su.uuid().unwrap();
+    assert!(!random_short.is_empty() &amp;&amp; random_short.chars().count() &lt;= 22);
+    let _random_uuid = su.decode(&amp;random_short).unwrap();
+
+    // Custom alphabet: plain hex digits.
+    let hex = ShortUuid::with_alphabet("0123456789abcdef").unwrap();
+    assert_eq!(hex.decode("10").unwrap(), "00000000-0000-0000-0000-000000000010");
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><strong>Encoding.</strong> The UUID is parsed as a big-endian 128-bit integer and printed in base N (N = alphabet length), most significant digit first, using <code>alphabet[0]</code> as digit zero. Zero encodes as the single character <code>alphabet[0]</code>. A full 128-bit value needs 22 characters with the default alphabet (<code>57^21 &lt;= 2^128 - 1 &lt; 57^22</code>). Encoding is minimal with no padding, so smaller values use fewer characters.</li><li><strong>Decoding.</strong> Digits are accumulated left to right with overflow checks. A character outside the alphabet gives <code>InvalidCharacter(ch)</code>. An empty string or a value that does not fit in 128 bits gives <code>InvalidUuid</code>. Leading <code>alphabet[0]</code> characters (digit zero) are accepted as padding.</li><li><strong>UUID input.</strong> <code>encode</code> accepts the canonical hyphenated form (<code>8-4-4-4-12</code>, hyphens at the fixed positions), 32 hex digits without hyphens, and hex digits in either case. Anything else is <code>InvalidUuid</code>.</li><li><strong>Random ids.</strong> <code>uuid()</code> takes 16 bytes from the OS RNG (<code>getrandom</code>), sets the version 4 nibble and the RFC 4122 variant bits, and encodes the result.</li><li><strong>Alphabet rules.</strong> 1 to 57 unique Unicode scalar values. Every error from <code>with_alphabet</code> carries a reason in the <code>InvalidAlphabet</code> string.</li><li><strong>Single-character alphabet.</strong> A one-character alphabet encodes every UUID as that one character; decoding any run of that character gives the all-zero UUID.</li></ul>
+<h2 id="divergences-from-the-python-package">Divergences from the Python package</h2>
+<ul><li>Python's <code>shortuuid</code> class accepts alphabets longer than 57 characters and only fails when it generates random ids; this port rejects longer alphabets immediately.</li><li>Python's <code>decode</code> raises <code>ValueError</code> on bad input; this port returns typed errors, rejects the empty string, and returns the lowercase hyphenated UUID.</li><li>Python keeps a module-global alphabet changed by <code>shortuuid.set_alphabet</code>. This port has no global state; each <code>ShortUuid</code> owns its alphabet.</li><li>An OS RNG failure in <code>uuid()</code> is reported as <code>ShortUuidError::InvalidUuid</code> (there is no separate random-error variant).</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No word-based ids (<code>ShortUUID.random(length=...)</code> from older shortuuid releases); only UUID encoding and v4 generation.</li><li>No decoding to a compact 32-hex form and no uppercase output option.</li><li>No explicit random source injection for <code>uuid()</code>; the OS RNG is always used.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/shortuuid">shortuuid guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/shortuuid">source on GitHub</a>, or the <a href="https://github.com/Bindles/shortuuid/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/shortuuid">Read the shortuuid guide</a> · <a href="https://github.com/Bindles/shortuuid">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

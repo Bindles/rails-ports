@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>wisper (listeners): how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Typed publish-subscribe with local, global and temporary listeners, with zero dependencies.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/wisper">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>wisper (listeners): how it works, and why</h1>
+    <p class="sub">Typed publish-subscribe with local, global and temporary listeners, with zero dependencies.</p>
+<p>Typed publish-subscribe with local, global and temporary listeners for Rust.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/krisleech/wisper"><code>wisper</code></a> gem. This crate uses the <code>Event</code> trait for typed events and named listeners, keeps local and shared registries, and has no dependencies. A second crate for the same gem lives at <a href="https://github.com/Bindles/wisper-rs">Bindles/wisper-rs</a>, with its own guide at <a href="/docs/wisper">/docs/wisper</a>.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Wisper decouples "something happened" from "who cares". Here an event is a typed value that implements <code>Event</code>, a <code>Publisher</code> owns local listeners, and an optional shared <code>Registry</code> holds global listeners. A publisher delivers to its local listeners first, in registration order, then to the registry. <code>on</code> matches one event name, <code>subscribe</code> receives every event, and <code>with_listeners</code> runs a block with temporary local listeners that are removed at the end. Every <code>publish</code> uses a snapshot of the handlers, so a listener may subscribe, unsubscribe or publish safely.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use std::sync::Arc;
+use wisper::{Event, Publisher, Registry};
+
+enum OrderEvent {
+    Created(u32),
+}
+
+impl Event for OrderEvent {
+    fn name(&amp;self) -&gt; &amp;'static str {
+        match self {
+            OrderEvent::Created(_) =&gt; "order.created",
+        }
+    }
+}
+
+let registry = Arc::new(Registry::new());
+registry.on("order.created", |event: &amp;OrderEvent| {
+    if let OrderEvent::Created(id) = event {
+        println!("global saw order {id}");
+    }
+});
+
+let publisher = Publisher::with_global(Arc::clone(&amp;registry));
+publisher.on("order.created", |_event: &amp;OrderEvent| {
+    println!("local handler");
+});
+
+let delivered = publisher.publish(&amp;OrderEvent::Created(7));
+assert_eq!(delivered, 2);</code></pre>
+<h2 id="delivery-rules">Delivery rules</h2>
+<ul>
+<li>A local listener belongs to one <code>Publisher</code>. A global listener belongs to a <code>Registry</code> shared by every publisher attached to it.</li>
+<li><code>on(name, handler)</code> matches one event name; <code>subscribe(handler)</code> receives every event.</li>
+<li>Local listeners run first, in registration order, then registry listeners. <code>publish</code> returns the number of handlers called.</li>
+<li>Handlers may subscribe, unsubscribe or publish. Delivery uses a snapshot of the handlers taken before the first call.</li>
+<li><code>with_listeners</code> keeps listeners added inside the block and removes them at the end. A panic inside the block skips the cleanup.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>Events are typed values. There is no method-name dispatch, no <code>prefix:</code>, no <code>with:</code> mapping and no regular-expression event filter.</li>
+<li>Delivery is synchronous on the calling thread. Async adapters such as wisper-sidekiq and wisper-activejob are not ported.</li>
+<li>Listeners cannot return a value to the publisher.</li>
+<li><code>with_listeners</code> is for one publisher, not global listeners.</li>
+</ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/wisper-listeners">wisper (listeners) guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/wisper">source on GitHub</a>, or the <a href="https://github.com/Bindles/wisper/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/wisper-listeners">Read the wisper (listeners) guide</a> · <a href="https://github.com/Bindles/wisper">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

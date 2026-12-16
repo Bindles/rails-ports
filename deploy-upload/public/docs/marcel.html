@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>marcel guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="MIME type detection by magic bytes and filename extension, shaped like the marcel gem.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/marcel">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · marcel 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>marcel</h1>
+    <p class="sub">MIME type detection by magic bytes and filename extension, shaped like the marcel gem.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/marcel">GitHub</a> ·
+      <a href="https://github.com/Bindles/marcel#readme">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/marcel-how-and-why">How and why</a> ·
+      <a href="https://github.com/Bindles/marcel/archive/refs/heads/main.tar.gz">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#magic-families">Magic families</a> · <a href="#extension-table">Extension table</a> · <a href="#behaviour-notes-and-divergences">Behaviour notes and divergences</a> · <a href="#limits">Limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>MIME type detection by magic bytes and filename extension.</p>
+<p><strong>Ports:</strong> the Ruby <a href="https://github.com/rails/marcel"><code>marcel</code></a> gem.</p>
+<p>Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a git dependency:</p>
+<pre><code>[dependencies]
+marcel = { git = "https://github.com/Bindles/marcel" }</code></pre>
+<p>Zero dependencies.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use marcel::Marcel;
+
+let by_bytes = Marcel::from_bytes(b"%PDF-1.7\n");
+assert_eq!(by_bytes.mime_type(), "application/pdf");
+assert_eq!(by_bytes.media_type(), "application");
+
+let by_name = Marcel::from_name("photo.JPG");
+assert_eq!(by_name.mime_type(), "image/jpeg");
+
+// Magic bytes win over a misleading name.
+let both = Marcel::from_bytes_and_name(b"\x89PNG\r\n\x1a\n", "notes.txt");
+assert_eq!(both.mime_type(), "image/png");</code></pre>
+<h2 id="api">API</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Behaviour</th></tr></thead><tbody><tr><td><code>Marcel::from_bytes(&amp;[u8]) -&gt; Marcel</code></td><td>Magic-byte detection only.</td></tr><tr><td><code>Marcel::from_name(&amp;str) -&gt; Marcel</code></td><td>Extension detection only, case-insensitive, path-aware (<code>a/b.JPG</code>, <code>C:\x.JPG</code>).</td></tr><tr><td><code>Marcel::from_bytes_and_name(&amp;[u8], &amp;str) -&gt; Marcel</code></td><td>Magic first, extension fallback; known ZIP-document extensions refine generic ZIP magic.</td></tr><tr><td><code>Marcel::mime_type(&amp;self) -&gt; &amp;'static str</code></td><td>Full MIME type, default <code>application/octet-stream</code>.</td></tr><tr><td><code>Marcel::media_type(&amp;self) -&gt; &amp;'static str</code></td><td>Part before <code>/</code> (<code>image</code>, <code>audio</code>, <code>video</code>, <code>text</code>, <code>application</code>, ...).</td></tr><tr><td><code>DEFAULT_MIME_TYPE</code></td><td><code>"application/octet-stream"</code>.</td></tr></tbody></table></div>
+<h2 id="magic-families">Magic families</h2>
+<ul><li><strong>Images:</strong> PNG, JPEG, GIF87a/89a, WebP (<code>RIFF</code> + <code>WEBP</code>), BMP, TIFF (II/MM), ICO, HEIC/HEIF brands, AVIF brands.</li><li><strong>Documents and archives:</strong> PDF, ZIP (local header, empty archive, spanned), GZIP, BZIP2, XZ, 7z, RAR (v4 and v5 signatures), TAR (<code>ustar</code> at offset 257).</li><li><strong>Executables and data:</strong> ELF, Mach-O (32/64, both byte orders, fat), PE (<code>MZ</code> with a valid <code>PE\0\0</code> pointer at <code>e_lfanew</code>), SQLite, WebAssembly.</li><li><strong>Audio and video:</strong> MP3 (<code>ID3</code> or frame sync), OGG, FLAC, WAV (<code>RIFF</code>+<code>WAVE</code>), AVI (<code>RIFF</code>+<code>AVI </code>), WebM/Matroska (EBML; <code>webm</code> in the first 64 bytes selects WebM, otherwise Matroska), MP4 family brands (<code>isom</code>, <code>mp42</code>, <code>M4A </code>, <code>qt  </code>, <code>3gp*</code>, <code>heic</code>, <code>avif</code>, ...).</li><li><strong>Text:</strong> after a UTF-8 BOM and whitespace, <code>&lt;!doctype html</code>/<code>&lt;html</code> -&gt; <code>text/html</code>; <code>&lt;svg</code> or XML containing <code>&lt;svg</code> in the first 1024 bytes -&gt; <code>image/svg+xml</code>; <code>&lt;?xml</code> without SVG -&gt; <code>application/xml</code>. Binary magic is checked first, so a PNG that happens to contain <code>&lt;svg</code> stays <code>image/png</code>.</li></ul>
+<h2 id="extension-table">Extension table</h2>
+<p>Extension fallback covers 90+ common extensions: images (<code>jpg</code>, <code>jpeg</code>, <code>jpe</code>, <code>png</code>, <code>gif</code>, <code>webp</code>, <code>svg</code>, <code>svgz</code>, <code>ico</code>, <code>bmp</code>, <code>tif</code>, <code>tiff</code>, <code>avif</code>, <code>heic</code>, <code>heif</code>), text/markup (<code>txt</code>, <code>text</code>, <code>log</code>, <code>md</code>, <code>csv</code>, <code>tsv</code>, <code>html</code>, <code>htm</code>, <code>css</code>, <code>js</code>, <code>mjs</code>, <code>json</code>, <code>xml</code>, <code>yaml</code>, <code>yml</code>, <code>toml</code>), archives (<code>zip</code>, <code>gz</code>, <code>gzip</code>, <code>tar</code>, <code>7z</code>, <code>rar</code>, <code>bz2</code>, <code>xz</code>), audio/video (<code>mp3</code>, <code>wav</code>, <code>ogg</code>, <code>oga</code>, <code>opus</code>, <code>flac</code>, <code>m4a</code>, <code>mp4</code>, <code>m4v</code>, <code>mov</code>, <code>webm</code>, <code>mkv</code>, <code>avi</code>, <code>mpeg</code>, <code>mpg</code>), documents (<code>pdf</code>, <code>doc</code>, <code>docx</code>, <code>xls</code>, <code>xlsx</code>, <code>ppt</code>, <code>pptx</code>, <code>odt</code>, <code>ods</code>, <code>odp</code>, <code>ics</code>, <code>vcf</code>, <code>eml</code>, <code>rtf</code>, <code>epub</code>, <code>sql</code>, <code>sh</code>), and fonts (<code>ttf</code>, <code>otf</code>, <code>woff</code>, <code>woff2</code>). Unknown or missing extensions return <code>application/octet-stream</code>.</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>The gem reads through <code>MimeType.for(io, name:)</code> and inspects ZIP/Office contents; this crate never decompresses. <code>from_bytes_and_name</code> therefore reports an Office/OpenDocument/EPUB/JAR MIME type only when the filename carries that extension; otherwise a ZIP is <code>application/zip</code>.</li><li>The gem recognises several hundred extensions via its MIME database; the table here is a curated, tested subset documented above.</li><li>Some MIME choices are the common IANA-style names (<code>image/vnd.microsoft.icon</code>, <code>application/vnd.sqlite3</code>, <code>application/x-mach-binary</code>, <code>video/x-matroska</code>), not necessarily the exact strings from the gem's database.</li><li><code>from_bytes_and_name</code> prefers magic over name except for ZIP-based document extensions, where the extension is more specific than <code>application/zip</code>.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No text-encoding detection beyond HTML/SVG/XML starts; GBK/UTF-16 text is not recognised without an extension.</li><li>No content validation: any input with a matching prefix reports the type.</li><li>Not every brand/signature in the wild is listed; unknown signatures fall through to extension or default.</li></ul>
+<h2 id="tests">Tests</h2>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features</code></pre>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/Bindles/marcel/blob/main/LICENSE">LICENSE</a>.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/marcel">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

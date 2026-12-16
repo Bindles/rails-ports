@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>httparty guide — rails gem port — Bindles Rust</title>
+  <meta name="description" content="HTTP client core shaped like the httparty gem: request building, headers, basic auth and redirects over a Transport trait.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="/blog/">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">Guide · httparty 0.1.0 · MIT · MSRV 1.85 · Rails gem port</p>
+    <h1>httparty</h1>
+    <p class="sub">HTTP client core shaped like the httparty gem: request building, headers, basic auth and redirects over a Transport trait.</p>
+    <p class="sub" style="font-size:.95rem">
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/httparty">GitHub</a> ·
+      <a href="https://github.com/Bindles/rails-ports/tree/main/crates/httparty/README.md">README</a> ·
+      <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/blog/httparty-how-and-why">How and why</a> ·
+      <a href="/packages/httparty.tar.gz.base64.txt">Source archive</a> ·
+      <a href="/map">Map</a>
+    </p>
+    <p class="toc"><strong>On this page:</strong> <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#api">API</a> · <a href="#behaviour-notes">Behaviour notes</a> · <a href="#divergences-and-limits">Divergences and limits</a> · <a href="#tests">Tests</a> · <a href="#license">License</a></p>
+<p>HTTP client core for Rust, shaped like the <code>httparty</code> gem: request building, shared headers, basic auth and redirects over a pluggable <code>Transport</code> trait.</p>
+<p><strong>Ports:</strong> the <code>httparty</code> gem. Part of <a href="https://github.com/Bindles/bindles#rust-ports-rustports">#rustports</a>.</p>
+<h2 id="install">Install</h2>
+<p>Not on crates.io yet. Use a path dependency:</p>
+<pre><code class="language-toml">[dependencies]
+httparty = { path = &quot;crates/httparty&quot; }
+</code></pre>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-rust">use httparty::{Client, HttpError, Request, Response, Transport};
+use std::collections::HashMap;
+
+struct Mock;
+
+impl Transport for Mock {
+    fn send(&amp;self, _request: &amp;Request) -&gt; Result&lt;Response, HttpError&gt; {
+        Ok(Response {
+            status: 200,
+            headers: HashMap::new(),
+            body: &quot;[]&quot;.to_string(),
+        })
+    }
+}
+
+let response = Client::new()
+    .header(&quot;Accept&quot;, &quot;application/json&quot;)
+    .get(&amp;Mock, &quot;https://example.test/posts&quot;)
+    .unwrap();
+assert_eq!(response.status, 200);
+</code></pre>
+<h2 id="api">API</h2>
+<ul>
+<li><code>Client::new</code>, <code>header</code>, <code>basic_auth</code>, <code>max_redirects</code>, <code>get</code>, <code>post</code> and <code>request</code>.</li>
+<li><code>Request { method, url, headers, body }</code> and <code>Response { status, headers, body }</code>.</li>
+<li><code>Transport::send(&amp;Request) -&gt; Result&lt;Response, HttpError&gt;</code>.</li>
+<li><code>HttpError</code>: <code>Network(String)</code>, <code>TooManyRedirects</code>, <code>MissingLocation</code>.</li>
+</ul>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul>
+<li>The default redirect limit is 5. <code>301</code>, <code>302</code>, <code>303</code>, <code>307</code> and <code>308</code> are followed.</li>
+<li>A <code>303</code> response switches the next request to <code>GET</code> and drops the body; other redirects keep the method and body.</li>
+<li>Headers are cloned for each request. Basic auth sets the <code>Authorization</code> header from <code>user:password</code> with standard base64.</li>
+<li>Redirect <code>Location</code> lookup is case-insensitive. Missing header returns <code>MissingLocation</code>.</li>
+</ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul>
+<li>No built-in socket transport, TLS, cookies, multipart upload or JSON decoding. Implement <code>Transport</code> with your HTTP stack.</li>
+<li>No timeout or retry logic. Zero runtime dependencies. MSRV 1.85.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">cargo test -p httparty --all-features
+</code></pre>
+<h2 id="license">License</h2>
+<p>MIT.</p>
+    <p class="back"><a href="/docs/">← All guides</a> · <a href="/map">Port map</a> · <a href="https://github.com/Bindles/rails-ports/tree/main/crates/httparty">Source on GitHub</a> · <a href="/packages/httparty.tar.gz.base64.txt">Source archive</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>interactor: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Service objects and organizers shaped like the interactor gem: shared context, fail with a key and message, and roll back prior steps in reverse.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/interactor-rs">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>interactor: how it works, and why</h1>
+    <p class="sub">Service objects and organizers shaped like the interactor gem: shared context, fail with a key and message, and roll back prior steps in reverse.</p>
+<p>Service objects and organizers for Rust, shaped like Ruby's <a href="https://github.com/collectiveidea/interactor">interactor</a> gem.</p>
+<p><strong>Ports:</strong> <code>interactor</code> (including <code>Interactor::Organizer</code>).</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Service objects and organizers shaped like the interactor gem: shared context, fail with a key and message, and roll back prior steps in reverse. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use interactor::{Context, Error, Interactor, Organizer};
+
+struct ValidateEmail;
+
+impl Interactor for ValidateEmail {
+    fn call(&amp;self, ctx: &amp;mut Context) -&gt; Result&lt;(), Error&gt; {
+        if ctx.get_str("email").is_none() {
+            return Err(ctx.fail("email", "is required"));
+        }
+        Ok(())
+    }
+}
+
+struct ChargeCard;
+
+impl Interactor for ChargeCard {
+    fn call(&amp;self, ctx: &amp;mut Context) -&gt; Result&lt;(), Error&gt; {
+        if ctx.get_i64("amount").unwrap_or(0) &lt;= 0 {
+            return Err(ctx.fail("amount", "must be positive"));
+        }
+        ctx.set("charged", true);
+        Ok(())
+    }
+
+    fn rollback(&amp;self, ctx: &amp;mut Context) {
+        ctx.set("charged", false);
+    }
+}
+
+let mut ctx = Context::new();
+ctx.set("email", "user@example.com");
+ctx.set("amount", 1200_i64);
+
+let organizer = Organizer::new(vec![Box::new(ValidateEmail), Box::new(ChargeCard)]);
+assert!(organizer.call(&amp;mut ctx).is_ok());
+assert_eq!(ctx.get_bool("charged"), Some(true));</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li><code>Context</code> values are <code>serde_json::Value</code>. <code>get_str</code>, <code>get_i64</code> and <code>get_bool</code> return <code>None</code> when the key is missing or the JSON type differs.</li><li><code>Context::fail(key, message)</code> sets the context failure and returns the <code>Error</code>, so a step reads naturally: <code>return Err(ctx.fail("email", "is invalid"));</code>.</li><li><code>Context::failure()</code> returns the recorded error; <code>is_failure()</code> is true when one is recorded.</li><li><code>Organizer::call</code>:<ol><li>Clears any previous context failure at the start of the call.</li><li>Runs each interactor in order with the same <code>&amp;mut Context</code>.</li><li>On the first error at index <code>i</code>, calls <code>rollback(ctx)</code> on the successful interactors <code>i-1 ..= 0</code> in reverse order. The failing interactor and all later interactors are neither called nor rolled back.</li><li>Returns the original error and records it as the context failure, even when the step returned <code>Error::new(...)</code> without calling <code>ctx.fail</code>, and even when a rollback records a different failure.</li><li>On success returns <code>Ok(())</code> and leaves <code>ctx.failure()</code> as <code>None</code>.</li></ol></li><li>An organizer can be reused across calls with fresh contexts; interactors take <code>&amp;self</code>.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>Context values are JSON rather than arbitrary Rust objects. Typed structs should be serialized into the context (or kept in a captured <code>Arc</code>).</li><li>Interactors are synchronous; there is no <code>async fn call</code>.</li><li><code>rollback</code> returns <code>()</code> and rollback errors are not collected separately; the original failure stays on the context.</li><li>No <code>fail!</code> / <code>with</code> macros, no model validation integration, and no ActiveRecord transaction wrapping. Rollback is your code.</li><li><code>Context::fail</code> overwrites any earlier recorded failure on the context.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/interactor">interactor guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/interactor-rs">source on GitHub</a>, or the <a href="https://github.com/Bindles/interactor-rs/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/interactor">Read the interactor guide</a> · <a href="https://github.com/Bindles/interactor-rs">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

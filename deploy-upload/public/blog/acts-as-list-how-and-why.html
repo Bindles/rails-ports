@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>acts-as-list: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Dense ordered lists with move operations and scoped lists shaped like the acts_as_list gem.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/acts-as-list">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>acts-as-list: how it works, and why</h1>
+    <p class="sub">Dense ordered lists with move operations and scoped lists shaped like the acts_as_list gem.</p>
+<p>Dense ordered lists and scoped lists with move operations for Rust.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/brendon/acts_as_list"><code>acts_as_list</code></a> gem.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Rails models often carry a 1-based <code>position</code> column and a set of move helpers. This crate keeps that shape as one <code>List&lt;Id&gt;</code> value: positions stay dense, moves reorder the items, and <code>ScopedLists</code> gives each scope its own independent list. The core is in memory and has no dependencies, so a caller can adapt it to a database table.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use acts_as_list::{List, ScopedLists};
+
+let mut todo = List::new();
+todo.push("write"); // 1
+todo.push("tests"); // 2
+todo.insert("review", 2); // ["write", "review", "tests"]
+assert_eq!(todo.position(&amp;"review"), Some(2));
+assert_eq!(todo.move_to_top(&amp;"tests"), Some(1));
+assert_eq!(todo.items(), &amp;["tests", "write", "review"]);
+
+let mut boards: ScopedLists&lt;&amp;str, u32&gt; = ScopedLists::new();
+boards.list_mut("work").push(1);
+boards.list_mut("home").push(1);
+assert_eq!(boards.scope_count(), 2);</code></pre>
+<h2 id="rules">Rules</h2>
+<ul>
+<li>Positions are 1-based and dense. Every move keeps them free of gaps.</li>
+<li><code>push</code> adds at the bottom; <code>insert</code> clamps position 0 to 1 and a position past the end to the new bottom. Both move an item that is already present.</li>
+<li><code>move_higher</code> at the top and <code>move_lower</code> at the bottom do nothing and still return the current position.</li>
+<li><code>remove</code> closes the gap and returns the old position. A missing id returns <code>None</code>.</li>
+<li><code>above</code> and <code>below</code> return slices; a top or bottom item gets an empty slice. Each scope in <code>ScopedLists</code> is independent.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>In memory only: there is no database column, model callback or <code>position</code> attribute. A caller that stores positions writes the new order itself.</li>
+<li><code>top_of_list: 0</code>, non-dense lists with gaps, custom position columns, <code>acts_as_list_no_update</code> blocks, timestamps and touch callbacks are not ported.</li>
+<li>There is no sequential-update mode for unique constraints.</li>
+</ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/acts-as-list">acts-as-list guide</a> for install steps, the Rails mapping table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/acts-as-list">source on GitHub</a>, or the <a href="https://github.com/Bindles/acts-as-list/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/acts-as-list">Read the acts-as-list guide</a> · <a href="https://github.com/Bindles/acts-as-list">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>wisper: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Typed publish and subscribe events shaped like the wisper gem.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/wisper-rs">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>wisper: how it works, and why</h1>
+    <p class="sub">Typed publish and subscribe events shaped like the wisper gem.</p>
+<p>Typed publish/subscribe events for Rust.</p>
+<p><strong>Ports:</strong> the <a href="https://github.com/krisleech/wisper"><code>wisper</code></a> gem: subscribers register for events and a publisher broadcasts them without knowing who listens.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Typed publish and subscribe events shaped like the wisper gem. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use std::sync::{Arc, Mutex};
+use wisper::EventBus;
+
+let mut bus = EventBus::new();
+let seen = Arc::new(Mutex::new(Vec::&lt;String&gt;::new()));
+let log = Arc::clone(&amp;seen);
+let id = bus.subscribe(move |event: &amp;String| log.lock().unwrap().push(event.clone()));
+
+assert_eq!(bus.publish(&amp;"hello".to_string()), 1);
+assert_eq!(*seen.lock().unwrap(), vec!["hello".to_string()]);
+assert_eq!(bus.listener_count::&lt;String&gt;(), 1);
+
+assert!(bus.unsubscribe(id));
+assert_eq!(bus.publish(&amp;"again".to_string()), 0);</code></pre>
+<h2 id="why">Why</h2>
+<p>Wisper decouples "something happened" from "who cares". Rust already has the type system for that; <code>wisper</code> adds a small runtime registry keyed by event type, so listeners come and go and events stay typed.</p>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul><li>Listeners are stored per concrete event type (<code>TypeId</code>), so publishing <code>Created</code> never calls a <code>Deleted</code> listener, and <code>publish</code> returns <code>0</code> when no listener is registered for that type.</li><li>Call order is registration order. The handler receives a reference to the exact event value passed to <code>publish</code>.</li><li><code>unsubscribe</code> removes the id from whichever queue holds it and returns <code>false</code> for unknown or already-removed ids. Empty queues are dropped.</li><li><code>clear</code> removes every listener. Subscription ids are never reused, even after <code>clear</code>.</li><li><code>subscribe</code> uses <code>impl Fn(&amp;E)</code>, so annotate the closure parameter (<code>|event: &amp;Created| ...</code>) to tell the compiler the event type.</li><li>Listeners are <code>Fn</code>, so captured state is changed through interior mutability (<code>Mutex</code>, <code>RefCell</code>, atomics).</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>No global listeners, no subscriber filtering, no async delivery, and no listener priorities; every listener for the event type is called.</li><li><code>subscribe</code>, <code>unsubscribe</code>, <code>publish</code>, and <code>clear</code> take <code>&amp;mut self</code>. Publishing to the same bus from inside a listener is not supported in 0.1.</li><li>This crate has no dependencies.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/wisper">wisper guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/wisper-rs">source on GitHub</a>, or the <a href="https://github.com/Bindles/wisper-rs/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/wisper">Read the wisper guide</a> · <a href="https://github.com/Bindles/wisper-rs">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

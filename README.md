@@ -7,18 +7,19 @@ optional `axum` feature where a web integration makes sense.
 Part of [#rustports](https://github.com/Bindles/bindles#rust-ports-rustports) alongside
 `active-job`, `toggles`, `inbound-email`, `fictory` and `iron`.
 
-**Status:** 0.1.0 delivered — all 25 cards (24 across 4 parallel waves plus
-the integration card) are done: 30 crates, 779 passing tests (1 ignored), an
-Axum example app, and a backlog of 70+ more gems for the next boards. See
+**Status:** 0.1.0 delivered — all 31 cards (24 across 4 parallel waves, the
+integration card and 6 Wave 6 backlog cards) are done: 37 crates, 910 passing
+tests (1 ignored), an Axum example app, and a backlog of 60+ more gems for the
+next boards. See
 [`TASKS.md`](TASKS.md) for the board, estimates, wave plan, delivery log and
 backlog, and [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for every crate's public
 API contract.
 
-**Published:** all 30 crates are uploaded as standalone GitHub repositories
-with READMEs, MIT licenses, CI workflows, source archives, guides and
-how-and-why posts. See the [port map][site-map], [docs][site-docs],
-[blog][site-blog] and [`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every
-repository and link.
+**Published:** all 37 crates are uploaded as standalone GitHub
+repositories with READMEs, MIT licenses, CI workflows, source archives,
+guides and how-and-why posts. See the [port map](https://bindles-rust-ports-7k5h3q.freebuff.site/map),
+[docs](https://bindles-rust-ports-7k5h3q.freebuff.site/docs/), [blog](https://bindles-rust-ports-7k5h3q.freebuff.site/blog/) and
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) for every repository and link.
 
 ## Install
 
@@ -35,7 +36,7 @@ pagy = { path = "crates/pagy", features = ["axum"] }
 The workspace uses Rust 1.85 or newer, edition 2021. Tests and checks run
 offline against the committed `Cargo.lock`.
 
-## Crates on this board (30)
+## Crates on this board (37)
 
 | Area | Crate | Ports | Axum feature |
 |---|---|---|---|
@@ -46,6 +47,9 @@ offline against the committed `Cargo.lock`.
 | Security | [`rotp`](crates/rotp/README.md) | rotp | — |
 | Security | [`lockbox`](crates/lockbox/README.md) | lockbox | — |
 | Security | [`secure-headers`](crates/secure-headers/README.md) | secure_headers | middleware |
+| Security | [`jwt-auth`](crates/jwt-auth/README.md) | jwt / knock | extractor |
+| Security | [`strong-password`](crates/strong-password/README.md) | strong_password | — |
+| Auth | [`pundit`](crates/pundit/README.md) | pundit | — |
 | Data | [`hashid`](crates/hashid/README.md) | hashids / hashid-rails | — |
 | Data | [`money`](crates/money/README.md) | money + monetize | — |
 | Data | [`blueprinter`](crates/blueprinter/README.md) | blueprinter | — |
@@ -53,6 +57,9 @@ offline against the committed `Cargo.lock`.
 | Data | [`cancan`](crates/cancan/README.md) | cancancan | — |
 | Data | [`friendly-id`](crates/friendly-id/README.md) | friendly_id | — |
 | Data | [`mail`](crates/mail/README.md) | mail (core) | — |
+| Data | [`validation`](crates/validation/README.md) | dry-validation | — |
+| Data | [`settings`](crates/settings/README.md) | config | — |
+| Data | [`paper-trail`](crates/paper-trail/README.md) | paper_trail | — |
 | Formats | [`fastimage`](crates/fastimage/README.md) | fastimage | — |
 | Formats | [`marcel`](crates/marcel/README.md) | marcel | — |
 | Formats | [`icalendar`](crates/icalendar/README.md) | icalendar | — |
@@ -62,6 +69,7 @@ offline against the committed `Cargo.lock`.
 | Time | [`ice-cube`](crates/ice-cube/README.md) | ice_cube | — |
 | Time | [`working-hours`](crates/working-hours/README.md) | working_hours | — |
 | Time | [`chronic-duration`](crates/chronic-duration/README.md) | chronic_duration | — |
+| Time | [`timecop`](crates/timecop/README.md) | timecop | — |
 | Flow | [`state-machine`](crates/state-machine/README.md) | aasm | — |
 | Flow | [`interactor`](crates/interactor/README.md) | interactor | — |
 | Flow | [`scientist`](crates/scientist/README.md) | scientist | — |
@@ -101,7 +109,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 crates/<crate>/          one port per crate: src/, tests/, README.md, Cargo.toml
 examples/axum-gemstack/  Axum integration example (README.md, src/, tests/)
 docs/CONTRACTS.md        public API contract of every crate on the board
-TASKS.md                 the board (25 cards: 24 wave cards + integration) and backlog
+TASKS.md                 the board (31 cards: 24 wave cards + W5 + 6 Wave 6 cards) and backlog
 AGENTS.md                card rules for agents
 ```
 

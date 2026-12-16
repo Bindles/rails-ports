@@ -6,6 +6,3 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 description = "Human-readable numbers, sizes and time deltas shaped like python-humanize."
-
-[dependencies]
-chrono.workspace = true

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>babel: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="Locale-aware number, currency, date and time formatting shaped like Babel.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/babel">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 4 min read · Python package port</p>
+    <h1>babel: how it works, and why</h1>
+    <p class="sub">Locale-aware number, currency, date and time formatting shaped like Babel.</p>
+<p>Locale-aware number, currency, percent, date and time formatting shaped like the core of Python's <code>babel</code> package.</p>
+<p><strong>Ports:</strong> Babel (PyPI: <code>Babel</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Locale-aware number, currency, date and time formatting shaped like Babel. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use babel::{
+    format_currency, format_date, format_datetime_pattern, format_decimal, parse_decimal,
+    Format, Locale,
+};
+use chrono::NaiveDate;
+
+fn main() {
+    assert_eq!(format_decimal(12345.5, Locale::EnUs), "12,345.5");
+    assert_eq!(
+        format_currency(1099.98, "USD", Locale::EnUs).unwrap(),
+        "$1,099.98"
+    );
+    assert_eq!(
+        format_currency(1099.98, "EUR", Locale::DeDe).unwrap(),
+        "1.099,98\u{00a0}€"
+    );
+    assert_eq!(
+        parse_decimal("1.099,98", Locale::DeDe, false).unwrap().round() as i64,
+        1100
+    );
+
+    let date = NaiveDate::from_ymd_opt(2007, 4, 1).unwrap();
+    assert_eq!(format_date(date, Format::Medium, Locale::EnUs), "Apr 1, 2007");
+    let dt = date.and_hms_opt(15, 30, 0).unwrap();
+    assert_eq!(
+        format_datetime_pattern(dt, "yyyy-MM-dd HH:mm", Locale::JaJp).unwrap(),
+        "2007-04-01 15:30"
+    );
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<ul><li>Locale tags are trimmed, <code>-</code> is treated as <code>_</code>, and matching is ASCII case-insensitive. Only the five listed locales are accepted.</li><li>Number formatting rounds from the decimal shortest representation using round-half-even (<code>1.2345</code> -&gt; <code>1.234</code>, <code>1.2346</code> -&gt; <code>1.235</code>). Trailing fraction zeros are removed for decimals; currency always prints its fixed fraction digits. Negative zero formats without a minus sign. Non-finite values return <code>NaN</code>, <code>inf</code> or <code>-inf</code>.</li><li>Percent multiplies by <code>100</code>, rounds half-even to zero fraction digits and uses a non-breaking space before <code>%</code> for <code>de_DE</code>, <code>fr_FR</code> and <code>es_ES</code>.</li><li>Grouping is <code>,</code> for <code>en_US</code>/<code>ja_JP</code>, <code>.</code> for <code>de_DE</code>/<code>es_ES</code> and a narrow no-break space (<code>U+202F</code>) for <code>fr_FR</code>. The decimal separator is <code>.</code> for <code>en_US</code>/<code>ja_JP</code> and <code>,</code> for the other three.</li><li>Currency supports <code>USD</code>, <code>EUR</code>, <code>GBP</code> and <code>JPY</code> (case-insensitive). <code>en_US</code> and <code>ja_JP</code> use a prefix symbol; <code>de_DE</code>, <code>fr_FR</code> and <code>es_ES</code> use a non-breaking space before the suffix symbol (for example, <code>es_ES</code> USD renders <code>1.099,98</code>, then a non-breaking space, then <code>US$</code>).</li><li><code>parse_decimal</code> accepts surrounding whitespace, a leading <code>+</code>/<code>-</code>, and space/NBSP/NNBSP or locale grouping separators in the integer part. In strict mode separators must split 1–3 leading digits from groups of exactly three digits, the first digit must be non-zero unless the value is <code>0</code>, and leading zeros are rejected.</li><li>Built-in date/time patterns:<ul><li><code>en_US</code>: <code>M/d/yy</code>, <code>MMM d, y</code>, <code>MMMM d, y</code>, <code>EEEE, MMMM d, y</code>; <code>h:mm</code> and <code>h:mm:ss</code> with a narrow no-break space (<code>U+202F</code>) before the day period (<code>a</code>).</li><li><code>de_DE</code>: <code>dd.MM.yy</code>, <code>dd.MM.y</code>, <code>d. MMMM y</code>, <code>EEEE, d. MMMM y</code>; <code>HH:mm</code> / <code>HH:mm:ss</code>.</li><li><code>fr_FR</code>: <code>dd/MM/y</code>, <code>d MMM y</code>, <code>d MMMM y</code>, <code>EEEE d MMMM y</code>; <code>HH:mm</code> / <code>HH:mm:ss</code>; short datetime uses a space, longer forms a comma.</li><li><code>es_ES</code>: <code>d/M/yy</code>, <code>d MMM y</code>, <code>d 'de' MMMM 'de' y</code>, <code>EEEE, d 'de' MMMM 'de' y</code>; <code>H:mm</code> / <code>H:mm:ss</code>.</li><li><code>ja_JP</code>: <code>y/MM/dd</code>, <code>y/MM/dd</code>, <code>y年M月d日</code>, <code>y年M月d日EEEE</code>; <code>H:mm</code> / <code>H:mm:ss</code>; datetime uses a space.</li></ul></li><li>Custom patterns support <code>y</code>/<code>yy</code>/<code>yyyy</code>, <code>M</code>/<code>MM</code>/<code>MMM</code>/<code>MMMM</code>, <code>d</code>/<code>dd</code>, <code>E</code>–<code>EEE</code>/<code>EEEE</code>, <code>H</code>/<code>HH</code>, <code>h</code>/<code>hh</code>, <code>m</code>/<code>mm</code>, <code>s</code>/<code>ss</code> and <code>a</code> for the locale day period. Single quotes delimit literal text; <code>''</code> emits a literal apostrophe. Unknown ASCII letters, unsupported token lengths, empty patterns, unmatched quotes and wrong-context tokens return <code>InvalidPattern</code>.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>This is a curated five-locale port, not a full CLDR/ICU implementation. There is no locale-data loading, no plural rules, no numbering systems or alternate calendars, no timezone names, no compact/name currency formats and no custom number-pattern parser.</li><li>Babel's full Python API (translation catalogs, lists, units, timezone functions, territory data) is out of scope.</li><li>Date/weekday/month names and built-in patterns are embedded from a frozen CLDR-derived table; they can lag newer CLDR releases.</li><li>Currency symbols are a small fixed table for four currencies rather than Babel's full currency registry.</li><li>Pattern parsing uses only the tokens listed above; other CLDR pattern letters (<code>G</code>, <code>Q</code>, <code>L</code>, <code>w</code>, <code>S</code>, <code>z</code>, etc.) are rejected.</li><li><code>format_scientific</code> always uses one significant digit and the <code>E</code> exponent marker for all locales.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/babel">babel guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/babel">source on GitHub</a>, or the <a href="https://github.com/Bindles/babel/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/babel">Read the babel guide</a> · <a href="https://github.com/Bindles/babel">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

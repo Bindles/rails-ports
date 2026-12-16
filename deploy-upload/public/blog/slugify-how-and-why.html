@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>slugify: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="URL-friendly slugs shaped like python-slugify: transliteration, replacements, stopwords, word-boundary truncation.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/slugify">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Python package port</p>
+    <h1>slugify: how it works, and why</h1>
+    <p class="sub">URL-friendly slugs shaped like python-slugify: transliteration, replacements, stopwords, word-boundary truncation.</p>
+<p>URL-friendly slugs from arbitrary text, shaped like Python's <code>python-slugify</code>: transliteration, literal replacements, stopwords and word-boundary truncation.</p>
+<p><strong>Ports:</strong> python-slugify (PyPI: <code>python-slugify</code>)</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>URL-friendly slugs shaped like python-slugify: transliteration, replacements, stopwords, word-boundary truncation. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use slugify::{slugify, Slugify};
+
+fn main() {
+    assert_eq!(slugify("Hello, World!"), "hello-world");
+    assert_eq!(slugify("Café Münster"), "cafe-munster");
+
+    let slug = Slugify::new()
+        .separator("_")
+        .allow_unicode(true)
+        .replacement("&amp;", "and")
+        .stopwords(&amp;["the", "a"])
+        .slugify("The Café &amp; Münster");
+    assert_eq!(slug, "café_and_münster");
+
+    let short = Slugify::new().max_length(9).slugify("one two three");
+    assert_eq!(short, "two-three");
+
+    let ordered = Slugify::new()
+        .max_length(9)
+        .save_order(true)
+        .slugify("one two three");
+    assert_eq!(ordered, "one-two");
+}</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<p>Pipeline, in order:</p>
+<ol><li>Trim the input. If there are stopwords, split on whitespace, drop tokens whose lowercase form is a stopword, and join the remaining tokens with one space. Stopwords are matched before replacements and are not transliterated.</li><li>Apply replacements in insertion order (<code>&amp;</code> -&gt; <code>and</code> then <code>"Salt &amp; Pepper"</code> -&gt; <code>salt-and-pepper</code>). An empty search string is ignored.</li><li>Unless <code>allow_unicode(true)</code>, transliterate to ASCII with <code>deunicode</code>.</li><li>Lowercase unless <code>lowercase(false)</code>.</li><li>Keep Unicode alphanumeric characters (<code>allow_unicode(true)</code>) or ASCII alphanumerics (default). Every run of dropped characters becomes one separator; leading and trailing separators are never emitted. An empty or punctuation-only input gives <code>""</code>.</li><li>Truncate when <code>max_length &gt; 0</code> and the slug is longer than the limit.<ul><li><code>word_boundary(false)</code>: hard-cut to <code>max_length</code> characters and remove trailing separators.</li><li><code>word_boundary(true)</code>, <code>save_order(true)</code>: scan words left to right, keep each word while it fits (separator included), stop at the first word that does not fit.</li><li><code>word_boundary(true)</code>, <code>save_order(false)</code> (default): prefer the longest words that fit (separator included), skipping words that do not fit, then put the kept words back in their original order. Equal-length words are tried later word first, which is why <code>"one two three"</code> with <code>max_length(9)</code> gives <code>"two-three"</code>.</li><li>If no single word fits, the first word is hard-cut to <code>max_length</code>.</li></ul></li></ol>
+<p>Pinned examples:</p>
+<div class="table-wrap"><table><thead><tr><th>Input</th><th>Settings</th><th>Output</th></tr></thead><tbody><tr><td><code>"Hello, World!"</code></td><td>defaults</td><td><code>"hello-world"</code></td></tr><tr><td><code>"Café Münster"</code></td><td>defaults</td><td><code>"cafe-munster"</code></td></tr><tr><td><code>"Café Münster"</code></td><td><code>allow_unicode(true)</code></td><td><code>"café-münster"</code></td></tr><tr><td><code>"Salt &amp; Pepper"</code></td><td><code>replacement("&amp;", "and")</code></td><td><code>"salt-and-pepper"</code></td></tr><tr><td><code>"The Cat"</code></td><td><code>stopwords(&amp;["the", "a"])</code></td><td><code>"cat"</code></td></tr><tr><td><code>"Hello World"</code></td><td><code>separator("_")</code></td><td><code>"hello_world"</code></td></tr><tr><td><code>"one two three"</code></td><td><code>max_length(9)</code></td><td><code>"two-three"</code></td></tr><tr><td><code>"one two three"</code></td><td><code>max_length(9).save_order(true)</code></td><td><code>"one-two"</code></td></tr><tr><td><code>"Hello World"</code></td><td><code>max_length(4)</code></td><td><code>"hell"</code></td></tr></tbody></table></div>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li>No error type: the API is infallible and never panics on user input.</li><li><code>python-slugify</code> options <code>entities</code>, <code>decimal</code>, <code>hexadecimal</code>, <code>regex_pattern</code> and alternate transliteration backends are not implemented. HTML entities are not decoded before slugging.</li><li>Transliteration uses <code>deunicode</code>, not <code>text-unidecode</code>; symbols and emoji can produce different ASCII text (emoji become their ASCII descriptions, for example, rather than being dropped).</li><li>Stopwords are whole whitespace-separated tokens. A token with attached punctuation (<code>"the,"</code>) does not match the stopword <code>"the"</code>.</li><li>When stopword filtering is active, whitespace between the remaining tokens is normalized to single spaces before replacements run.</li><li>Lengths are measured in Unicode scalar values (<code>char</code>), not bytes.</li><li>With a multi-character separator, a hard cut that lands inside the separator removes only complete trailing separators.</li><li><code>save_order(false)</code> truncation differs from <code>python-slugify</code>: words are chosen longest-first across the whole slug, and ties prefer the later word.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/slugify">slugify guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/slugify">source on GitHub</a>, or the <a href="https://github.com/Bindles/slugify/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/slugify">Read the slugify guide</a> · <a href="https://github.com/Bindles/slugify">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

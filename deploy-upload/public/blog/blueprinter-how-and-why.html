@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>blueprinter: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="JSON presenters shaped like the blueprinter gem: fields, identifiers, views, associations, roots and render-many.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/blueprinter">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 3 min read · Rails gem port</p>
+    <h1>blueprinter: how it works, and why</h1>
+    <p class="sub">JSON presenters shaped like the blueprinter gem: fields, identifiers, views, associations, roots and render-many.</p>
+<p>JSON presenters for Rust, shaped like the Ruby <a href="https://github.com/procore-oss/blueprinter"><code>blueprinter</code></a> gem: fields, identifiers, views, associations, roots and render-many, built from plain closures with no derive macro.</p>
+<p><strong>Ports:</strong> <a href="https://github.com/procore-oss/blueprinter">blueprinter</a> (base view, views, associations, roots, render-many).</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>JSON presenters shaped like the blueprinter gem: fields, identifiers, views, associations, roots and render-many. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use blueprinter::Blueprint;
+use serde_json::json;
+
+#[derive(Clone)]
+struct Post {
+    id: u64,
+    title: String,
+    comments: Vec&lt;Comment&gt;,
+}
+
+#[derive(Clone)]
+struct Comment {
+    id: u64,
+    body: String,
+}
+
+struct User {
+    id: u64,
+    name: String,
+    email: String,
+    posts: Vec&lt;Post&gt;,
+}
+
+let comment_bp = Blueprint::&lt;Comment&gt;::new()
+    .identifier("id", |c| json!(c.id))
+    .field("body", |c| json!(c.body));
+
+let post_bp = Blueprint::&lt;Post&gt;::new()
+    .identifier("id", |p| json!(p.id))
+    .field("title", |p| json!(p.title))
+    .has_many("comments", |p| p.comments.clone(), comment_bp);
+
+let user_bp = Blueprint::&lt;User&gt;::new()
+    .identifier("id", |u| json!(u.id))
+    .field("name", |u| json!(u.name))
+    .field("email", |u| json!(u.email))
+    .has_many("posts", |u| u.posts.clone(), post_bp)
+    .view("public", |view| view.include(&amp;["name", "posts"]));</code></pre>
+<p><code>render</code> returns <code>serde_json::Value</code>; use <code>serde_json::to_string</code> when you need text.</p>
+<h2 id="view-semantics">View semantics</h2>
+<p>Base = identifier + all fields + all associations. For a named view:</p>
+<ol><li>If <code>include</code> is non-empty, keep the identifier and only the listed field/association names.</li><li>Then <code>exclude</code> removes its listed names.</li></ol>
+<p>The identifier is always kept; excluding it is allowed and ignored. Include and exclude may be called more than once; names accumulate. An identifier name in include/exclude counts as declared.</p>
+<h2 id="behaviour-notes-and-divergences">Behaviour notes and divergences</h2>
+<ul><li>Duplicate declarations: a later field or association with the same name replaces the earlier one in place; a later identifier replaces the earlier identifier; a later view with the same name replaces the earlier config.</li><li>If a field has the identifier's name, the identifier wins in the rendered object.</li><li>Associations render the child blueprint's base view; views do not propagate into children. <code>has_one</code> with <code>None</code> renders <code>null</code>; <code>has_many</code> renders <code>[]</code>.</li><li>Views are validated before rendering, so <code>render_many_view(&amp;[], "bad")</code> still returns an error for an unknown view or undeclared field name.</li><li>Unknown include/exclude names are reported in order (includes first, then excludes).</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>No derive macro / <code>Blueprinter::Base</code> class DSL; blueprints are built with builder methods and closures.</li><li>No <code>meta</code>, <code>reflection</code>, field/association options (<code>datetime_format</code>, <code>if</code>, etc.) or automatic root naming; roots are explicit.</li><li>Closures are <code>Fn(&amp;T) -&gt; Value + Send + Sync + 'static</code>; records are passed by reference, associations return owned child values, and child types in <code>has_one</code> / <code>has_many</code> must be <code>'static</code>.</li><li>Output is <code>serde_json::Value</code>; with serde_json's default features object keys are sorted alphabetically, so key order is not insertion order.</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/blueprinter">blueprinter guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/blueprinter">source on GitHub</a>, or the <a href="https://github.com/Bindles/blueprinter/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/blueprinter">Read the blueprinter guide</a> · <a href="https://github.com/Bindles/blueprinter">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>

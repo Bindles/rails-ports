@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>scientist: how it works, and why — Bindles Rust</title>
+  <meta name="description" content="A/B experiments shaped like GitHub&#x27;s scientist gem: control and candidates, comparators, mismatch reports, ignore and raise modes.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap row">
+    <a class="wordmark" href="/" aria-label="Bindles Rust home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 9c4-3 8-3 11 0s7 3 11 0M5 16c4-3 8-3 11 0s7 3 11 0M5 23c4-3 8-3 11 0s7 3 11 0"/>
+      </svg>
+      <span>Bindles&nbsp;Rust</span>
+    </a>
+    <nav class="top" aria-label="Main">
+      <a href="/map">Map</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a class="btn small" href="https://github.com/Bindles/scientist">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="post">
+    <p class="meta">2026-12-16 · 2 min read · Rails gem port</p>
+    <h1>scientist: how it works, and why</h1>
+    <p class="sub">A/B experiments shaped like GitHub&#x27;s scientist gem: control and candidates, comparators, mismatch reports, ignore and raise modes.</p>
+<p>A/B experiments for Rust.</p>
+<p><strong>Ports:</strong> GitHub's <a href="https://github.com/github/scientist"><code>scientist</code></a> gem: run a control and one or more candidates, compare the results, and report mismatches.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>A/B experiments shaped like GitHub's scientist gem: control and candidates, comparators, mismatch reports, ignore and raise modes. This port follows the original package's shape in Rust, keeps the API typed, and writes every divergence in the full guide.</p>
+<h2 id="quick-start">Quick start</h2>
+<pre><code>use scientist::Experiment;
+
+let result = Experiment::new("sum")
+    .control(|| 1 + 2)
+    .candidate("table", || [1, 2].iter().sum())
+    .run()
+    .expect("experiment runs");
+
+assert!(result.matched());
+assert_eq!(*result.control(), 3);
+assert_eq!(result.observations().len(), 1);</code></pre>
+<p>Raise on a mismatch instead of recording it:</p>
+<pre><code>use scientist::{Experiment, ExperimentError};
+
+let error = Experiment::new("rollout")
+    .control(|| 1)
+    .candidate("new", || 2)
+    .raise_on_mismatch()
+    .run()
+    .unwrap_err();
+
+assert!(matches!(error, ExperimentError::Mismatch { .. }));</code></pre>
+<h2 id="why">Why</h2>
+<p>When you rewrite a hot path you want production evidence, not hope. <code>scientist</code> runs the old code (control) and the new code (candidate) side by side, compares the results, and lets the control value go back to the caller while the mismatches are recorded.</p>
+<h2 id="behaviour-notes">Behaviour notes</h2>
+<ul><li>The control runs first. When enabled, every candidate runs in registration order and is compared with the control. The control value is returned in the result; candidate values live in <code>observations</code>.</li><li><code>matched()</code> is <code>true</code> when the experiment is disabled or every observation matched. <code>mismatches()</code> returns the non-matching observations in order.</li><li>Missing control returns <code>ExperimentError::MissingControl(name)</code>.</li><li>Raise mode runs <strong>all</strong> candidates before returning <code>ExperimentError::Mismatch { experiment, candidates }</code>, where <code>candidates</code> lists only the mismatching candidate names, in order.</li><li><code>.compare(f)</code> receives <code>(control, candidate)</code>; calling it replaces any previous comparator.</li><li><code>.enabled(false)</code> still runs the control and returns <code>enabled() == false</code> with no observations.</li></ul>
+<h2 id="divergences-and-limits">Divergences and limits</h2>
+<ul><li><code>T</code> must implement <code>PartialEq + 'static</code>; non-<code>PartialEq</code> result types are not supported in 0.1.</li><li>Synchronous and single-threaded: closures are not required to be <code>Send</code> or <code>Sync</code>, and panics inside a candidate are not caught.</li><li>No random candidate ordering, ignore list, clean/transform hook, or publish callback; inspect the returned <code>ExperimentResult</code> instead.</li><li>Mismatch errors drop the control value (inspect the mismatch through <code>ignore_mismatches</code> when you need both).</li></ul>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Read the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/docs/scientist">scientist guide</a> for install steps, the API table and tests. Browse the <a href="https://bindles-rust-ports-7k5h3q.freebuff.site/map">port map</a>, the <a href="https://github.com/Bindles/scientist">source on GitHub</a>, or the <a href="https://github.com/Bindles/scientist/archive/refs/heads/main.tar.gz">source archive</a>.</p>
+    <p class="back"><a href="/blog/">← All posts</a> · <a href="/docs/scientist">Read the scientist guide</a> · <a href="https://github.com/Bindles/scientist">Source on GitHub</a></p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap row">
+    <p>© 2026 Bindles. MIT licensed. <a href="/map">Map</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a></p>
+    <p><a href="https://github.com/Bindles/rust-ports">Source</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
+  </div>
+</footer>
+</body>
+</html>
