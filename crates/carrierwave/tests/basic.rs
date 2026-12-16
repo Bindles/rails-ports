@@ -12,7 +12,7 @@ fn sanitizes_filenames_and_rejects_traversal() {
     );
     assert_eq!(
         Uploader::sanitize_filename("r\u{e9}sum\u{e9}.pdf").unwrap(),
-        "r_s_m_.pdf"
+        "r_sum_.pdf"
     );
     assert_eq!(
         Uploader::sanitize_filename(""),
