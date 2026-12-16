@@ -1,0 +1,65 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/slugify",
+    "crates/inflect",
+    "crates/humanize",
+    "crates/nanoid",
+    "crates/shortuuid",
+    "crates/itsdangerous",
+    "crates/pyotp",
+    "crates/dateutil",
+    "crates/croniter",
+    "crates/isodate",
+    "crates/cachetools",
+    "crates/filelock",
+    "crates/tenacity",
+    "crates/schedule",
+    "crates/transitions",
+    "crates/more-itertools",
+    "crates/bleach",
+    "crates/markupsafe",
+    "crates/markdown",
+    "crates/tabulate",
+    "crates/feedparser",
+    "crates/jsonschema",
+    "crates/dotenv",
+    "crates/configparser",
+    "crates/passlib",
+    "crates/fernet",
+    "crates/jwt",
+    "crates/werkzeug",
+    "crates/requests",
+    "crates/deepdiff",
+    "crates/glom",
+    "examples/axum-pystack",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+authors = ["Bindles"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+sha1 = "0.10"
+sha2 = "0.10"
+hmac = "0.12"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+getrandom = "0.2"
+deunicode = "1"
+form_urlencoded = "1"
+percent-encoding = "2"
+regex = "1"
+http = "1"
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

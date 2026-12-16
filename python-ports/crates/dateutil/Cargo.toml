@@ -1,0 +1,12 @@
+[package]
+name = "dateutil"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Relative deltas, flexible date parsing and RFC 5545 recurrence rules shaped like python-dateutil."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

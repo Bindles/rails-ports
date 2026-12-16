@@ -1,0 +1,13 @@
+[package]
+name = "werkzeug"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "URL rule matching and building with converters, methods and redirects shaped like werkzeug's routing module."
+
+[dependencies]
+thiserror.workspace = true
+form_urlencoded.workspace = true
+percent-encoding.workspace = true

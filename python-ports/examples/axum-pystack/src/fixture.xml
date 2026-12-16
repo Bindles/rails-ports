@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>PyStack Notes</title>
+    <link>https://example.com/</link>
+    <description>Notes on porting Python packages to Rust.</description>
+    <language>en-us</language>
+    <item>
+      <title>Signing values safely</title>
+      <link>https://example.com/posts/signing-values</link>
+      <guid>https://example.com/posts/signing-values</guid>
+      <pubDate>Mon, 14 Dec 2026 08:00:00 +0000</pubDate>
+      <dc:creator>Bindles</dc:creator>
+      <category>security</category>
+      <description><![CDATA[<p>Signed tokens with <code>itsdangerous</code> and <code>jwt</code>.</p>]]></description>
+      <content:encoded><![CDATA[<p>Use an HMAC key and a short expiry.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Tables from feeds</title>
+      <link>https://example.com/posts/tables-from-feeds</link>
+      <guid>https://example.com/posts/tables-from-feeds</guid>
+      <pubDate>Tue, 15 Dec 2026 10:15:00 +0000</pubDate>
+      <dc:creator>Bindles</dc:creator>
+      <category>rust</category>
+      <description><![CDATA[<p>Parse RSS with <code>feedparser</code> and print it with <code>tabulate</code>.</p>]]></description>
+    </item>
+  </channel>
+</rss>

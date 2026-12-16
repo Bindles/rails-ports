@@ -1,0 +1,15 @@
+[package]
+name = "passlib"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "PBKDF2 password hashing and verification shaped like passlib's pbkdf2_sha256/pbkdf2_sha512 handlers."
+
+[dependencies]
+hmac.workspace = true
+sha2.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+thiserror.workspace = true

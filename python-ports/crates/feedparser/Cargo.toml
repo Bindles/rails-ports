@@ -1,0 +1,12 @@
+[package]
+name = "feedparser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "RSS 2.0 and Atom 1.0 feed parsing shaped like feedparser."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

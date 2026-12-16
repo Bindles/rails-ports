@@ -1,0 +1,16 @@
+[package]
+name = "pyotp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "HOTP/TOTP one-time passwords and provisioning URIs shaped like PyOTP."
+
+[dependencies]
+hmac.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+thiserror.workspace = true

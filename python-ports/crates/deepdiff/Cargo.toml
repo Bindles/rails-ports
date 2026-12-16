@@ -1,0 +1,12 @@
+[package]
+name = "deepdiff"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Deep diff and patch over JSON values with root-path strings shaped like deepdiff."
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true

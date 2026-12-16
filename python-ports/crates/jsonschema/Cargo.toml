@@ -1,0 +1,13 @@
+[package]
+name = "jsonschema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "JSON Schema validation (draft 7/2020-12 core keywords, local $ref) shaped like the jsonschema package."
+
+[dependencies]
+serde_json.workspace = true
+regex.workspace = true
+thiserror.workspace = true

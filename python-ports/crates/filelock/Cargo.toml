@@ -1,0 +1,11 @@
+[package]
+name = "filelock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Cross-process file locking with timeout and polling shaped like the filelock package, using std file locks."
+
+[dependencies]
+thiserror.workspace = true

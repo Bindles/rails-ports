@@ -1,0 +1,17 @@
+[package]
+name = "requests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "HTTP request building, sessions, redirects and JSON decoding shaped like requests, over a pluggable Transport trait."
+
+[dependencies]
+http.workspace = true
+form_urlencoded.workspace = true
+percent-encoding.workspace = true
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

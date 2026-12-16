@@ -1,0 +1,123 @@
+# python-ports
+
+Rust ports of Python ecosystem packages, shaped for the `axum` / `tower` /
+`http` stack. One Cargo workspace, 31 small library crates and one example
+Axum app. Each crate keeps the Python package's concepts, defaults and
+well-known behaviours, expressed as an idiomatic, panic-free Rust API.
+
+## Crates
+
+| Wave | Crate | Ports (Python) | What it does |
+|---|---|---|---|
+| 1 | [`slugify`](crates/slugify) | python-slugify | URL slugs: transliteration, replacements, stopwords, word-boundary truncation |
+| 1 | [`inflect`](crates/inflect) | inflection | Pluralize, singularize, camelize, underscore, titleize, tableize, ordinalize |
+| 1 | [`humanize`](crates/humanize) | python-humanize | `intcomma`, `intword`, ordinals, `apnumber`, `naturalsize`, `naturaldelta`, `naturaltime` |
+| 1 | [`nanoid`](crates/nanoid) | nanoid | Compact random IDs with a custom alphabet |
+| 1 | [`shortuuid`](crates/shortuuid) | shortuuid | Base57 UUID encoding for compact, readable UUIDs |
+| 1 | [`itsdangerous`](crates/itsdangerous) | itsdangerous | Signed and timestamped values, URL-safe serializers |
+| 1 | [`pyotp`](crates/pyotp) | PyOTP | HOTP / TOTP one-time passwords, provisioning URIs |
+| 2 | [`dateutil`](crates/dateutil) | python-dateutil | `relativedelta`, flexible date parsing, RFC 5545 recurrence rules |
+| 2 | [`croniter`](crates/croniter) | croniter | Cron expressions (5/6/7 fields, macros, `L`, `#`) with next/prev search |
+| 2 | [`isodate`](crates/isodate) | isodate | ISO 8601 dates, times, datetimes, durations and intervals |
+| 2 | [`cachetools`](crates/cachetools) | cachetools | FIFO, LRU, LFU, MRU, RR and TTL caches |
+| 2 | [`filelock`](crates/filelock) | filelock | Cross-process file locks with timeout and polling |
+| 2 | [`tenacity`](crates/tenacity) | tenacity | Retry loops with stop and wait strategies |
+| 2 | [`schedule`](crates/schedule) | schedule | Human-style periodic jobs with a testable clock |
+| 2 | [`transitions`](crates/transitions) | transitions | State machines with callbacks, conditions and guards |
+| 2 | [`more-itertools`](crates/more-itertools) | more-itertools | Slice-based iteration helpers |
+| 3 | [`bleach`](crates/bleach) | bleach | Allow-list HTML sanitizer |
+| 3 | [`markupsafe`](crates/markupsafe) | MarkupSafe | Escape text, trusted `Markup` strings |
+| 3 | [`markdown`](crates/markdown) | Python-Markdown | Markdown to HTML, core syntax plus pipe tables |
+| 3 | [`tabulate`](crates/tabulate) | tabulate | Plain, simple, GitHub, grid, pipe and HTML tables |
+| 3 | [`feedparser`](crates/feedparser) | feedparser | RSS 2.0 and Atom 1.0 feeds |
+| 3 | [`jsonschema`](crates/jsonschema) | jsonschema | JSON Schema compile and validate with local `$ref` |
+| 3 | [`dotenv`](crates/dotenv) | python-dotenv | `.env` parser with quoting and interpolation |
+| 3 | [`configparser`](crates/configparser) | configparser (stdlib) | INI parser with DEFAULT inheritance and interpolation |
+| 4 | [`passlib`](crates/passlib) | passlib | PBKDF2-SHA256 / PBKDF2-SHA512 password hashes (passlib format) |
+| 4 | [`fernet`](crates/fernet) | cryptography.fernet | Fernet authenticated encryption tokens |
+| 4 | [`jwt`](crates/jwt) | PyJWT | HS256 / HS384 / HS512 JWTs with claim validation |
+| 4 | [`werkzeug`](crates/werkzeug) | werkzeug | URL routing rules, matching and building |
+| 4 | [`requests`](crates/requests) | requests | Request building, sessions, redirects, mock transport |
+| 4 | [`deepdiff`](crates/deepdiff) | deepdiff | Structured JSON diffs and patches |
+| 4 | [`glom`](crates/glom) | glom | Nested data access with dot paths |
+
+Totals: 31 crates, 24 wave cards plus one integration card, 96 backlog
+packages. The board, estimates and backlog live in [`TASKS.md`](TASKS.md); the
+binding API for each crate is in [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
+
+## What is not here
+
+- No `unsafe` anywhere (`#![forbid(unsafe_code)]` in every crate).
+- These are focused ports, not drop-in clones. Each crate README lists its
+  limits and differences from the Python package (for example: Fernet uses
+  HS256/HMAC verification semantics of the spec with AES-128-CBC; `jwt` covers
+  HMAC algorithms only; `requests` has no cookie jar, connection pool or
+  timeouts; `jsonschema` resolves local references only; `markdown` has no
+  reference links, footnotes or nested lists; `feedparser` has no DTD or
+  entity expansion).
+- No network access at build or test time. All tests are offline and
+  deterministic.
+
+## Install and use
+
+The crates live in this workspace and are not published to crates.io. Use a
+path dependency:
+
+```toml
+[dependencies]
+slugify = { path = "../python-ports/crates/slugify" }
+itsdangerous = { path = "../python-ports/crates/itsdangerous" }
+```
+
+Quick look:
+
+```rust
+fn main() {
+    assert_eq!(slugify::slugify("Hello, World!"), "hello-world");
+    assert_eq!(humanize::intcomma(1_234_567), "1,234,567");
+    assert_eq!(more_itertools::pairwise(&[1, 2, 3]), vec![(1, 2), (2, 3)]);
+}
+```
+
+Each crate has its own quick start, API table and tests in its README.
+
+## Example app
+
+[`examples/axum-pystack`](examples/axum-pystack) composes ten crates into one
+tested Axum service (slugs, signed sessions, password hashes, JWTs, TOTP,
+HTML cleaning, Markdown rendering, humanized numbers, feed parsing and
+tables). See its README for routes and tests.
+
+## Checks
+
+From the repository root:
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+cd python-ports
+export CARGO_TARGET_DIR=/tmp/py-target/workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+cargo test --workspace --all-features --locked --offline
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked --offline
+```
+
+Toolchain: Rust 1.89 or newer (edition 2021, resolver 2). The workspace is
+built and tested with `--locked --offline`.
+
+## Layout
+
+```
+python-ports/
+  Cargo.toml            workspace manifest and frozen dependencies
+  Cargo.lock            lockfile
+  AGENTS.md             rules for card agents
+  TASKS.md              board, card briefs, delivery log, backlog
+  docs/CONTRACTS.md     required public API and pinned behaviour per crate
+  crates/<name>/        one crate per Python package (+ src, tests, README)
+  examples/axum-pystack/ example Axum service
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,11 @@
+[package]
+name = "configparser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "INI config parsing/writing with DEFAULT inheritance, interpolation and typed getters shaped like Python configparser."
+
+[dependencies]
+thiserror.workspace = true

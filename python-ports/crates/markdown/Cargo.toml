@@ -1,0 +1,11 @@
+[package]
+name = "markdown"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Markdown to HTML conversion (core syntax plus pipe tables) shaped like Python-Markdown."
+
+[dependencies]
+markupsafe = { path = "../markupsafe" }

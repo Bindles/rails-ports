@@ -1,0 +1,17 @@
+[package]
+name = "fernet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Authenticated symmetric tokens (Fernet specification: AES-128-CBC + HMAC-SHA256) shaped like cryptography.fernet."
+
+[dependencies]
+aes.workspace = true
+cbc.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+thiserror.workspace = true

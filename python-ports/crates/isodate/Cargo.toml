@@ -1,0 +1,12 @@
+[package]
+name = "isodate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "ISO 8601 date, time, duration and interval parsing/formatting shaped like the isodate package."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

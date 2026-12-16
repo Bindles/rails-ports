@@ -1,0 +1,12 @@
+[package]
+name = "slugify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "URL-friendly slugs shaped like python-slugify: transliteration, replacements, stopwords, word-boundary truncation."
+
+[dependencies]
+deunicode.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,8 @@
+[package]
+name = "tenacity"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Retry loops with stop/wait policies shaped like tenacity, with injectable sleepers for deterministic tests."

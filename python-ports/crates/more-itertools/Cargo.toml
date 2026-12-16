@@ -1,0 +1,8 @@
+[package]
+name = "more-itertools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Iterator recipe helpers (chunked, windowed, pairwise, unique_everseen, roundrobin, grouper and more) shaped like more-itertools."

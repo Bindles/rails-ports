@@ -1,0 +1,12 @@
+[package]
+name = "croniter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Cron expression parsing and next/previous iteration shaped like croniter (6-field order has seconds last)."
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

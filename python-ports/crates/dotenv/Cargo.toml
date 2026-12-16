@@ -1,0 +1,11 @@
+[package]
+name = "dotenv"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = ".env parsing with quotes, export prefix, comments and variable interpolation shaped like python-dotenv."
+
+[dependencies]
+thiserror.workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "transitions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "State machines with triggers, conditions, unless, before/after/enter/exit callbacks shaped like python-transitions."
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true

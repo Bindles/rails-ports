@@ -1,0 +1,12 @@
+[package]
+name = "glom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Dot-path access, assignment and deletion over JSON values shaped like glom."
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
