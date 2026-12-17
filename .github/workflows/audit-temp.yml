@@ -7,15 +7,19 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [code, content, links]
+    env:
+      PART: ${{ matrix.part }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: Bindles/rust-ports
-          path: rust-ports
-      - uses: actions/checkout@v4
-        with:
-          repository: Bindles/bindles
-          path: bindles
-      - name: Run audit
-        run: python3 .github/scripts/audit_top20.py
+      - name: Run audit ${{ matrix.part }}
+        run: |
+          set -e
+          mkdir -p work && cd work
+          git clone -q --depth 1 -b polish/top20-js https://x-access-token:${{ github.token }}@github.com/Bindles/rails-ports.git repo
+          git clone -q --depth 1 https://x-access-token:${{ github.token }}@github.com/Bindles/rust-ports.git rust-ports
+          git clone -q --depth 1 https://x-access-token:${{ github.token }}@github.com/Bindles/bindles.git bindles
+          cd repo
+          python3 .github/scripts/audit_top20.py
