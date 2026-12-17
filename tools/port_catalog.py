@@ -174,6 +174,27 @@ EXTRA_REMOTE_CRATES = (
     },
 )
 
+ORIGINAL_GEMS = {'omniauth': ('omniauth', 'https://github.com/omniauth/omniauth'),
+ 'doorkeeper': ('doorkeeper', 'https://github.com/doorkeeper-gem/doorkeeper'),
+ 'jbuilder': ('jbuilder', 'https://github.com/rails/jbuilder'),
+ 'httparty': ('httparty', 'https://github.com/jnunemaker/httparty'),
+ 'carrierwave': ('carrierwave', 'https://github.com/carrierwaveuploader/carrierwave'),
+ 'public-activity': ('public_activity', 'https://github.com/public-activity/public_activity'),
+ 'enumerize': ('enumerize', 'https://github.com/brainspec/enumerize'),
+ 'view-component': ('view_component', 'https://github.com/ViewComponent/view_component'),
+ 'rack-cors': ('rack-cors', 'https://github.com/cyu/rack-cors'),
+ 'impressionist': ('impressionist', 'https://github.com/charlotte-ruby/impressionist'),
+ 'useragent': ('useragent', 'https://github.com/gshutler/useragent'),
+ 'noticed': ('noticed', 'https://github.com/excid3/noticed'),
+ 'lograge': ('lograge', 'https://github.com/roidrage/lograge'),
+ 'meta-tags': ('meta-tags', 'https://github.com/kpumuk/meta-tags'),
+ 'strong-migrations': ('strong_migrations', 'https://github.com/ankane/strong_migrations'),
+ 'counter-cache': ('counter_culture', 'https://github.com/magnusvk/counter_culture'),
+ 'dry-types': ('dry-types', 'https://github.com/dry-rb/dry-types'),
+ 'mobility': ('mobility', 'https://github.com/shioyama/mobility'),
+ 'dry-monads': ('dry-monads', 'https://github.com/dry-rb/dry-monads'),
+ 'vcr': ('vcr', 'https://github.com/vcr/vcr')}
+
 
 def repo_for(name: str) -> str:
     return REPO_OVERRIDES.get(name, name)
@@ -396,13 +417,14 @@ def _load_remote_extra_crates_cached(
     map_path = ref_site / "public" / "map.html"
     map_html = map_path.read_text() if map_path.exists() else ""
     ports_by_slug: dict[str, str] = {}
+    extra_ports = {c["name"]: c.get("ports_html", "") for c in EXTRA_REMOTE_CRATES}
     for row in re.findall(r"<tr>(.*?)</tr>", map_html, re.S):
         link = re.search(r'href="/docs/([^"/]+)"', row)
         if not link:
             continue
         cells = re.findall(r"<td>(.*?)</td>", row, re.S)
-        if len(cells) >= 2:
-            ports_by_slug[link.group(1)] = cells[1].strip()
+        if len(cells) >= 5:
+            ports_by_slug[link.group(1)] = cells[2].strip()
 
     def plain(fragment: str) -> str:
         return html.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
@@ -440,7 +462,7 @@ def _load_remote_extra_crates_cached(
                     "repo": repo,
                     "repo_url": repo_url,
                     "standalone_live": bool(repo),
-                    "ports_html": ports_by_slug.get(slug, ""),
+                    "ports_html": extra_ports.get(slug) or ports_by_slug.get(slug, ""),
                 }
             )
             seen.add(slug)
@@ -739,6 +761,14 @@ def load_crates(include_top20: bool = False) -> list[dict]:
                 ports_parts.append("\n".join(kept).strip())
             ports_md = "\n\n".join(ports_parts)
             ports_md = re.sub(r"\s+Part of \[#rustports\]\([^)]*\)\.?", "", ports_md).strip()
+            orig = ORIGINAL_GEMS.get(name)
+            if orig:
+                gem, gem_url = orig
+                ports_md = ports_md.replace(
+                    f"the `{gem}` gem.",
+                    f"the [`{gem}` gem]({gem_url}).",
+                    1,
+                )
             intro_paras = [
                 p for p in paras
                 if not p.lstrip().startswith("**Ports:**")

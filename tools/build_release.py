@@ -48,6 +48,100 @@ OLD_BLOG = [
 ]
 
 
+WHY_IT_EXISTS = {'omniauth': 'Rails apps plug many identity providers into one callback contract, so this crate '
+             'ports that contract as a Provider trait with a strategy registry. It keeps state and '
+             'nonce checks explicit and leaves HTTP redirects, sessions and token exchanges to the '
+             'caller.',
+ 'doorkeeper': 'OAuth 2 provider logic is mostly token and client state rules, so this crate '
+               'isolates the grant flows from Rails controllers and ActiveRecord. It gives Rust '
+               'services a typed provider core for clients, scopes, authorization codes, access '
+               'and refresh tokens and revocation.',
+ 'jbuilder': 'Rails uses jbuilder to build JSON views with a small DSL instead of hand-written '
+             'maps. This crate keeps that builder shape over an in-memory JSON value, with '
+             'deterministic ordering and correct string escaping, without pulling in a template '
+             'engine.',
+ 'httparty': 'httparty makes small HTTP integrations pleasant by bundling request options, '
+             'headers, basic auth, redirects and JSON handling. This crate keeps that '
+             'request-building core over a Transport trait so real network clients stay swappable '
+             'and tests stay deterministic.',
+ 'carrierwave': 'Upload flows need consistent filename handling, storage paths, URLs and version '
+                'variants long before a file reaches object storage. This crate ports those rules '
+                'with a Storage trait so filesystem, memory or cloud adapters can sit behind the '
+                'same uploader core.',
+ 'public-activity': 'Activity feeds record who did what to which object, and Rails apps often need '
+                    'that timeline without coupling it to a specific database. This crate models '
+                    'activity records and feed queries by owner, recipient and trackable with a '
+                    'simple in-memory store.',
+ 'enumerize': 'Rails enums often need labels, validation, predicates and filtering beyond a raw '
+              'string column. This crate ports that enumerize pattern with named values, labels '
+              'and typed checks that fit naturally into Rust APIs.',
+ 'view-component': 'Server-rendered UI becomes easier to test when components own their template, '
+                   'attributes, slots and escaping. This crate ports the view_component shape as a '
+                   'small server-side builder that renders HTML strings without a browser or '
+                   'JavaScript runtime.',
+ 'rack-cors': 'CORS mistakes come from subtle rules for origins, paths, methods, headers and '
+              'preflight, not from HTTP transport. This crate isolates those policy checks and '
+              'returns the headers to attach, leaving request handling and middleware to the host '
+              'framework.',
+ 'impressionist': 'Product analytics often only needs view counts, unique visitors and a per-user '
+                  "has_seen check, not a full analytics pipeline. This crate ports impressionist's "
+                  'record and counter rules with resettable in-memory state.',
+ 'useragent': 'User-agent parsing is messy but many apps only need browser, version, OS, device '
+              'and bot signals. This crate provides a rule-driven parser with custom-rule support '
+              'so routing, feature flags and logging can branch on stable fields.',
+ 'noticed': 'Notifications cross recipients, channels, read state and grouping, and Rails apps '
+            'often grow a tangle of callbacks around them. This crate ports the noticed pipeline '
+            'into an in-memory notifier with explicit channels and an email outbox for '
+            'deterministic tests.',
+ 'lograge': 'Default multi-line request logs are hard to search, so lograge turns each request '
+            'into one structured line. This crate ports that formatter with ordered base fields, '
+            'parameter filtering, custom fields and status-to-level mapping.',
+ 'meta-tags': 'Page titles, descriptions, canonicals and social cards should be consistent and '
+              'escaped everywhere they are rendered. This crate ports meta-tags as a typed builder '
+              'with fixed ordering, deterministic full_title rules and explicit removal.',
+ 'strong-migrations': 'Database migrations that lock large tables or break deploys are easy to '
+                      "write and hard to spot in review. This crate ports strong_migrations' rules "
+                      'as a checker that classifies operations, explains dangerous ones, suggests '
+                      'alternatives and supports an allowlist.',
+ 'counter-cache': 'Denormalized counters remove expensive joins but drift unless increment, '
+                  "decrement and rebuild rules are consistent. This crate ports counter_culture's "
+                  'configs, conditional counters and atomic rebuilds with checked underflow '
+                  'errors.',
+ 'dry-types': 'Inputs from forms, query strings and config files arrive as text and need '
+              "predictable coercion. This crate ports dry-types' core coercions and constraints "
+              'for strings, integers, floats and booleans with typed errors.',
+ 'mobility': 'Multilingual records need translated attributes per locale plus fallback chains when '
+             "a translation is missing. This crate ports mobility's storage and fallback model "
+             'over an injectable backend with explicit locale listing and deletion.',
+ 'dry-monads': 'Result and Maybe chains keep error handling explicit, but Rust callers still want '
+               'monadic helpers that match the dry-monads flow. This crate provides lightweight '
+               'Result and Maybe types with map, and_then, or_else, unwrap, collection and lift '
+               'helpers.',
+ 'vcr': 'Tests that hit live HTTP services are slow and flaky, while hand-written mocks drift from '
+        "real traffic. This crate ports vcr's cassette, matcher, record-mode and header-filtering "
+        'rules so recordings can be replayed deterministically.'}
+
+TEST_SUMMARIES = {'useragent': 'Tests cover Chrome, Edge, Safari and Firefox detection, iOS and Android devices, '
+              'bot detection, unknown user agents and custom rules.',
+ 'noticed': 'Tests cover in-app and email delivery, read state, grouping, recipient isolation, '
+            'email validation and rejection before state changes.',
+ 'lograge': 'Tests cover base field order, parameter filtering, status level mapping, custom '
+            'fields, quoting and disabling base fields.',
+ 'meta-tags': 'Tests cover all tag groups, full title fallback rules, escaping, Open Graph '
+              'updates, removal and empty output.',
+ 'strong-migrations': 'Tests cover column, index, reference and raw SQL checks, safer '
+                      'alternatives, allowlists and batch checks.',
+ 'counter-cache': 'Tests cover increment and decrement, underflow and unknown-column errors, '
+                  'conditional configs, orphan handling and atomic rebuilds.',
+ 'dry-types': 'Tests cover integer, float and boolean coercion, filled strings, length limits, '
+              'integer bounds and error display.',
+ 'mobility': 'Tests cover per-locale storage, fallback order, deletion, locale listing, key '
+             'validation and a custom memory backend.',
+ 'dry-monads': 'Tests cover Maybe and Result chaining, error mapping, fallbacks, collection of '
+               'results and lifting standard results.',
+ 'vcr': 'Tests cover recording, replay, record modes, request matchers, header filtering and '
+        'exhaustion errors.'}
+
 def remote_extras(crates: list[dict]) -> list[dict]:
     return pc.load_remote_extra_crates(REF_SITE, {c["name"] for c in crates})
 
@@ -432,6 +526,16 @@ def doc_page(crate: dict) -> str:
         body_html = body_html.replace('href="LICENSE"', f'href="{workspace_license}"')
     desc = crate["description"]
     title = f"{name} guide — {crate['kind_label'].lower()} — Bindles Rust"
+    if name in TEST_SUMMARIES and '<h2 id="tests">' in body_html:
+        body_html = re.sub(
+            r'(<h2 id="tests">.*?</pre>)(\s*<h2 id="license">)',
+            lambda m: m.group(1) + "\n<p>" + html.escape(TEST_SUMMARIES[name]) + "</p>" + m.group(2),
+            body_html,
+            count=1,
+            flags=re.S,
+        )
+    orig = pc.ORIGINAL_GEMS.get(name)
+    orig_link = f'<a href="{orig[1]}">Original gem</a> \u00b7' if orig else ""
     source = crate_repo_url(crate)
     body = f"""  <article class="post">
     <p class="meta">Guide · {name} {crate['version']} · MIT · MSRV {crate['msrv']} · {crate['kind_label']}</p>
@@ -440,6 +544,7 @@ def doc_page(crate: dict) -> str:
     <p class="sub" style="font-size:.95rem">
       <a href="{source}">GitHub</a> ·
       <a href="{crate_readme_url(crate)}">README</a> ·
+      {orig_link}
       <a href="{pc.blog_url(name)}">How and why</a> ·
       <a href="{crate_archive_link(crate)}">Source archive</a> ·
       <a href="/map">Map</a>
@@ -473,11 +578,16 @@ def blog_page(crate: dict) -> str:
     if crate["intro_md"]:
         parts.extend([crate["intro_md"], ""])
     parts.extend(["**Ports:** " + re.sub(r"^\*\*Ports:\*\*\s*", "", crate["ports_md"]), ""])
+    orig = pc.ORIGINAL_GEMS.get(name)
+    why = WHY_IT_EXISTS.get(
+        name,
+        f"{crate['description']} This port follows the original package's shape in Rust, "
+        "keeps the API typed, and writes every divergence in the full guide.",
+    )
     parts.extend([
         "## Why it exists",
         "",
-        f"{crate['description']} This port follows the original package's shape in Rust, "
-        "keeps the API typed, and writes every divergence in the full guide.",
+        why,
         "",
     ])
     if quick is not None:
@@ -490,7 +600,7 @@ def blog_page(crate: dict) -> str:
         "",
         f"Read the [{name} guide]({pc.docs_url(name)}) for install steps, the API table and tests. "
         f"Browse the [port map]({PROD_URL}/map), the [source on GitHub]({crate_repo_url(crate)}), "
-        f"or the [source archive]({crate_archive_link(crate)}).",
+        f"or the [source archive]({crate_archive_link(crate)})." + (f" The original [{orig[0]} gem]({orig[1]}) is on GitHub." if orig else ""),
         "",
     ])
     blog_md = "\n".join(parts)
@@ -544,7 +654,7 @@ def map_page(crates: list[dict]) -> str:
                 f'<td><a href="{crate_repo_url(c)}">GitHub</a> · '
                 f'<a href="/catalog#{c["name"]}">catalog</a> · '
                 f'<a href="/docs/{c["name"]}">docs</a> · '
-                f'<a href="{pc.blog_url(c["name"])}">how and why</a></td>'
+                f'<a href="{site_href(pc.blog_url(c["name"]))}">how and why</a></td>'
                 "</tr>"
             )
         return (
@@ -866,8 +976,7 @@ def docs_index_page(crates: list[dict], old_docs: dict) -> str:
     <h1>Guides for every port.</h1>
     <p class="sub">Install, quick start, API tables, behaviour, divergences and tests. Every guide is generated from the crate README, so the repo and the site say the same thing.</p>
     <p class="sub" style="font-size:.95rem"><a href="/map">Port map</a> · <a href="/catalog">Unified catalog</a> · <a href="/blog/">How-and-why posts</a> · <a href="https://github.com/Bindles/bindles#rust-ports-rustports">Bindles map</a></p>
-    <h2 id="rails-gems">Rails gems · {n['rails']}</h2>
-{section(rails, "Rails gems", "rails-gems")}
+{section(rails, "Rails gems · " + str(n['rails']), "rails-gems")}
 {section(python, "Python packages · " + str(n['python']), "python-packages")}
     <h2 id="earlier-guides">Earlier guides</h2>
     <div class="table-wrap"><table><thead><tr><th>Package</th><th>What it is</th><th>Links</th></tr></thead><tbody>{"".join(old_rows)}</tbody></table></div>
