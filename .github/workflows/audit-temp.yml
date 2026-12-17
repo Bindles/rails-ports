@@ -10,16 +10,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [code, content, links]
+        part: [mapdocs, blogpc, load]
     env:
       PART: ${{ matrix.part }}
     steps:
-      - name: Run audit ${{ matrix.part }}
+      - name: Report ${{ matrix.part }}
         run: |
-          set -e
-          mkdir -p work && cd work
-          git clone -q --depth 1 -b polish/top20-js https://x-access-token:${{ github.token }}@github.com/Bindles/rails-ports.git repo
-          git clone -q --depth 1 https://x-access-token:${{ github.token }}@github.com/Bindles/rust-ports.git rust-ports
-          git clone -q --depth 1 https://x-access-token:${{ github.token }}@github.com/Bindles/bindles.git bindles
-          cd repo
-          python3 .github/scripts/audit_top20.py
+          python3 - <<'PY'
+          import os, urllib.request
+          part = os.environ['PART']
+          base = 'https://raw.githubusercontent.com/Bindles/rails-ports/polish/top20-js/'
+          specs = {
+            'mapdocs': [('tools/build_release.py', 526, 636), ('tools/build_release.py', 832, 878)],
+            'blogpc': [('tools/build_release.py', 462, 510), ('tools/port_catalog.py', 379, 460)],
+            'load': [('tools/port_catalog.py', 132, 177), ('tools/port_catalog.py', 706, 785)],
+          }
+          cache = {}
+          for rel, lo, hi in specs[part]:
+              if rel not in cache:
+                  data = urllib.request.urlopen(base + rel, timeout=20).read().decode()
+                  cache[rel] = data.splitlines()
+              lines = cache[rel]
+              print(f'=== {rel}:{lo}-{hi} ===')
+              for i in range(lo-1, min(hi, len(lines))):
+                  print(f'{i+1}: {lines[i]}')
+          PY
