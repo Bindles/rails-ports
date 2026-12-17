@@ -1,6 +1,7 @@
 name: top20-audit-temp
 on:
-  workflow_dispatch:
+  push:
+    branches: [polish/top20-js]
 permissions:
   contents: read
 jobs:
