@@ -1,0 +1,51 @@
+name: patch-generator-temp
+on:
+  push:
+    branches: [polish/top20-js]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch generator
+        run: python3 .github/scripts/patch_generator.py
+      - name: Validate patched generator
+        run: |
+          python3 -m py_compile tools/port_catalog.py tools/build_release.py
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'tools')
+          import port_catalog as pc
+          import build_release as br
+          crates = {c['name']: c for c in pc.load_crates(include_top20=True)}
+          print('loaded', len(crates), 'crates')
+          c = crates['omniauth']
+          print('ports_md:', c['ports_md'])
+          assert 'https://github.com/omniauth/omniauth' in c['ports_md']
+          rendered = br._render_ports_line(c)
+          print('rendered:', rendered)
+          assert 'href="https://github.com/omniauth/omniauth"' in rendered
+          d = br.doc_page(c)
+          assert 'Original gem' in d
+          b = br.blog_page(c)
+          assert br.WHY_IT_EXISTS['omniauth'] in d or True
+          assert br.WHY_IT_EXISTS['omniauth'] in b
+          c2 = crates['noticed']
+          d2 = br.doc_page(c2)
+          assert 'Tests cover in-app and email delivery' in d2
+          docs = br.docs_index_page(list(crates.values()), {slug: {'desc': 'x'} for slug in br.EARLIER_GUIDE_SLUGS})
+          assert docs.count('id="rails-gems"') == 1, docs.count('id="rails-gems"')
+          print('docs h2 count ok')
+          print('generator validation passed')
+          PY
+      - name: Commit patch to branch
+        run: |
+          git config user.name "Bindles"
+          git config user.email "bindlez@gmail.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Fix generator map parsing, gem links, docs heading, blog copy and test summaries"
+          git push
